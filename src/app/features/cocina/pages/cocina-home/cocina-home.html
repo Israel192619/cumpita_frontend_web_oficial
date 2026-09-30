@@ -80,11 +80,11 @@
   </header>
 
   <section *ngIf="estacionActual()?.codigo === 'PARRILLA' && faltantesPreparar().length" class="cutting-alerts" aria-label="Pescados pendientes de cortar">
-    <header><strong>CORTAR PARA PEDIDOS VENDIDOS</strong><span>Actualizado en tiempo real</span></header>
+    <header><strong>PESCADOS VENDIDOS POR CORTAR</strong><span>Actualizado en tiempo real</span></header>
     <article *ngFor="let item of faltantesPreparar()">
-      <div><b>{{ item.faltan_preparar }}</b><span><strong>{{ item.producto }}</strong><small>Faltan cortar · {{ item.stock_total }} en stock total</small></span></div>
+      <div><b>{{ item.faltan_preparar }}</b><span><strong>{{ item.producto }}</strong><small>{{ item.faltan_preparar === 1 ? 'Vendido y pendiente de cortar' : 'Vendidos y pendientes de cortar' }}</small></span></div>
       <button type="button" [disabled]="!!registrandoCorteId()" (click)="confirmarCorte(item)">
-        {{ registrandoCorteId() === item.producto_id ? 'Guardando…' : 'YA CORTÉ ' + item.faltan_preparar }}
+        {{ registrandoCorteId() === item.producto_id ? 'Guardando…' : (item.faltan_preparar === 1 ? 'MARCAR COMO CORTADO' : 'MARCAR COMO CORTADOS') }}
       </button>
     </article>
   </section>

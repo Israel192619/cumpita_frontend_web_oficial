@@ -973,10 +973,11 @@ export class CocinaHome implements OnInit, OnDestroy {
 
   confirmarCorte(item: StockPreparadoKds): void {
     if (item.faltan_preparar < 1 || this.registrandoCorteId()) return;
+    const plural = item.faltan_preparar !== 1;
     this.confirmDialog.confirm({
-      title: `¿Ya cortaste ${item.faltan_preparar} ${item.producto}?`,
-      message: 'Se descontará esta cantidad del pendiente de Parrilla. El stock total comprado no cambia.',
-      confirmText: `Sí, registrar ${item.faltan_preparar}`,
+      title: `¿Confirmas que ${plural ? 'ya están cortados' : 'ya está cortado'}?`,
+      message: `Vas a marcar como ${plural ? 'cortados' : 'cortado'}: ${item.faltan_preparar} ${item.producto}. ${plural ? 'Estos pescados desaparecerán' : 'Este pescado desaparecerá'} de la lista de pendientes.`,
+      confirmText: plural ? 'Sí, ya están cortados' : 'Sí, ya está cortado',
       cancelText: 'Cancelar',
       confirmColor: 'success',
     }).subscribe(confirmado => {
@@ -992,7 +993,7 @@ export class CocinaHome implements OnInit, OnDestroy {
             faltan_preparar: respuesta.faltan_preparar,
           }));
           this.registrandoCorteId.set(null);
-          this.toastr.success('Cantidad cortada registrada.');
+          this.toastr.success(plural ? 'Pescados marcados como cortados.' : 'Pescado marcado como cortado.');
         },
         error: error => {
           this.registrandoCorteId.set(null);
