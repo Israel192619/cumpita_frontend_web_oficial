@@ -51,6 +51,9 @@ export interface Producto {
   stock?: number;
   stock_disponible?: number | null;
   stock_minimo?: number;
+  maneja_stock_preparado?: boolean;
+  stock_preparado?: number | null;
+  stock_pendiente_preparar?: number;
   imagen?: string;
   imagen_url?: string;
   modificadores?: ModificadorEstructurado[];
@@ -78,6 +81,8 @@ export interface CreateProducto {
   maneja_stock: boolean;
   stock?: number;
   stock_minimo?: number;
+  maneja_stock_preparado?: boolean;
+  stock_preparado?: number | null;
   imagen?: File;
   // opciones?: Array<{
   //   id: number;

@@ -352,6 +352,7 @@ describe('Sincronización del monitor de Cocina', () => {
     component.estacionActual = signal(null);
     component.estacionId = signal(null);
     component.estacionesDisponibles = signal([]);
+    component.stockPreparado = signal([]);
     component.preordenesProgramadas = signal([]);
     component.tieneCambiosRecientes = () => false;
     component.iniciarSesionKds = () => {};

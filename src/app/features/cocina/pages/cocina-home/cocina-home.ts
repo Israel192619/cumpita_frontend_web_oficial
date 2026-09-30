@@ -6,7 +6,7 @@ import { AuthService } from '@app/core/services/auth-service';
 import { User } from '@app/core/models/user';
 import { ToastrService } from 'ngx-toastr';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ActualizacionEstadoCocinaResponse, CocinaService, KdsCambioOrden, KdsDetalle, KdsEstacion, KdsOrden } from '../../services/cocina-service';
+import { ActualizacionEstadoCocinaResponse, CocinaService, KdsCambioOrden, KdsDetalle, KdsEstacion, KdsOrden, StockPreparadoKds } from '../../services/cocina-service';
 import { formatCurrency } from '@app/core/config/currency.config';
 import { ThemeService } from '@app/core/services/theme-service';
 import { Icon } from '@app/shared/components/icon/icon';
@@ -273,6 +273,9 @@ export class CocinaHome implements OnInit, OnDestroy {
   isFullscreen = signal(false);
   controlesOcultos = signal(true);
   resumenProduccionAbierto = signal(false);
+  stockPreparado = signal<StockPreparadoKds[]>([]);
+  faltantesPreparar = computed(() => this.stockPreparado().filter(item => item.faltan_preparar > 0));
+  registrandoCorteId = signal<number | null>(null);
   alertaParrillaActual = signal<AlertaParrilla | null>(null);
   segundosAlertaParrilla = signal(20);
   notificacionesParrillaActivas = signal(false);
@@ -589,6 +592,15 @@ export class CocinaHome implements OnInit, OnDestroy {
         this.registrarActividadKds();
       }),
       this.reverb.escucharCanal('canal-ordenes', '.KdsColaActualizada').subscribe(() => this.programarActualizacion()),
+      this.reverb.escucharCanal('canal-ordenes', '.StockPreparadoActualizado').subscribe((data: Partial<StockPreparadoKds>) => {
+        if (!data.producto_id) return;
+        this.stockPreparado.update(items => items.map(item => item.producto_id !== data.producto_id ? item : {
+          ...item,
+          stock_total: Number(data.stock_total ?? item.stock_total),
+          stock_preparado: Number(data.stock_preparado ?? item.stock_preparado),
+          faltan_preparar: Number(data.faltan_preparar ?? item.faltan_preparar),
+        }));
+      }),
       this.reverb.escucharCanal('canal-inventario', '.ProductoActualizado').subscribe(() => this.programarActualizacion()),
     );
   }
@@ -672,6 +684,7 @@ export class CocinaHome implements OnInit, OnDestroy {
         this.estacionActual.set(res.estacion);
         this.estacionId.set(res.estacion.id);
         this.estacionesDisponibles.set(res.estaciones_disponibles || []);
+        this.stockPreparado.set(res.stock_preparado || []);
         this.ordenes.set(ordenes);
         if (res.estacion.codigo === 'PARRILLA' && this.suscripcionPushActual) {
           void this.registrarSuscripcionPush(this.suscripcionPushActual).catch(() => undefined);
@@ -956,6 +969,37 @@ export class CocinaHome implements OnInit, OnDestroy {
 
   private claveAlertaPreorden(orden: KdsOrden): string {
     return `${this.estacionActual()?.codigo ?? 'KDS'}:${orden.id}:${orden.fecha_programada ?? ''}:${orden.preorden_cliente_no_llego ? 'tarde' : 'proxima'}`;
+  }
+
+  confirmarCorte(item: StockPreparadoKds): void {
+    if (item.faltan_preparar < 1 || this.registrandoCorteId()) return;
+    this.confirmDialog.confirm({
+      title: `¿Ya cortaste ${item.faltan_preparar} ${item.producto}?`,
+      message: 'Se descontará esta cantidad del pendiente de Parrilla. El stock total comprado no cambia.',
+      confirmText: `Sí, registrar ${item.faltan_preparar}`,
+      cancelText: 'Cancelar',
+      confirmColor: 'success',
+    }).subscribe(confirmado => {
+      if (!confirmado) return;
+      const estacionId = this.estacionActual()?.id;
+      if (!estacionId) return;
+      this.registrandoCorteId.set(item.producto_id);
+      this.cocinaService.registrarStockPreparado(item.producto_id, item.faltan_preparar, estacionId).subscribe({
+        next: respuesta => {
+          this.stockPreparado.update(items => items.map(actual => actual.producto_id !== item.producto_id ? actual : {
+            ...actual,
+            stock_preparado: respuesta.stock_preparado,
+            faltan_preparar: respuesta.faltan_preparar,
+          }));
+          this.registrandoCorteId.set(null);
+          this.toastr.success('Cantidad cortada registrada.');
+        },
+        error: error => {
+          this.registrandoCorteId.set(null);
+          this.toastr.warning(error?.error?.message || 'No se pudo registrar el corte.');
+        },
+      });
+    });
   }
 
   private cargarAlertasPreordenMostradas(): void {

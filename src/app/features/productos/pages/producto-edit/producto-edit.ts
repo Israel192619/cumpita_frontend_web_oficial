@@ -83,6 +83,8 @@ export class ProductoEdit {
       maneja_stock: [false],
       stock: [null],
       stock_minimo: [null],
+      maneja_stock_preparado: [false],
+      stock_preparado: [null],
       imagen: [null]
     });
   }
@@ -124,6 +126,12 @@ export class ProductoEdit {
       }
       stockCtrl?.updateValueAndValidity();
       stockMinCtrl?.updateValueAndValidity();
+      if (!val) this.form.patchValue({ maneja_stock_preparado: false, stock_preparado: null });
+    });
+    this.form.get('maneja_stock_preparado')?.valueChanges.subscribe(val => {
+      const control = this.form.get('stock_preparado');
+      val ? control?.setValidators([Validators.required, Validators.min(0)]) : control?.clearValidators();
+      control?.updateValueAndValidity();
     });
   }
 
@@ -210,7 +218,9 @@ export class ProductoEdit {
               activo: producto.activo,
               maneja_stock: producto.maneja_stock,
               stock: producto.stock,
-              stock_minimo: producto.stock_minimo
+              stock_minimo: producto.stock_minimo,
+              maneja_stock_preparado: producto.maneja_stock_preparado ?? false,
+              stock_preparado: producto.stock_preparado ?? null,
             });
 
             // Cargar modificadores seleccionados con opciones
@@ -395,6 +405,8 @@ export class ProductoEdit {
     if (formValue.maneja_stock) {
       formData.append('stock', formValue.stock || 0);
       formData.append('stock_minimo', formValue.stock_minimo || 0);
+      formData.append('maneja_stock_preparado', formValue.maneja_stock_preparado ? '1' : '0');
+      if (formValue.maneja_stock_preparado) formData.append('stock_preparado', formValue.stock_preparado || 0);
     }
 
     if (formValue.imagen instanceof File) {

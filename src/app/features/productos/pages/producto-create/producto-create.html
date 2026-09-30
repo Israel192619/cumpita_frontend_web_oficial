@@ -64,6 +64,17 @@
 
     <app-input-form label="Stock Mínimo *" [control]="getControl('stock_minimo')" placeholder="0" type="number">
     </app-input-form>
+
+    <div class="checkbox-wrapper">
+      <label class="checkbox-container">
+        <input type="checkbox" [formControl]="getControl('maneja_stock_preparado')" class="custom-checkbox">
+        <span class="checkmark"></span><span class="label-text">Controlar porciones cortadas para cocción</span>
+      </label>
+    </div>
+    <app-input-form *ngIf="getControl('maneja_stock_preparado').value" label="Pescados ya cortados *"
+      [control]="getControl('stock_preparado')" placeholder="0" type="number"
+      helpText="Se consumirán primero. Si faltan, Parrilla recibirá el aviso con la cantidad que debe cortar.">
+    </app-input-form>
   </div>
 
   <!-- Separador -->

@@ -79,6 +79,8 @@ export class ProductoCreate {
       maneja_stock: [false],
       stock: [null],
       stock_minimo: [null],
+      maneja_stock_preparado: [false],
+      stock_preparado: [null],
       imagen: [null]
     });
   }
@@ -113,6 +115,12 @@ export class ProductoCreate {
       }
       stockCtrl?.updateValueAndValidity();
       stockMinCtrl?.updateValueAndValidity();
+      if (!val) this.form.patchValue({ maneja_stock_preparado: false, stock_preparado: null });
+    });
+    this.form.get('maneja_stock_preparado')?.valueChanges.subscribe(val => {
+      const control = this.form.get('stock_preparado');
+      val ? control?.setValidators([Validators.required, Validators.min(0)]) : control?.clearValidators();
+      control?.updateValueAndValidity();
     });
   }
 
@@ -311,6 +319,8 @@ export class ProductoCreate {
     if (formValue.maneja_stock) {
       formData.append('stock', formValue.stock || 0);
       formData.append('stock_minimo', formValue.stock_minimo || 0);
+      formData.append('maneja_stock_preparado', formValue.maneja_stock_preparado ? '1' : '0');
+      if (formValue.maneja_stock_preparado) formData.append('stock_preparado', formValue.stock_preparado || 0);
     }
 
     if (formValue.imagen) {

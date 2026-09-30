@@ -100,6 +100,15 @@ export interface KdsPedidosResponse {
   preordenes_programadas?: KdsOrden[];
   estacion: KdsEstacion;
   estaciones_disponibles: KdsEstacion[];
+  stock_preparado?: StockPreparadoKds[];
+}
+
+export interface StockPreparadoKds {
+  producto_id: number;
+  producto: string;
+  stock_total: number;
+  stock_preparado: number;
+  faltan_preparar: number;
 }
 
 @Injectable({
@@ -133,6 +142,12 @@ export class CocinaService {
 
   registrarSesion(estacion_id: number): Observable<{ sesion: { id: number; color: string; ultima_actividad: string } }> {
     return this.http.post<{ sesion: { id: number; color: string; ultima_actividad: string } }>(`${this.apiUrl}/kds/sesion`, { estacion_id });
+  }
+
+  registrarStockPreparado(productoId: number, cantidad: number, estacion_id: number): Observable<Pick<StockPreparadoKds, 'producto_id' | 'stock_preparado' | 'faltan_preparar'>> {
+    return this.http.post<Pick<StockPreparadoKds, 'producto_id' | 'stock_preparado' | 'faltan_preparar'>>(
+      `${this.apiUrl}/kds/productos/${productoId}/stock-preparado`, { cantidad, estacion_id },
+    );
   }
 
   obtenerClaveNotificaciones(): Observable<{ public_key: string }> {
