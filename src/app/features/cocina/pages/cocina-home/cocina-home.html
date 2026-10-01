@@ -134,9 +134,8 @@
     </button>
   </section>
 
-  <button *ngIf="objetivoTeclado() as objetivo" type="button" class="keyboard-finish-bar" [class.keyboard-finish-bar--grill]="estacionActual()?.codigo === 'PARRILLA'" [class.is-holding]="objetivoConfirmacionRapidaId() === claveOrden(objetivo)" [disabled]="!!operacionMasivaActualizando()"
+  <button *ngIf="estacionActual()?.codigo === 'PARRILLA' && objetivoTeclado() as objetivo" type="button" class="keyboard-finish-bar keyboard-finish-bar--grill" [class.is-holding]="objetivoConfirmacionRapidaId() === claveOrden(objetivo)" [disabled]="!!operacionMasivaActualizando()"
     (pointerdown)="$event.preventDefault(); iniciarConfirmacionRapida(objetivo)" (pointerup)="cancelarConfirmacionRapida()" (pointercancel)="cancelarConfirmacionRapida()" (pointerleave)="cancelarConfirmacionRapida()">
-    <i class="keyboard-hold-progress" [style.width.%]="objetivoConfirmacionRapidaId() === claveOrden(objetivo) ? progresoConfirmacionRapida() : 0"></i>
     <span class="keyboard-finish-bar__key"><span class="keyboard-key-desktop">MANTÉN ESPACIO</span><span class="keyboard-key-mobile">MANTÉN</span></span>
     <span><b>{{ objetivoConfirmacionRapidaId() === claveOrden(objetivo) ? 'Sigue presionando' : 'Terminar ' + (estacionActual()?.nombre || 'estación') }} · Ficha #{{ objetivo.numero_orden || objetivo.id }}{{ objetivo.sufijo_ficha ? '-' + objetivo.sufijo_ficha : '' }}</b><small>{{ objetivoSeleccionadoId() === claveOrden(objetivo) ? 'Objetivo seleccionado desde la tarjeta' : (objetivo.cliente?.nombre || 'Cliente sin nombre') + ' · después avanzará a la siguiente' }}</small></span>
   </button>
@@ -217,7 +216,7 @@
       <p>{{ verServidos() ? 'No hay pedidos completamente servidos con estos filtros.' : 'Los nuevos pedidos aparecerán aquí automáticamente.' }}</p>
     </div>
 
-    <article *ngFor="let orden of ordenesTablero(); trackBy: identificarOrden" class="kds-ticket" [attr.data-order-id]="orden.id" [attr.data-destino]="orden.destino_entrega || (orden.tipo_orden === 'dine-in' ? 'mesa' : 'llevar')" [class.kds-ticket--cancelled]="orden.estado === 'cancelado'"
+    <article *ngFor="let orden of ordenesTablero(); trackBy: identificarOrden" class="kds-ticket" [attr.data-order-id]="orden.id" [attr.data-order-key]="claveOrden(orden)" [attr.data-destino]="orden.destino_entrega || (orden.tipo_orden === 'dine-in' ? 'mesa' : 'llevar')" [class.kds-ticket--cancelled]="orden.estado === 'cancelado'"
       [class.kds-ticket--selectable]="puedeSeleccionarObjetivo(orden)" (click)="seleccionarObjetivoDesdeTarjeta(orden, $event)"
       [class.ticket-black-hole-exit]="idsOrdenesSaliendo().has(claveOrden(orden))"
       [class.kds-ticket--mesa]="orden.tipo_orden === 'dine-in'"
@@ -235,6 +234,9 @@
       [class.kds-ticket--selected-target]="objetivoSeleccionadoId() === claveOrden(orden)"
       [class.kds-ticket--attention-call]="fichasLlamadas().has(claveOrden(orden))"
       [class.kds-ticket--ready-attention]="orden.detalles.some(detalle => detalle.listo_para_atender)">
+      <div *ngIf="objetivoConfirmacionRapidaId() === claveOrden(orden)" class="ticket-hold-fill"
+        [class.ticket-hold-fill--grill]="estacionActual()?.codigo === 'PARRILLA'"
+        [style.height.%]="progresoConfirmacionRapida()" aria-hidden="true"></div>
       <div *ngIf="idsOrdenesSaliendo().has(claveOrden(orden))" class="ticket-completion-overlay" aria-hidden="true"><span>✓</span></div>
       <div *ngIf="orden.estado === 'cancelado'" class="cancelled-stamp">CANCELADO</div>
       <div *ngIf="!verServidos() && prioridadAsistente(orden.id) as prioridad" class="assistant-ticket-badge" [class.assistant-ticket-badge--now]="prioridad === 1">

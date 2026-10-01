@@ -304,6 +304,44 @@ describe('Sincronización del monitor de Cocina', () => {
     expect(component.objetivoSeleccionadoId()).toBe('9');
   });
 
+  it('mueve el objetivo con las flechas hacia la tarjeta visible más cercana', () => {
+    const component = Object.create(CocinaHome.prototype) as any;
+    const ordenes = [
+      { id: 1, estado: 'preparando', detalles: [{ id: 11 }] },
+      { id: 2, estado: 'preparando', detalles: [{ id: 21 }] },
+      { id: 3, estado: 'preparando', detalles: [{ id: 31 }] },
+    ];
+    const tarjeta = (clave: string, left: number, top: number) => ({
+      dataset: { orderKey: clave },
+      getBoundingClientRect: () => ({ left, top, width: 200, height: 180 }),
+      scrollIntoView: vi.fn(),
+    });
+    const tarjetas = [tarjeta('1', 0, 0), tarjeta('2', 240, 0), tarjeta('3', 0, 220)];
+    component.document = { querySelector: () => null };
+    component.elementRef = { nativeElement: { querySelectorAll: () => tarjetas } };
+    component.objetivoSeleccionadoId = signal('1');
+    component.objetivoTeclado = () => ordenes.find(orden => String(orden.id) === component.objetivoSeleccionadoId());
+    component.ordenesTablero = () => ordenes;
+    component.puedeSeleccionarObjetivo = () => true;
+    component.isLoading = () => false;
+    component.verServidos = () => false;
+    component.cancelarConfirmacionRapida = vi.fn();
+    const evento = (key: string) => ({
+      key,
+      target: { tagName: 'BODY', isContentEditable: false },
+      altKey: false, ctrlKey: false, metaKey: false, shiftKey: false,
+      preventDefault: vi.fn(),
+    }) as any;
+
+    component.navegarEntreFichas(evento('ArrowRight'));
+    expect(component.objetivoSeleccionadoId()).toBe('2');
+    expect(tarjetas[1].scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center', inline: 'center' });
+
+    component.objetivoSeleccionadoId.set('1');
+    component.navegarEntreFichas(evento('ArrowDown'));
+    expect(component.objetivoSeleccionadoId()).toBe('3');
+  });
+
   it('abre y cierra el conteo grande cuando existe producción pendiente', () => {
     const component = Object.create(CocinaHome.prototype) as any;
     component.resumenProduccionAbierto = signal(false);

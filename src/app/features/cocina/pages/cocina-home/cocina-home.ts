@@ -168,6 +168,10 @@ export class CocinaHome implements OnInit, OnDestroy {
   @HostListener('document:keydown', ['$event'])
   completarConBarraEspaciadora(event: Event): void {
     const teclado = event as KeyboardEvent;
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(teclado.key)) {
+      this.navegarEntreFichas(teclado);
+      return;
+    }
     if (teclado.code !== 'Space' && teclado.key !== ' ') return;
     if (teclado.repeat || this.espacioPresionado || teclado.altKey || teclado.ctrlKey || teclado.metaKey || teclado.shiftKey) return;
     const elemento = teclado.target as HTMLElement | null;
@@ -1340,6 +1344,57 @@ export class CocinaHome implements OnInit, OnDestroy {
     this.objetivoSeleccionadoId.set(this.claveOrden(orden));
   }
 
+  navegarEntreFichas(teclado: KeyboardEvent): void {
+    if (teclado.altKey || teclado.ctrlKey || teclado.metaKey || teclado.shiftKey) return;
+    const elementoActivo = teclado.target as HTMLElement | null;
+    const etiqueta = elementoActivo?.tagName?.toLowerCase();
+    if (elementoActivo?.isContentEditable || ['input', 'textarea', 'select'].includes(etiqueta ?? '')) return;
+    if (this.document.querySelector('[aria-modal="true"]') || this.isLoading() || this.verServidos()) return;
+
+    const ordenes = this.ordenesTablero().filter(orden => this.puedeSeleccionarObjetivo(orden));
+    if (!ordenes.length) return;
+    const tarjetas = Array.from(
+      this.elementRef.nativeElement.querySelectorAll<HTMLElement>('.kds-ticket[data-order-key]'),
+    );
+    const tarjetaPorClave = new Map(tarjetas.map(tarjeta => [tarjeta.dataset['orderKey'], tarjeta]));
+    const disponibles = ordenes
+      .map(orden => ({ orden, tarjeta: tarjetaPorClave.get(this.claveOrden(orden)) }))
+      .filter((item): item is { orden: KdsOrden; tarjeta: HTMLElement } => !!item.tarjeta);
+    if (!disponibles.length) return;
+
+    teclado.preventDefault();
+    this.cancelarConfirmacionRapida();
+    const claveActual = this.objetivoSeleccionadoId() ?? (this.objetivoTeclado() ? this.claveOrden(this.objetivoTeclado()!) : null);
+    const actual = disponibles.find(item => this.claveOrden(item.orden) === claveActual);
+    if (!actual) {
+      this.seleccionarObjetivoNavegacion(disponibles[0]);
+      return;
+    }
+
+    const rectActual = actual.tarjeta.getBoundingClientRect();
+    const centroX = rectActual.left + rectActual.width / 2;
+    const centroY = rectActual.top + rectActual.height / 2;
+    const direccion = teclado.key;
+    const siguiente = disponibles
+      .filter(item => item !== actual)
+      .map(item => {
+        const rect = item.tarjeta.getBoundingClientRect();
+        const dx = rect.left + rect.width / 2 - centroX;
+        const dy = rect.top + rect.height / 2 - centroY;
+        const valido = direccion === 'ArrowRight' ? dx > 8
+          : direccion === 'ArrowLeft' ? dx < -8
+            : direccion === 'ArrowDown' ? dy > 8
+              : dy < -8;
+        const principal = direccion === 'ArrowLeft' || direccion === 'ArrowRight' ? Math.abs(dx) : Math.abs(dy);
+        const perpendicular = direccion === 'ArrowLeft' || direccion === 'ArrowRight' ? Math.abs(dy) : Math.abs(dx);
+        return { ...item, valido, distancia: principal + perpendicular * 2.5 };
+      })
+      .filter(item => item.valido)
+      .sort((a, b) => a.distancia - b.distancia)[0];
+
+    if (siguiente) this.seleccionarObjetivoNavegacion(siguiente);
+  }
+
   puedeSeleccionarObjetivo(orden: KdsOrden): boolean {
     return !this.verServidos() && this.detallesMarcablesConTeclado(orden).length > 0;
   }
@@ -1349,6 +1404,11 @@ export class CocinaHome implements OnInit, OnDestroy {
     this.temporizadorConfirmacionRapida = undefined;
     this.objetivoConfirmacionRapidaId.set(null);
     this.progresoConfirmacionRapida.set(0);
+  }
+
+  private seleccionarObjetivoNavegacion(item: { orden: KdsOrden; tarjeta: HTMLElement }): void {
+    this.objetivoSeleccionadoId.set(this.claveOrden(item.orden));
+    item.tarjeta.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
   }
 
   private detallesMarcablesConTeclado(orden: KdsOrden): KdsDetalle[] {
