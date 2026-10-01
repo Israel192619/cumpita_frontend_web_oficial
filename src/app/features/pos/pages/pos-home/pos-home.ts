@@ -1430,10 +1430,13 @@ export class PosHome implements OnInit, OnDestroy {
   }
 
   onOrderTypeChanged(tipoOrden: 'dine-in' | 'to-go' | 'delivery'): void {
+    const tipoAnterior = this.orderType();
     this.orderType.set(tipoOrden);
     if (tipoOrden !== 'dine-in') {
       this.selectedMesa.set(null);
       this.carrito.update(items => items.map(item => ({ ...item, destino_entrega: 'llevar' })));
+    } else if (tipoAnterior !== 'dine-in') {
+      this.carrito.update(items => items.map(item => ({ ...item, destino_entrega: 'mesa' })));
     }
   }
 

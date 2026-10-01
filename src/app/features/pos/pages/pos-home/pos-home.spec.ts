@@ -86,6 +86,31 @@ describe('Reinicio del POS después de cobrar', () => {
     expect(component.total()).toBe(40);
   });
 
+  it('restablece los productos a mesa al volver desde llevar o delivery', () => {
+    const component = crearComponente();
+    component.carrito.set([
+      { id: 1, producto: { id: 1, nombre: 'Sopa' }, cantidad: 1, precio_unitario: 10, subtotal: 10, destino_entrega: 'mesa' },
+      { id: 2, producto: { id: 2, nombre: 'Pollo' }, cantidad: 1, precio_unitario: 17, subtotal: 17, destino_entrega: 'mesa' },
+    ] as any);
+
+    component.onOrderTypeChanged('delivery');
+    expect(component.carrito().every(item => item.destino_entrega === 'llevar')).toBe(true);
+
+    component.onOrderTypeChanged('dine-in');
+    expect(component.carrito().every(item => item.destino_entrega === 'mesa')).toBe(true);
+  });
+
+  it('conserva la selección mixta si Mesa ya estaba activa', () => {
+    const component = crearComponente();
+    component.carrito.set([
+      { id: 1, producto: { id: 1, nombre: 'Sopa' }, cantidad: 1, precio_unitario: 10, subtotal: 10, destino_entrega: 'llevar' },
+    ] as any);
+
+    component.onOrderTypeChanged('dine-in');
+
+    expect(component.carrito()[0].destino_entrega).toBe('llevar');
+  });
+
   it('recupera el pedido en proceso después de recargar la pantalla', () => {
     const original = crearComponente();
     original.carrito.set([{
