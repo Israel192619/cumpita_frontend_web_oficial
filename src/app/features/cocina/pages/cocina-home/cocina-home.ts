@@ -193,7 +193,7 @@ export class CocinaHome implements OnInit, OnDestroy {
   ordenes = signal<KdsOrden[]>([]);
   ordenesSaliendo = signal<KdsOrden[]>([]);
   private tableroDuranteSalida = signal<KdsOrden[]>([]);
-  idsOrdenesSaliendo = computed(() => new Set(this.ordenesSaliendo().map(orden => orden.id)));
+  idsOrdenesSaliendo = computed(() => new Set(this.ordenesSaliendo().map(orden => this.claveOrden(orden))));
   preordenesProgramadas = signal<KdsOrden[]>([]);
   categoriaSeleccionada = signal<string>('todos');
   fechaSeleccionada = signal<string>(this.fechaDeHoy());
@@ -692,8 +692,8 @@ export class CocinaHome implements OnInit, OnDestroy {
           void this.registrarSuscripcionPush(this.suscripcionPushActual).catch(() => undefined);
         }
         if (visiblesAntes.length) {
-          const idsVisiblesAhora = new Set(this.ordenesVisibles().map(orden => orden.id));
-          visiblesAntes.filter(orden => !idsVisiblesAhora.has(orden.id)).forEach(orden => this.animarSalidaOrden(orden, tableroAntes));
+          const idsVisiblesAhora = new Set(this.ordenesVisibles().map(orden => this.claveOrden(orden)));
+          visiblesAntes.filter(orden => !idsVisiblesAhora.has(this.claveOrden(orden))).forEach(orden => this.animarSalidaOrden(orden, tableroAntes));
         }
         eventos.filter(evento => evento.cambios.length).forEach(evento => this.programarOcultarCambios(evento.id));
         this.preordenesProgramadas.set(fusionarPedidosKds(this.preordenesProgramadas(), res.preordenes_programadas || [], parciales, true));
@@ -1380,12 +1380,13 @@ export class CocinaHome implements OnInit, OnDestroy {
   }
 
   private animarSalidaOrden(orden: KdsOrden, tablero = this.ordenesTablero()): void {
-    if (this.idsOrdenesSaliendo().has(orden.id)) return;
+    const clave = this.claveOrden(orden);
+    if (this.idsOrdenesSaliendo().has(clave)) return;
     if (!this.ordenesSaliendo().length) this.tableroDuranteSalida.set(tablero);
     this.ordenesSaliendo.update(actuales => [...actuales, orden]);
     this.reproducirTono([660, 880, 1175], .32);
     const temporizador = setTimeout(() => {
-      this.ordenesSaliendo.update(actuales => actuales.filter(item => item.id !== orden.id));
+      this.ordenesSaliendo.update(actuales => actuales.filter(item => this.claveOrden(item) !== clave));
       if (!this.ordenesSaliendo().length) this.tableroDuranteSalida.set([]);
       this.temporizadoresSalida.delete(temporizador);
     }, 680);

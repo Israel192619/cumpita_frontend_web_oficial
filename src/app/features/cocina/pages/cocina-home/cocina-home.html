@@ -219,7 +219,7 @@
 
     <article *ngFor="let orden of ordenesTablero(); trackBy: identificarOrden" class="kds-ticket" [class.kds-ticket--cancelled]="orden.estado === 'cancelado'"
       [class.kds-ticket--selectable]="puedeSeleccionarObjetivo(orden)" (click)="seleccionarObjetivoDesdeTarjeta(orden, $event)"
-      [class.ticket-black-hole-exit]="idsOrdenesSaliendo().has(orden.id)"
+      [class.ticket-black-hole-exit]="idsOrdenesSaliendo().has(claveOrden(orden))"
       [class.kds-ticket--mesa]="orden.tipo_orden === 'dine-in'"
       [class.kds-ticket--llevar]="orden.tipo_orden === 'to-go' || orden.destino_entrega === 'llevar'"
       [class.kds-ticket--delivery]="orden.tipo_orden === 'delivery'"
@@ -234,7 +234,7 @@
       [class.kds-ticket--keyboard-target]="objetivoTeclado() && claveOrden(objetivoTeclado()!) === claveOrden(orden)"
       [class.kds-ticket--selected-target]="objetivoSeleccionadoId() === claveOrden(orden)"
       [class.kds-ticket--ready-attention]="orden.detalles.some(detalle => detalle.listo_para_atender)">
-      <div *ngIf="idsOrdenesSaliendo().has(orden.id)" class="ticket-completion-overlay" aria-hidden="true"><span>✓</span></div>
+      <div *ngIf="idsOrdenesSaliendo().has(claveOrden(orden))" class="ticket-completion-overlay" aria-hidden="true"><span>✓</span></div>
       <div *ngIf="orden.estado === 'cancelado'" class="cancelled-stamp">CANCELADO</div>
       <div *ngIf="!verServidos() && prioridadAsistente(orden.id) as prioridad" class="assistant-ticket-badge" [class.assistant-ticket-badge--now]="prioridad === 1">
         @if (prioridad === 1) { {{ etiquetaAsistenteKds(orden.id) }} } @else { <span>SIGUE</span><b class="assistant-sequence-dots">{{ prioridad === 2 ? '··' : '···' }}</b> }

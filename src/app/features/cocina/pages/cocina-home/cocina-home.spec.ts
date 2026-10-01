@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import { CocinaHome, compararLlegadaKds, conservarPosicionesSalida, construirColaAsistenteKds, fusionarPedidosKds } from './cocina-home';
 
@@ -107,6 +107,17 @@ describe('Asistente de Cocina y Parrilla', () => {
 });
 
 describe('Sincronización del monitor de Cocina', () => {
+  it('anima solo la mitad correspondiente de un pedido mixto', () => {
+    const component = Object.create(CocinaHome.prototype) as CocinaHome;
+    const mesa = { id: 5, ficha_clave: '5-mesa', destino_entrega: 'mesa' } as any;
+    const llevar = { id: 5, ficha_clave: '5-llevar', destino_entrega: 'llevar' } as any;
+    component.ordenesSaliendo = signal([mesa]);
+    component.idsOrdenesSaliendo = computed(() => new Set(component.ordenesSaliendo().map(orden => component.claveOrden(orden))));
+
+    expect(component.idsOrdenesSaliendo().has(component.claveOrden(mesa))).toBe(true);
+    expect(component.idsOrdenesSaliendo().has(component.claveOrden(llevar))).toBe(false);
+  });
+
   it('Espacio completa en Cocina también su trabajo bloqueado por Parrilla', () => {
     const component = Object.create(CocinaHome.prototype) as any;
     const pendiente = { id: 11, estado_cocina: 'pendiente', bloqueado: false };
