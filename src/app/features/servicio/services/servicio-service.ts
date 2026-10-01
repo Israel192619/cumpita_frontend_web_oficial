@@ -31,6 +31,7 @@ export class ServicioService {
     });
   }
   tomar(id: number, destino: 'mesa' | 'llevar' | undefined, token?: string) { return this.http.post<{ message: string; orden_id: number; recomendacion?: string | null }>(`${this.api}/fichas/${id}/tomar`, { destino_entrega: destino }, this.opciones(token)); }
+  darToqueCocina(id: number, destino: 'mesa' | 'llevar', token?: string) { return this.http.post<{ message: string }>(`${this.api}/fichas/${id}/toque-cocina`, { destino_entrega: destino }, this.opciones(token)); }
   apoyar(id: number, accion: 'llevar' | 'cancelar' | 'entregar', destino: 'mesa' | 'llevar' | undefined, token?: string) { return this.http.post(`${this.api}/fichas/${id}/apoyar`, { accion, destino_entrega: destino }, this.opciones(token)); }
   liberar(id: number, destino: 'mesa' | 'llevar' | undefined, token?: string) { return this.http.post(`${this.api}/fichas/${id}/liberar`, { destino_entrega: destino }, this.opciones(token)); }
   confirmar(detalleId: number, token?: string) { return this.http.patch(`${this.api}/detalles/${detalleId}/confirmar`, {}, this.opciones(token)); }

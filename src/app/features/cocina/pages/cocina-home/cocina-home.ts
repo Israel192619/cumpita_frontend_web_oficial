@@ -194,6 +194,7 @@ export class CocinaHome implements OnInit, OnDestroy {
   ordenesSaliendo = signal<KdsOrden[]>([]);
   private tableroDuranteSalida = signal<KdsOrden[]>([]);
   idsOrdenesSaliendo = computed(() => new Set(this.ordenesSaliendo().map(orden => this.claveOrden(orden))));
+  fichasLlamadas = signal<Set<string>>(new Set());
   preordenesProgramadas = signal<KdsOrden[]>([]);
   categoriaSeleccionada = signal<string>('todos');
   fechaSeleccionada = signal<string>(this.fechaDeHoy());
@@ -223,6 +224,7 @@ export class CocinaHome implements OnInit, OnDestroy {
   private ordenesAlertadas = new Set<number>();
   private actualizacionesLocales = new Map<number, { cantidad: number; fecha: number }>();
   private temporizadoresCambios = new Map<number, ReturnType<typeof setTimeout>>();
+  private temporizadoresLlamadas = new Map<string, ReturnType<typeof setTimeout>>();
   private colaAlertasParrilla: AlertaParrilla[] = [];
   private temporizadorAlertaParrilla?: ReturnType<typeof setInterval>;
   private readonly claveParrillaOcultaDesde = 'tonito-kds-parrilla-oculta-desde';
@@ -542,6 +544,8 @@ export class CocinaHome implements OnInit, OnDestroy {
     this.temporizadoresSalida.forEach(temporizador => clearTimeout(temporizador));
     this.temporizadoresCambios.forEach(temporizador => clearTimeout(temporizador));
     this.temporizadoresCambios.clear();
+    this.temporizadoresLlamadas.forEach(temporizador => clearTimeout(temporizador));
+    this.temporizadoresLlamadas.clear();
     if (this.temporizadorAlertaParrilla) clearInterval(this.temporizadorAlertaParrilla);
     void this.contextoAlertas?.close();
   }
@@ -602,6 +606,9 @@ export class CocinaHome implements OnInit, OnDestroy {
           stock_preparado: Number(data.stock_preparado ?? item.stock_preparado),
           faltan_preparar: Number(data.faltan_preparar ?? item.faltan_preparar),
         }));
+      }),
+      this.reverb.escucharCanal('canal-ordenes', '.AtencionCocinaSolicitada').subscribe((data: { orden_id?: number; destino_entrega?: 'mesa' | 'llevar'; solicitado_por?: string }) => {
+        if (data.orden_id && data.destino_entrega) this.resaltarFichaSolicitada(data.orden_id, data.destino_entrega, data.solicitado_por);
       }),
       this.reverb.escucharCanal('canal-inventario', '.ProductoActualizado').subscribe(() => this.programarActualizacion()),
     );
@@ -971,6 +978,38 @@ export class CocinaHome implements OnInit, OnDestroy {
 
   private claveAlertaPreorden(orden: KdsOrden): string {
     return `${this.estacionActual()?.codigo ?? 'KDS'}:${orden.id}:${orden.fecha_programada ?? ''}:${orden.preorden_cliente_no_llego ? 'tarde' : 'proxima'}`;
+  }
+
+  private resaltarFichaSolicitada(ordenId: number, destino: 'mesa' | 'llevar', solicitadoPor?: string): void {
+    const clave = `${ordenId}-${destino}`;
+    const anterior = this.temporizadoresLlamadas.get(clave);
+    if (anterior) clearTimeout(anterior);
+    this.fichasLlamadas.update(actuales => {
+      const siguientes = new Set(actuales);
+      siguientes.delete(clave);
+      return siguientes;
+    });
+    this.verServidos.set(false);
+    this.categoriaSeleccionada.set('todos');
+    this.busqueda.set('');
+
+    requestAnimationFrame(() => {
+      this.fichasLlamadas.update(actuales => new Set(actuales).add(clave));
+      setTimeout(() => {
+        const selector = `.kds-ticket[data-order-id="${ordenId}"][data-destino="${destino}"]`;
+        const tarjeta = this.elementRef.nativeElement.querySelector<HTMLElement>(selector);
+        tarjeta?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+    });
+    this.toastr.info(`${solicitadoPor || 'Servicio'} solicita ubicar la ficha #${ordenId}.`);
+    this.temporizadoresLlamadas.set(clave, setTimeout(() => {
+      this.fichasLlamadas.update(actuales => {
+        const siguientes = new Set(actuales);
+        siguientes.delete(clave);
+        return siguientes;
+      });
+      this.temporizadoresLlamadas.delete(clave);
+    }, 1900));
   }
 
   confirmarCorte(item: StockPreparadoKds): void {

@@ -217,7 +217,7 @@
       <p>{{ verServidos() ? 'No hay pedidos completamente servidos con estos filtros.' : 'Los nuevos pedidos aparecerán aquí automáticamente.' }}</p>
     </div>
 
-    <article *ngFor="let orden of ordenesTablero(); trackBy: identificarOrden" class="kds-ticket" [class.kds-ticket--cancelled]="orden.estado === 'cancelado'"
+    <article *ngFor="let orden of ordenesTablero(); trackBy: identificarOrden" class="kds-ticket" [attr.data-order-id]="orden.id" [attr.data-destino]="orden.destino_entrega || (orden.tipo_orden === 'dine-in' ? 'mesa' : 'llevar')" [class.kds-ticket--cancelled]="orden.estado === 'cancelado'"
       [class.kds-ticket--selectable]="puedeSeleccionarObjetivo(orden)" (click)="seleccionarObjetivoDesdeTarjeta(orden, $event)"
       [class.ticket-black-hole-exit]="idsOrdenesSaliendo().has(claveOrden(orden))"
       [class.kds-ticket--mesa]="orden.tipo_orden === 'dine-in'"
@@ -233,6 +233,7 @@
       [class.kds-ticket--assistant-next]="prioridadAsistente(orden.id) > 1"
       [class.kds-ticket--keyboard-target]="objetivoTeclado() && claveOrden(objetivoTeclado()!) === claveOrden(orden)"
       [class.kds-ticket--selected-target]="objetivoSeleccionadoId() === claveOrden(orden)"
+      [class.kds-ticket--attention-call]="fichasLlamadas().has(claveOrden(orden))"
       [class.kds-ticket--ready-attention]="orden.detalles.some(detalle => detalle.listo_para_atender)">
       <div *ngIf="idsOrdenesSaliendo().has(claveOrden(orden))" class="ticket-completion-overlay" aria-hidden="true"><span>✓</span></div>
       <div *ngIf="orden.estado === 'cancelado'" class="cancelled-stamp">CANCELADO</div>

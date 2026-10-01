@@ -1377,6 +1377,24 @@ export class ServicioHome implements OnInit, OnDestroy {
     });
   }
 
+  darToqueCocina(ficha: ServicioFicha): void {
+    const sesion = this.requerirSesion();
+    if (!sesion || !ficha.destino_entrega) return;
+    const claveProceso = `toque-cocina-${ficha.ficha_clave || ficha.id}`;
+    if (this.procesando()) return;
+    this.procesando.set(claveProceso);
+    this.servicio.darToqueCocina(ficha.id, ficha.destino_entrega, sesion.token).subscribe({
+      next: respuesta => {
+        this.procesando.set(null);
+        this.toastr.success(respuesta.message || 'Toque enviado a Cocina y Parrilla.');
+      },
+      error: error => {
+        this.procesando.set(null);
+        this.toastr.warning(error?.error?.message || 'No se pudo enviar el toque.');
+      },
+    });
+  }
+
   resumenOferta(ficha: ServicioFicha): string {
     return ficha.detalles.map(detalle => `${detalle.cantidad}× ${detalle.producto}`).join(' · ');
   }
