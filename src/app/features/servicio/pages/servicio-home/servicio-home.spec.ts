@@ -233,15 +233,18 @@ describe('Stock compartido de adicionales', () => {
   });
   it('aplica la ficha completa recibida en tiempo real y muestra quien ayudó', () => {
     const component = Object.create(ServicioHome.prototype) as any;
-    const anterior = { id: 1, detalles: [{ id: 42, servido: false }], listos: 0 };
-    const actualizada = { id: 1, detalles: [{ id: 42, servido: true, entregado_por: 'Belén' }], listos: 1 };
-    component.misFichas = signal([anterior]);
-    component.todasFichas = signal([anterior]);
+    const anterior = { id: 1, ficha_clave: '1-mesa', detalles: [{ id: 42, servido: false }], listos: 0 };
+    const otraMitad = { id: 1, ficha_clave: '1-llevar', detalles: [{ id: 43, servido: false }], listos: 0 };
+    const actualizada = { id: 1, ficha_clave: '1-mesa', detalles: [{ id: 42, servido: true, entregado_por: 'Belén' }], listos: 1 };
+    component.misFichas = signal([anterior, otraMitad]);
+    component.todasFichas = signal([anterior, otraMitad]);
     component.disponibles = signal([]);
     component.sesionSeleccionada = signal(null);
     component.aplicarFichaTiempoReal(actualizada);
     expect(component.misFichas()[0].detalles[0].servido).toBe(true);
     expect(component.misFichas()[0].detalles[0].entregado_por).toBe('Belén');
+    expect(component.misFichas()[1].detalles[0].id).toBe(43);
+    expect(component.misFichas()[1].listos).toBe(0);
     expect(component.todasFichas()[0].listos).toBe(1);
   });
   it('calcula platos por las presas disponibles, incluyendo pollo doble', () => {

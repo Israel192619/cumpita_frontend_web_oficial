@@ -448,7 +448,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   });
   permisoNotificaciones = signal<NotificationPermission>(typeof Notification === 'undefined' ? 'denied' : Notification.permission);
   private pushSubscriptionListener?: Subscription;
-  private fichaDesdeNotificacion: number | null = null;
+  private fichaDesdeNotificacion: number | string | null = null;
   private suscripcionPushActual: PushSubscription | null = null;
   private endpointPushRegistrado: string | null = null;
   private avisosSonorosHabilitados = false;
@@ -775,11 +775,11 @@ export class ServicioHome implements OnInit, OnDestroy {
   confirmarAyudaFicha(ficha: ServicioFicha): void {
     // La lista propia es la fuente de verdad local. Al liberar una ficha puede
     // quedar unos instantes una copia antigua con el mesero anterior en "Todas".
-    if (this.misFichas().some(item => item.id === ficha.id)) {
+    if (this.misFichas().some(item => this.claveFicha(item) === this.claveFicha(ficha))) {
       this.cerrarBuscadorColaboracion();
       this.viendoTodas.set(false);
       this.viendoEntregadas.set(false);
-      this.fichaDesdeNotificacion = ficha.id;
+      this.fichaDesdeNotificacion = this.claveFicha(ficha);
       window.setTimeout(() => this.enfocarFichaDesdeNotificacion(), 0);
       return;
     }
@@ -1255,14 +1255,15 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   tomar(ficha: ServicioFicha): void {
     const sesion = this.requerirSesion();
-    if (!sesion || this.procesando() === `tomar-${ficha.id}`) return;
-    const indiceOriginal = this.disponibles().findIndex(item => item.id === ficha.id);
+    const clave = this.claveFicha(ficha);
+    if (!sesion || this.procesando() === `tomar-${clave}`) return;
+    const indiceOriginal = this.disponibles().findIndex(item => this.claveFicha(item) === clave);
     this.registrarActualizacionLocal(ficha.id);
-    this.disponibles.update(fichas => fichas.filter(item => item.id !== ficha.id));
-    this.misFichas.update(fichas => fichas.some(item => item.id === ficha.id)
+    this.disponibles.update(fichas => fichas.filter(item => this.claveFicha(item) !== clave));
+    this.misFichas.update(fichas => fichas.some(item => this.claveFicha(item) === clave)
       ? fichas
       : [...fichas, { ...ficha, mesero: sesion.user.name, mesero_id: sesion.user.id }]);
-    this.procesando.set(`tomar-${ficha.id}`);
+    this.procesando.set(`tomar-${clave}`);
     this.servicio.tomar(ficha.id, ficha.destino_entrega, sesion.token).subscribe({
       next: response => {
         this.procesando.set(null);
@@ -1271,9 +1272,9 @@ export class ServicioHome implements OnInit, OnDestroy {
       },
       error: error => {
         this.descartarActualizacionLocal(ficha.id);
-        this.misFichas.update(fichas => fichas.filter(item => item.id !== ficha.id));
+        this.misFichas.update(fichas => fichas.filter(item => this.claveFicha(item) !== clave));
         this.disponibles.update(fichas => {
-          if (fichas.some(item => item.id === ficha.id)) return fichas;
+          if (fichas.some(item => this.claveFicha(item) === clave)) return fichas;
           const restauradas = [...fichas];
           restauradas.splice(Math.max(0, indiceOriginal), 0, ficha);
           return restauradas;
@@ -1287,10 +1288,11 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   private enfocarFichaDesdeNotificacion(): void {
     const fichaId = this.fichaDesdeNotificacion;
-    if (!fichaId || !this.misFichas().some(ficha => ficha.id === fichaId)) return;
+    if (!fichaId || !this.misFichas().some(ficha => this.claveFicha(ficha) === String(fichaId) || ficha.id === fichaId)) return;
     this.fichaDesdeNotificacion = null;
     window.setTimeout(() => {
-      document.getElementById(`servicio-ficha-${fichaId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const ficha = this.misFichas().find(item => this.claveFicha(item) === String(fichaId) || item.id === fichaId);
+      document.getElementById(`servicio-ficha-${ficha ? this.claveFicha(ficha) : fichaId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       this.router.navigate([], {
         relativeTo: this.route,
         queryParams: { ficha: null },
@@ -1674,17 +1676,18 @@ export class ServicioHome implements OnInit, OnDestroy {
   confirmarLiberacion(): void {
     const ficha = this.fichaALiberar();
     const sesion = this.requerirSesion();
-    if (!ficha || !sesion || this.procesando() === `liberar-${ficha.id}`) return;
-    const indiceOriginal = this.misFichas().findIndex(item => item.id === ficha.id);
+    const clave = ficha ? this.claveFicha(ficha) : '';
+    if (!ficha || !sesion || this.procesando() === `liberar-${clave}`) return;
+    const indiceOriginal = this.misFichas().findIndex(item => this.claveFicha(item) === clave);
     const fichaLiberada: ServicioFicha = { ...ficha, mesero: null, mesero_id: null };
     this.registrarActualizacionLocal(ficha.id);
-    this.misFichas.update(fichas => fichas.filter(item => item.id !== ficha.id));
-    this.todasFichas.update(fichas => fichas.map(item => item.id === ficha.id ? fichaLiberada : item));
-    this.disponibles.update(fichas => fichas.some(item => item.id === ficha.id)
-      ? this.ordenarPorLlegada(fichas.map(item => item.id === ficha.id ? fichaLiberada : item))
+    this.misFichas.update(fichas => fichas.filter(item => this.claveFicha(item) !== clave));
+    this.todasFichas.update(fichas => fichas.map(item => this.claveFicha(item) === clave ? fichaLiberada : item));
+    this.disponibles.update(fichas => fichas.some(item => this.claveFicha(item) === clave)
+      ? this.ordenarPorLlegada(fichas.map(item => this.claveFicha(item) === clave ? fichaLiberada : item))
       : this.ordenarPorLlegada([...fichas, fichaLiberada]));
     this.fichaALiberar.set(null);
-    this.procesando.set(`liberar-${ficha.id}`);
+    this.procesando.set(`liberar-${clave}`);
     this.servicio.liberar(ficha.id, ficha.destino_entrega, sesion.token).subscribe({
       next: () => {
         this.procesando.set(null);
@@ -1693,10 +1696,10 @@ export class ServicioHome implements OnInit, OnDestroy {
       },
       error: error => {
         this.descartarActualizacionLocal(ficha.id);
-        this.disponibles.update(fichas => fichas.filter(item => item.id !== ficha.id));
-        this.todasFichas.update(fichas => fichas.map(item => item.id === ficha.id ? ficha : item));
+        this.disponibles.update(fichas => fichas.filter(item => this.claveFicha(item) !== clave));
+        this.todasFichas.update(fichas => fichas.map(item => this.claveFicha(item) === clave ? ficha : item));
         this.misFichas.update(fichas => {
-          if (fichas.some(item => item.id === ficha.id)) return fichas;
+          if (fichas.some(item => this.claveFicha(item) === clave)) return fichas;
           const restauradas = [...fichas];
           restauradas.splice(Math.max(0, indiceOriginal), 0, ficha);
           return restauradas;
@@ -2029,11 +2032,17 @@ export class ServicioHome implements OnInit, OnDestroy {
         if (this.selectorProductoAbierto()) this.actualizarCatalogoSelector();
       }),
       this.reverb.escucharCanal('canal-ordenes', '.OrdenCreada').subscribe(() => this.cargar(false)),
-      this.reverb.escucharCanal('canal-ordenes', '.ServicioFichaActualizada').subscribe((evento: { orden_id?: number; accion?: string; mesero_id?: number | null; ficha?: ServicioFicha | null; actividad?: { user_id: number; mensaje: string } | null }) => {
+      this.reverb.escucharCanal('canal-ordenes', '.ServicioFichaActualizada').subscribe((evento: { orden_id?: number; accion?: string; mesero_id?: number | null; destino_entrega?: 'mesa' | 'llevar' | null; ficha?: ServicioFicha | null; actividad?: { user_id: number; mensaje: string } | null }) => {
         const ordenId = Number(evento.orden_id || 0);
         if (!ordenId) return;
+        const claveEvento = evento.ficha
+          ? this.claveFicha(evento.ficha)
+          : evento.destino_entrega ? `${ordenId}-${evento.destino_entrega}` : String(ordenId);
+        const corresponde = (ficha: ServicioFicha) => evento.destino_entrega || evento.ficha
+          ? this.claveFicha(ficha) === claveEvento
+          : ficha.id === ordenId;
         // La respuesta HTTP controla la animación de nuestra propia entrega.
-        if (evento.accion === 'entregada' && this.entregasPendientes.has(ordenId)) return;
+        if (evento.accion === 'entregada' && this.entregasPendientes.has(claveEvento)) return;
         const sesion = this.sesionSeleccionada();
         if (evento.actividad && sesion && sesion.user.id === evento.mesero_id && evento.actividad.user_id !== sesion.user.id) {
           this.toastr.info(evento.actividad.mensaje);
@@ -2047,23 +2056,23 @@ export class ServicioHome implements OnInit, OnDestroy {
         if (this.viendoTodas() || evento.accion === 'colaboracion' || evento.accion === 'adicional') { this.cargar(false); return; }
 
         if (evento.accion === 'tomada') {
-          this.disponibles.update(fichas => fichas.filter(ficha => ficha.id !== ordenId));
+          this.disponibles.update(fichas => fichas.filter(ficha => !corresponde(ficha)));
           if (sesion && Number(evento.mesero_id) === sesion.user.id) this.cargar(false);
           return;
         }
         if (evento.accion === 'entregada') {
-          this.disponibles.update(fichas => fichas.filter(ficha => ficha.id !== ordenId));
-          if (this.misFichas().some(ficha => ficha.id === ordenId)) {
-            this.animarSalidaFicha(ordenId, () => this.misFichas.update(fichas => fichas.filter(ficha => ficha.id !== ordenId)));
+          this.disponibles.update(fichas => fichas.filter(ficha => !corresponde(ficha)));
+          if (this.misFichas().some(corresponde)) {
+            this.animarSalidaFicha(claveEvento, () => this.misFichas.update(fichas => fichas.filter(ficha => !corresponde(ficha))));
           } else {
-            this.misFichas.update(fichas => fichas.filter(ficha => ficha.id !== ordenId));
+            this.misFichas.update(fichas => fichas.filter(ficha => !corresponde(ficha)));
           }
           return;
         }
         if (evento.accion === 'liberada' && evento.ficha) {
-          this.misFichas.update(fichas => fichas.filter(ficha => ficha.id !== ordenId));
+          this.misFichas.update(fichas => fichas.filter(ficha => !corresponde(ficha)));
           this.disponibles.update(fichas => this.ordenarPorLlegada(
-            fichas.some(ficha => ficha.id === ordenId) ? fichas : [...fichas, evento.ficha!]
+            fichas.some(corresponde) ? fichas.map(ficha => corresponde(ficha) ? evento.ficha! : ficha) : [...fichas, evento.ficha!]
           ));
           return;
         }
@@ -2142,8 +2151,9 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   private aplicarFichaTiempoReal(actualizada: ServicioFicha): void {
+    const clave = this.claveFicha(actualizada);
     const reemplazar = (fichas: ServicioFicha[]): ServicioFicha[] => fichas.map(ficha =>
-      ficha.id === actualizada.id ? actualizada : ficha);
+      this.claveFicha(ficha) === clave ? actualizada : ficha);
     this.misFichas.update(reemplazar);
     this.todasFichas.update(reemplazar);
     this.disponibles.update(reemplazar);

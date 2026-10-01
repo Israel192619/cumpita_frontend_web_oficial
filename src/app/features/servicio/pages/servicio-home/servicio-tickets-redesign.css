@@ -27,8 +27,9 @@
 .ticket-head-customer small { color: var(--color-text-secondary) !important; font-size: 1rem !important; font-weight: 800 !important; }
 .ticket-head-customer small::before { content: ''; }
 .ticket-head-actions { position: static; min-width: 0; }
-.ticket-more-button { position: absolute; top: .4rem; right: .45rem; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--color-border); border-radius: 50%; background: var(--color-surface); color: var(--color-text); font-size: .82rem; font-weight: 950; letter-spacing: -.08em; cursor: pointer; }
-.ticket-head-actions .progress { --progress-color: #20aaa5; position: absolute; top: 3rem; right: 3.25rem; display: grid; place-items: center; width: 54px; min-width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%; background: conic-gradient(var(--progress-color) var(--ticket-progress,0%),#dfe5e8 0) !important; color: var(--color-text) !important; }
+.ticket-corner-buttons { position:absolute; top:.4rem; right:.45rem; display:flex; align-items:center; gap:.38rem; }
+.ticket-more-button { position: static; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--color-border); border-radius: 50%; background: var(--color-surface); color: var(--color-text); font-size: .82rem; font-weight: 950; letter-spacing: -.08em; cursor: pointer; }
+.ticket-head-actions .progress { --progress-color: #20aaa5; position: absolute; top: 3.15rem; right: .45rem; display: grid; place-items: center; width: 54px; min-width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%; background: conic-gradient(var(--progress-color) var(--ticket-progress,0%),#dfe5e8 0) !important; color: var(--color-text) !important; }
 .ticket-head-actions .progress::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--color-surface); }
 .ticket-head-actions .progress.complete { --progress-color: var(--color-success); }
 .ticket-head-actions .progress b,.ticket-head-actions .progress small { position: relative; z-index: 1; }
@@ -70,7 +71,8 @@
 
 .ticket-actions-backdrop { position: fixed; z-index: 1000; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 1rem; background: rgb(0 0 0 / .38); backdrop-filter: blur(2px); }
 .ticket-actions-sheet { width: min(560px, 100%); max-height: min(84vh, 700px); overflow: auto; padding: .65rem; border: 1px solid var(--color-border); border-radius: 22px 22px 16px 16px; background: var(--color-surface); color: var(--color-text); box-shadow: 0 24px 70px rgb(0 0 0 / .3); animation: service-sheet-in .18s ease-out; }
-.ticket-kitchen-tap { display:grid; width:38px; height:38px; place-items:center; padding:0; border:1px solid color-mix(in srgb,var(--brand-orange) 42%,var(--color-border)); border-radius:50%; color:var(--color-text); background:color-mix(in srgb,var(--brand-orange) 12%,var(--color-surface)); font-size:20px; line-height:1; cursor:pointer; }
+.ticket-kitchen-tap { display:grid; width:38px; height:38px; place-items:center; padding:0; border:1px solid color-mix(in srgb,var(--brand-orange) 42%,var(--color-border)); border-radius:50%; color:var(--brand-orange); background:color-mix(in srgb,var(--brand-orange) 12%,var(--color-surface)); line-height:1; cursor:pointer; }
+.ticket-kitchen-tap svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
 .ticket-kitchen-tap:active { transform:scale(.92); }
 .ticket-kitchen-tap.is-sending { animation:kitchen-tap-send .5s ease-in-out infinite alternate; }
 .ticket-kitchen-tap:disabled { opacity:.48; cursor:default; }
@@ -227,7 +229,7 @@
   .ticket-number > span { font-size: .58rem !important; }
   .ticket-head-customer strong { font-size: 1.25rem; }
   .ticket-head-customer small { font-size: .86rem !important; }
-  .ticket-head-actions .progress { top: 3rem; right: 3rem; width: 48px; min-width: 48px; height: 48px; }
+  .ticket-head-actions .progress { top: 3rem; right: .45rem; width: 48px; min-width: 48px; height: 48px; }
   .ticket-head-actions .progress::before { inset: 4px; }
   .ticket-head-actions .service-table-action { min-width: 92px; padding: .35rem; font-size: .6rem; }
   .ticket-more-button { width: 34px; height: 34px; }
