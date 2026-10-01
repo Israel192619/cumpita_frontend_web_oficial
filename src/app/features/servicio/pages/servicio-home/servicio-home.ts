@@ -1263,7 +1263,7 @@ export class ServicioHome implements OnInit, OnDestroy {
       ? fichas
       : [...fichas, { ...ficha, mesero: sesion.user.name, mesero_id: sesion.user.id }]);
     this.procesando.set(`tomar-${ficha.id}`);
-    this.servicio.tomar(ficha.id, sesion.token).subscribe({
+    this.servicio.tomar(ficha.id, ficha.destino_entrega, sesion.token).subscribe({
       next: response => {
         this.procesando.set(null);
         if (response.recomendacion) this.toastr.info(response.recomendacion);
@@ -1667,7 +1667,7 @@ export class ServicioHome implements OnInit, OnDestroy {
       : this.ordenarPorLlegada([...fichas, fichaLiberada]));
     this.fichaALiberar.set(null);
     this.procesando.set(`liberar-${ficha.id}`);
-    this.servicio.liberar(ficha.id, sesion.token).subscribe({
+    this.servicio.liberar(ficha.id, ficha.destino_entrega, sesion.token).subscribe({
       next: () => {
         this.procesando.set(null);
         this.toastr.success(`Ficha #${ficha.numero_orden} liberada.`);

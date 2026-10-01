@@ -30,9 +30,9 @@ export class ServicioService {
       params: fecha ? { fecha } : undefined,
     });
   }
-  tomar(id: number, token?: string) { return this.http.post<{ message: string; orden_id: number; recomendacion?: string | null }>(`${this.api}/fichas/${id}/tomar`, {}, this.opciones(token)); }
+  tomar(id: number, destino: 'mesa' | 'llevar' | undefined, token?: string) { return this.http.post<{ message: string; orden_id: number; recomendacion?: string | null }>(`${this.api}/fichas/${id}/tomar`, { destino_entrega: destino }, this.opciones(token)); }
   apoyar(id: number, accion: 'llevar' | 'cancelar' | 'entregar', destino: 'mesa' | 'llevar' | undefined, token?: string) { return this.http.post(`${this.api}/fichas/${id}/apoyar`, { accion, destino_entrega: destino }, this.opciones(token)); }
-  liberar(id: number, token?: string) { return this.http.post(`${this.api}/fichas/${id}/liberar`, {}, this.opciones(token)); }
+  liberar(id: number, destino: 'mesa' | 'llevar' | undefined, token?: string) { return this.http.post(`${this.api}/fichas/${id}/liberar`, { destino_entrega: destino }, this.opciones(token)); }
   confirmar(detalleId: number, token?: string) { return this.http.patch(`${this.api}/detalles/${detalleId}/confirmar`, {}, this.opciones(token)); }
   desconfirmar(detalleId: number, token?: string) { return this.http.patch<{ detalle_id: number; listo: boolean; servido: false }>(`${this.api}/detalles/${detalleId}/desconfirmar`, {}, this.opciones(token)); }
   listarMesas(token?: string) { return this.http.get<{ mesas: Mesa[] }>(`${this.api}/mesas`, this.opciones(token)); }
