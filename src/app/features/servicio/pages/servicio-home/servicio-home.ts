@@ -218,6 +218,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     const interfazOcupada = this.mostrarIngreso() || this.preordenesAbiertas() || this.solicitudesAbiertas()
       || this.buscarOrdenAbierto() || this.buscadorColaboracionAbierto() || this.selectorProductoAbierto() || this.confirmarCierre()
       || !!this.fichaALiberar() || !!this.fichaUbicacion() || !!this.fichaAcciones() || this.seleccionMesaAbierta()
+      || !!this.fichaEditando() || !!this.fichaACancelar()
       || this.salidaInmediataFichaId() !== null || this.accionesRapidasAbiertas();
     if (!this.confirmacionesAsistenteActivas || !this.esMesero() || !sesion
       || this.fechaTablero() !== this.fechaHoy || this.loading() || interfazOcupada) return null;
@@ -353,6 +354,11 @@ export class ServicioHome implements OnInit, OnDestroy {
   consultaOrden = signal('');
   resultadosOrden = signal<OrdenServicioResumen[]>([]);
   ordenSeleccionada = signal<OrdenServicioDetalle | null>(null);
+  fichaEditando = signal<ServicioFicha | null>(null);
+  ordenEditando = signal<OrdenServicioDetalle | null>(null);
+  detallesQuitados = signal<Set<number>>(new Set());
+  fichaACancelar = signal<ServicioFicha | null>(null);
+  motivoCancelacionOrden = signal('');
   buscadorColaboracionAbierto = signal(false);
   consultaColaboracion = signal('');
   fichaColaboracionActivaId = signal<number | null>(null);
@@ -978,6 +984,93 @@ export class ServicioHome implements OnInit, OnDestroy {
         }
       },
       error: error => { this.procesando.set(null); this.toastr.error(error?.error?.message || 'No se pudo abrir la orden.'); },
+    });
+  }
+
+  abrirEdicionOrden(ficha: ServicioFicha): void {
+    const sesion = this.requerirSesion();
+    if (!sesion) return;
+    this.procesando.set(`editar-orden-${ficha.id}`);
+    this.servicio.obtenerOrden(ficha.id, sesion.token).subscribe({
+      next: response => {
+        this.fichaEditando.set(ficha);
+        this.ordenEditando.set(response.orden);
+        this.detallesQuitados.set(new Set());
+        this.procesando.set(null);
+      },
+      error: error => {
+        this.procesando.set(null);
+        this.toastr.error(error?.error?.message || 'No se pudo abrir el pedido para editarlo.');
+      },
+    });
+  }
+
+  cerrarEdicionOrden(): void {
+    this.fichaEditando.set(null);
+    this.ordenEditando.set(null);
+    this.detallesQuitados.set(new Set());
+  }
+
+  detallesEditablesOrden(): ServicioDetalle[] {
+    const ficha = this.fichaEditando();
+    const orden = this.ordenEditando();
+    if (!ficha || !orden) return [];
+    if (!ficha.es_mixta) return orden.detalles;
+    return orden.detalles.filter(detalle => detalle.destino_entrega === ficha.destino_entrega);
+  }
+
+  alternarDetalleQuitado(detalleId: number): void {
+    const siguiente = new Set(this.detallesQuitados());
+    siguiente.has(detalleId) ? siguiente.delete(detalleId) : siguiente.add(detalleId);
+    this.detallesQuitados.set(siguiente);
+  }
+
+  guardarEdicionOrden(): void {
+    const ficha = this.fichaEditando();
+    const orden = this.ordenEditando();
+    const sesion = this.requerirSesion();
+    if (!ficha || !orden || !sesion || this.detallesQuitados().size === 0) return;
+    const idsConservar = this.detallesEditablesOrden().filter(detalle => !this.detallesQuitados().has(detalle.id)).map(detalle => detalle.id);
+    this.procesando.set(`guardar-edicion-${ficha.id}`);
+    this.servicio.actualizarDetalles(orden.id, idsConservar, ficha.es_mixta ? ficha.destino_entrega : undefined, sesion.token).subscribe({
+      next: response => {
+        this.procesando.set(null);
+        this.cerrarEdicionOrden();
+        this.toastr.success(response.message || 'Cambios guardados y stock devuelto.');
+        this.cargar(false);
+      },
+      error: error => {
+        this.procesando.set(null);
+        this.toastr.error(error?.error?.message || 'No se pudieron guardar los cambios.');
+      },
+    });
+  }
+
+  solicitarCancelacionOrden(ficha: ServicioFicha): void {
+    this.motivoCancelacionOrden.set('');
+    this.fichaACancelar.set(ficha);
+  }
+
+  cancelarOrden(): void {
+    const ficha = this.fichaACancelar();
+    const sesion = this.requerirSesion();
+    if (!ficha || !sesion || this.procesando() === `cancelar-orden-${ficha.id}`) return;
+    this.procesando.set(`cancelar-orden-${ficha.id}`);
+    this.servicio.cancelarOrden(ficha.id, this.motivoCancelacionOrden(), sesion.token).subscribe({
+      next: response => {
+        this.procesando.set(null);
+        this.fichaACancelar.set(null);
+        this.motivoCancelacionOrden.set('');
+        this.misFichas.update(items => items.filter(item => item.id !== ficha.id));
+        this.disponibles.update(items => items.filter(item => item.id !== ficha.id));
+        this.todasFichas.update(items => items.filter(item => item.id !== ficha.id));
+        this.toastr.success(response.message || 'Pedido cancelado y stock devuelto.');
+        this.cargar(false);
+      },
+      error: error => {
+        this.procesando.set(null);
+        this.toastr.error(error?.error?.message || 'No se pudo cancelar el pedido.');
+      },
     });
   }
 

@@ -435,15 +435,39 @@
         <div class="ticket-actions-sheet-list">
           @if (fichaMenu.tipo_orden === 'dine-in' && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" (click)="cerrarAccionesFicha(); abrirMesas(fichaMenu)"><app-icon name="restaurant" [size]="21" /><span><b>{{ fichaMenu.mesa ? 'Cambiar mesa' : 'Asignar mesa' }}</b><small>{{ fichaMenu.mesa ? 'Mesa actual: ' + fichaMenu.mesa : 'Seleccionar una mesa disponible' }}</small></span><strong>›</strong></button> }
           @if (sesionSeleccionada()) { <button type="button" (click)="cerrarAccionesFicha(); abrirOrdenDesdeFicha(fichaMenu)"><app-icon name="shopping-cart" [size]="21" /><span><b>Agregar producto</b><small>Añadir productos sin perder el progreso</small></span><strong>›</strong></button> }
+          @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" [disabled]="procesando() === 'editar-orden-' + fichaMenu.id" (click)="cerrarAccionesFicha(); abrirEdicionOrden(fichaMenu)"><app-icon name="edit" [size]="21" /><span><b>Editar pedido</b><small>Quitar productos y devolverlos al stock</small></span><strong>›</strong></button> }
           @if (sesionSeleccionada() && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" (click)="cerrarAccionesFicha(); alternarCubiertos(fichaMenu)"><app-icon name="restaurant" [size]="21" /><span><b>{{ fichaMenu.cubiertos_entregados ? 'Cubiertos entregados' : 'Marcar cubiertos' }}</b><small>{{ fichaMenu.cubiertos_entregados ? 'Presiona para volver a dejarlos pendientes' : 'Necesario antes de entregar la ficha' }}</small></span><strong>{{ fichaMenu.cubiertos_entregados ? '✓' : '›' }}</strong></button> }
           @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" class="sheet-complete" [disabled]="tieneProductosEnCamino(fichaMenu) || procesando() === 'entregar-completa-' + fichaMenu.id" (click)="cerrarAccionesFicha(); confirmarEntregaCompleta(fichaMenu)"><app-icon name="restaurant" [size]="21" /><span><b>Entregar todo de una vez</b><small>{{ tieneProductosEnCamino(fichaMenu) ? 'Hay productos que otro mesero está llevando' : !fichaMenu.todo_listo ? 'También marcará Cocina y Parrilla como terminados' : 'Marca productos, cubiertos y entrega con confirmación' }}</small></span><strong>✓</strong></button> }
           @if (fichaMenu.tipo_orden === 'delivery') { <button type="button" (click)="cerrarAccionesFicha(); abrirUbicacion(fichaMenu)"><app-icon name="map-pin" [size]="21" /><span><b>Ver ubicación</b><small>Dirección y referencia del delivery</small></span><strong>›</strong></button> }
           @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'entregado') { <button type="button" class="sheet-danger" [disabled]="procesando() === 'liberar-' + fichaMenu.id" (click)="cerrarAccionesFicha(); solicitarLiberacion(fichaMenu)"><app-icon name="log-out" [size]="21" /><span><b>Liberar ficha</b><small>Volverá a la cola común sin perder su progreso</small></span><strong>›</strong></button> }
+          @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" class="sheet-danger" (click)="cerrarAccionesFicha(); solicitarCancelacionOrden(fichaMenu)"><app-icon name="trash" [size]="21" /><span><b>Cancelar pedido</b><small>Anula el pedido completo y devuelve el stock</small></span><strong>›</strong></button> }
         </div>
         <button type="button" class="sheet-cancel" (click)="cerrarAccionesFicha()">CANCELAR</button>
       </section>
     </div>
   }
+
+  <app-modal [open]="!!ordenEditando()" [title]="'Editar pedido #' + (ordenEditando()?.numero_orden || '')" size="large" (closed)="cerrarEdicionOrden()">
+    @if (fichaEditando()?.es_mixta) { <p class="order-edit-scope">Editando solo la ficha {{ fichaEditando()?.sufijo_ficha }} · {{ fichaEditando()?.destino_entrega === 'llevar' ? 'Para llevar' : 'En mesa' }}</p> }
+    <p class="order-edit-help">Marca los productos que deseas quitar. Al guardar, volverán automáticamente al stock.</p>
+    <div class="order-edit-items">
+      @for (detalle of detallesEditablesOrden(); track detalle.id) {
+        <button type="button" [class.will-remove]="detallesQuitados().has(detalle.id)" (click)="alternarDetalleQuitado(detalle.id)">
+          <span class="order-edit-check">{{ detallesQuitados().has(detalle.id) ? '−' : '✓' }}</span>
+          <span><b>{{ detalle.cantidad }}× {{ detalle.producto }}</b>@if (detalle.opciones.length) { <small>{{ detalle.opciones.join(' · ') }}</small> }@if (detalle.nota) { <small>Nota: {{ detalle.nota }}</small> }</span>
+          <strong>{{ detallesQuitados().has(detalle.id) ? 'QUITAR' : 'CONSERVAR' }}</strong>
+        </button>
+      }
+    </div>
+    @if (detallesQuitados().size) { <p class="order-edit-warning">Se quitarán {{ detallesQuitados().size }} producto(s) y se devolverá su stock.</p> }
+    <div modal-actions><app-button text="Cerrar" color="secondary" (buttonClick)="cerrarEdicionOrden()" /><app-button text="Guardar cambios" [disabled]="detallesQuitados().size === 0 || !!procesando()" [loading]="procesando()?.startsWith('guardar-edicion-') || false" (buttonClick)="guardarEdicionOrden()" /></div>
+  </app-modal>
+
+  <app-modal [open]="!!fichaACancelar()" [title]="'Cancelar pedido #' + (fichaACancelar()?.numero_orden || '')" size="small" (closed)="fichaACancelar.set(null)">
+    <div class="cancel-order-warning"><strong>Se cancelará el pedido completo.</strong><p>Los productos volverán al stock y desaparecerá de Servicio, Cocina y Parrilla. Si tiene pagos, deberá cancelarse desde Caja.</p>@if (fichaACancelar()?.es_mixta) { <p><b>Atención:</b> también se cancelará la otra parte del pedido mixto.</p> }</div>
+    <label class="cancel-order-reason"><span>Motivo (opcional)</span><textarea rows="3" maxlength="255" placeholder="Ej.: cliente canceló el pedido" [value]="motivoCancelacionOrden()" (input)="motivoCancelacionOrden.set($any($event.target).value)"></textarea></label>
+    <div modal-actions><app-button text="Volver" color="secondary" (buttonClick)="fichaACancelar.set(null)" /><app-button text="Cancelar pedido" color="danger" [disabled]="!!procesando()" [loading]="procesando()?.startsWith('cancelar-orden-') || false" (buttonClick)="cancelarOrden()" /></div>
+  </app-modal>
 
   @if (fichaSalidaInmediataActual(); as fichaSalida) {
     <app-modal [open]="true" [title]="'Servir primero · Ficha #' + fichaSalida.numero_orden" size="small" (closed)="cerrarSalidaInmediata()">

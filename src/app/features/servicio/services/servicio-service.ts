@@ -5,7 +5,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { Producto } from '../../../core/models/producto';
 
-export interface ServicioDetalle { id: number; cantidad: number; producto: string; categoria?: string | null; precio_unitario?: number | string; nota?: string | null; opciones: string[]; opciones_estilo?: { nombre: string; color_fondo?: string | null }[]; listo: boolean; servido?: boolean; llevando_por_id?: number | null; llevando_por?: string | null; llevando_hasta?: string | null; entregado_por_id?: number | null; entregado_por?: string | null; agregado_por?: string | null; }
+export interface ServicioDetalle { id: number; cantidad: number; producto: string; categoria?: string | null; precio_unitario?: number | string; nota?: string | null; destino_entrega?: 'mesa' | 'llevar' | null; opciones: string[]; opciones_estilo?: { nombre: string; color_fondo?: string | null }[]; listo: boolean; servido?: boolean; llevando_por_id?: number | null; llevando_por?: string | null; llevando_hasta?: string | null; entregado_por_id?: number | null; entregado_por?: string | null; agregado_por?: string | null; }
 export interface ServicioUbicacionEntrega { direccion?: string | null; referencia?: string | null; latitud?: number | null; longitud?: number | null; foto_local_url?: string | null; }
 export interface ServicioFicha { id: number; numero_orden: number; ficha_clave?: string; destino_entrega?: 'mesa' | 'llevar'; es_mixta?: boolean; sufijo_ficha?: 'A' | 'B' | null; mesa?: string | null; cliente?: string | null; cliente_id?: number | null; ubicacion_entrega?: ServicioUbicacionEntrega | null; mesero?: string | null; mesero_id?: number | null; apoyo_por_id?: number | null; apoyo_por?: string | null; apoyo_hasta?: string | null; estado?: string; cubiertos_entregados?: boolean; tipo_orden: 'dine-in' | 'to-go' | 'delivery'; tipo_flujo?: 'normal' | 'preorden' | null; hora: string; tiempo_espera_minutos: number; detalles: ServicioDetalle[]; listos: number; total_items: number; todo_listo: boolean; created_at: string; entregada_en?: string | null; fecha_programada?: string | null; estado_preorden?: string | null; preorden_activada_en?: string | null; bloqueada?: boolean; preorden_cliente_no_llego?: boolean; preorden_proxima?: boolean; total?: number | null; saldo_pendiente?: number | null; entregado_por_ids?: number[]; entregado_por_nombres?: string[]; delivery_monto_esperado?: number | null; delivery_cambio_preparado?: boolean; delivery_cambio?: number | null; delivery_cambio_preparado_por?: string | null; delivery_cambio_preparado_en?: string | null; }
 export interface ServicioFicha { observaciones?: string | null; }
@@ -65,6 +65,15 @@ export class ServicioService {
   obtenerOrden(id: number, token?: string) { return this.http.get<{ orden: OrdenServicioDetalle }>(`${this.api}/ordenes/${id}`, this.opciones(token)); }
   agregarAdicional(id: number, data: { producto_id: number; cantidad: number; nota?: string | null; modificador_opcion_ids: number[]; reserva_sesion?: string }, token?: string) {
     return this.http.post<{ message: string; orden: OrdenServicioDetalle }>(`${this.api}/ordenes/${id}/adicionales`, data, this.opciones(token));
+  }
+  actualizarDetalles(id: number, detalleIdsConservar: number[], destinoEntrega?: 'mesa' | 'llevar', token?: string) {
+    return this.http.put<{ message: string; orden: OrdenServicioDetalle }>(`${this.api}/ordenes/${id}/detalles`, {
+      detalle_ids_conservar: detalleIdsConservar,
+      destino_entrega: destinoEntrega ?? null,
+    }, this.opciones(token));
+  }
+  cancelarOrden(id: number, motivo?: string, token?: string) {
+    return this.http.post<{ message: string }>(`${this.api}/ordenes/${id}/cancelar`, { motivo: motivo?.trim() || null }, this.opciones(token));
   }
   obtenerClaveNotificaciones() { return this.http.get<{ public_key: string }>(`${environment.apiUrl}/web-push/public-key`); }
   registrarNotificaciones(subscription: PushSubscriptionJSON) {
