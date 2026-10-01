@@ -915,7 +915,8 @@ export class PosHome implements OnInit, OnDestroy {
           orden_detalle_id: item.id,
           combinacion_id: item.producto_combinacion_id ?? undefined,
           combinacion_nombre: item.combinacion_nombre ?? undefined,
-          nota: item.nota || ''
+          nota: item.nota || '',
+          destino_entrega: item.destino_entrega || (orden.tipo_orden === 'dine-in' ? 'mesa' : 'llevar'),
         };
       });
 
@@ -1060,6 +1061,7 @@ export class PosHome implements OnInit, OnDestroy {
           ...this.combinationFields(producto, modificadores),
           isModifierVariant: !!modifierProblem,
           requiresModifierSelection: !!modifierProblem,
+          destino_entrega: this.orderType() === 'dine-in' ? 'mesa' : 'llevar',
         };
         carrito.push(newItem);
         if (modifierProblem && !itemPendingModifierSelection) {
@@ -1389,6 +1391,7 @@ export class PosHome implements OnInit, OnDestroy {
         item.nota?.trim() || '',
         item.combinacion_id ?? '',
         item.combinacion_nombre ?? '',
+        item.destino_entrega ?? 'mesa',
         (item.modificadores || [])
           .map((mod) => `${mod.modificador_id}:${mod.opcion_id}:${Number(mod.precio_extra ?? 0).toFixed(2)}`)
           .sort()
@@ -1430,7 +1433,15 @@ export class PosHome implements OnInit, OnDestroy {
     this.orderType.set(tipoOrden);
     if (tipoOrden !== 'dine-in') {
       this.selectedMesa.set(null);
+      this.carrito.update(items => items.map(item => ({ ...item, destino_entrega: 'llevar' })));
     }
+  }
+
+  onItemDestinationChanged(data: { itemIds: number[]; destino: 'mesa' | 'llevar' }): void {
+    const ids = new Set(data.itemIds);
+    this.carrito.update(items => this.mergeDuplicateCartItems(items.map(item =>
+      ids.has(item.id) ? { ...item, destino_entrega: data.destino } : item
+    )));
   }
 
   private resetCurrentOrderState(): void {
@@ -1503,6 +1514,7 @@ export class PosHome implements OnInit, OnDestroy {
       cantidad: item.cantidad,
       precio: Number(item.precio_unitario),
       nota: item.nota?.trim() || '',
+      destino: item.destino_entrega ?? 'mesa',
       combinacion: item.combinacion_id ?? null,
       modificadores: (item.modificadores || [])
         .map(mod => [mod.modificador_id, mod.opcion_id, Number(mod.precio_extra)])

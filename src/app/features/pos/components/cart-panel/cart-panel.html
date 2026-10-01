@@ -267,6 +267,15 @@
             aria-label="Editar modificadores"
           >✎</button>
           <button
+            *ngIf="orderType() === 'dine-in'"
+            type="button"
+            class="item-destination-btn"
+            [class.item-destination-btn--takeaway]="(item.destino_entrega || 'mesa') === 'llevar'"
+            (click)="toggleItemDestination(item)"
+            [disabled]="isProcessing()"
+            [title]="(item.destino_entrega || 'mesa') === 'llevar' ? 'Cambiar a comer aquí' : 'Marcar para llevar'"
+          >{{ (item.destino_entrega || 'mesa') === 'llevar' ? '🛍 PARA LLEVAR' : '🍽 MESA' }}</button>
+          <button
             type="button"
             class="btn-delete"
             (click)="onRemoveItem(item.id)"

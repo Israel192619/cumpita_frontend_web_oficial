@@ -18,6 +18,7 @@ export interface CartItem {
   combinacion_nombre?: string;
   modificadores?: CartItemModificador[];
   nota?: string;
+  destino_entrega?: 'mesa' | 'llevar';
   isModifierVariant?: boolean;
   requiresModifierSelection?: boolean;
   parentItemId?: number;
@@ -138,6 +139,7 @@ export interface OrderItem {
   precio_unitario: number;
   modificadores?: OrderItemModificador[];
   nota?: string | null;
+  destino_entrega?: 'mesa' | 'llevar';
 }
 
 export interface OrderItemModificador {
@@ -439,6 +441,7 @@ export class PosService {
         cantidad: item.cantidad,
         precio_unitario: item.precio_unitario,
         nota: item.nota?.trim() || null,
+        destino_entrega: order.tipo_orden === 'dine-in' ? (item.destino_entrega || 'mesa') : 'llevar',
         modificadores: (item.modificadores || []).map(mod => ({
           modificador_opcion_id: mod.opcion_id,
           precio_extra: mod.precio_extra,

@@ -134,11 +134,11 @@
     </button>
   </section>
 
-  <button *ngIf="objetivoTeclado() as objetivo" type="button" class="keyboard-finish-bar" [class.keyboard-finish-bar--grill]="estacionActual()?.codigo === 'PARRILLA'" [class.is-holding]="objetivoConfirmacionRapidaId() === objetivo.id" [disabled]="!!operacionMasivaActualizando()"
+  <button *ngIf="objetivoTeclado() as objetivo" type="button" class="keyboard-finish-bar" [class.keyboard-finish-bar--grill]="estacionActual()?.codigo === 'PARRILLA'" [class.is-holding]="objetivoConfirmacionRapidaId() === claveOrden(objetivo)" [disabled]="!!operacionMasivaActualizando()"
     (pointerdown)="$event.preventDefault(); iniciarConfirmacionRapida(objetivo)" (pointerup)="cancelarConfirmacionRapida()" (pointercancel)="cancelarConfirmacionRapida()" (pointerleave)="cancelarConfirmacionRapida()">
-    <i class="keyboard-hold-progress" [style.width.%]="objetivoConfirmacionRapidaId() === objetivo.id ? progresoConfirmacionRapida() : 0"></i>
+    <i class="keyboard-hold-progress" [style.width.%]="objetivoConfirmacionRapidaId() === claveOrden(objetivo) ? progresoConfirmacionRapida() : 0"></i>
     <span class="keyboard-finish-bar__key"><span class="keyboard-key-desktop">MANTÉN ESPACIO</span><span class="keyboard-key-mobile">MANTÉN</span></span>
-    <span><b>{{ objetivoConfirmacionRapidaId() === objetivo.id ? 'Sigue presionando' : 'Terminar ' + (estacionActual()?.nombre || 'estación') }} · Ficha #{{ objetivo.numero_orden || objetivo.id }}</b><small>{{ objetivoSeleccionadoId() === objetivo.id ? 'Objetivo seleccionado desde la tarjeta' : (objetivo.cliente?.nombre || 'Cliente sin nombre') + ' · después avanzará a la siguiente' }}</small></span>
+    <span><b>{{ objetivoConfirmacionRapidaId() === claveOrden(objetivo) ? 'Sigue presionando' : 'Terminar ' + (estacionActual()?.nombre || 'estación') }} · Ficha #{{ objetivo.numero_orden || objetivo.id }}{{ objetivo.sufijo_ficha ? '-' + objetivo.sufijo_ficha : '' }}</b><small>{{ objetivoSeleccionadoId() === claveOrden(objetivo) ? 'Objetivo seleccionado desde la tarjeta' : (objetivo.cliente?.nombre || 'Cliente sin nombre') + ' · después avanzará a la siguiente' }}</small></span>
   </button>
 
   <div *ngIf="resumenProduccionAbierto()" class="production-modal-backdrop" (click)="cerrarResumenProduccion()">
@@ -221,7 +221,7 @@
       [class.kds-ticket--selectable]="puedeSeleccionarObjetivo(orden)" (click)="seleccionarObjetivoDesdeTarjeta(orden, $event)"
       [class.ticket-black-hole-exit]="idsOrdenesSaliendo().has(orden.id)"
       [class.kds-ticket--mesa]="orden.tipo_orden === 'dine-in'"
-      [class.kds-ticket--llevar]="orden.tipo_orden === 'to-go'"
+      [class.kds-ticket--llevar]="orden.tipo_orden === 'to-go' || orden.destino_entrega === 'llevar'"
       [class.kds-ticket--delivery]="orden.tipo_orden === 'delivery'"
       [class.kds-ticket--preorden]="orden.tipo_flujo === 'preorden'"
       [class.kds-ticket--programada]="esPreordenProgramada(orden)"
@@ -231,8 +231,8 @@
       [class.kds-ticket--asignada-verde]="orden.asignacion?.color === 'verde'"
       [class.kds-ticket--assistant-now]="prioridadAsistente(orden.id) === 1"
       [class.kds-ticket--assistant-next]="prioridadAsistente(orden.id) > 1"
-      [class.kds-ticket--keyboard-target]="objetivoTeclado()?.id === orden.id"
-      [class.kds-ticket--selected-target]="objetivoSeleccionadoId() === orden.id"
+      [class.kds-ticket--keyboard-target]="objetivoTeclado() && claveOrden(objetivoTeclado()!) === claveOrden(orden)"
+      [class.kds-ticket--selected-target]="objetivoSeleccionadoId() === claveOrden(orden)"
       [class.kds-ticket--ready-attention]="orden.detalles.some(detalle => detalle.listo_para_atender)">
       <div *ngIf="idsOrdenesSaliendo().has(orden.id)" class="ticket-completion-overlay" aria-hidden="true"><span>✓</span></div>
       <div *ngIf="orden.estado === 'cancelado'" class="cancelled-stamp">CANCELADO</div>
@@ -250,8 +250,9 @@
       </header>
 
       <div class="ticket-meta" [class.ticket-meta--inactive]="esPreordenProgramada(orden)">
-        <strong>#{{ orden.numero_orden || orden.id }}</strong>
+        <strong>#{{ orden.numero_orden || orden.id }}<ng-container *ngIf="orden.sufijo_ficha">-{{ orden.sufijo_ficha }}</ng-container></strong>
         <span>{{ etiquetaTipoOrden(orden) }}</span>
+        <span *ngIf="orden.es_mixta" class="ticket-preorder-badge">PEDIDO MIXTO</span>
         <span *ngIf="orden.tipo_flujo === 'preorden'" class="ticket-preorder-badge">Preorden</span>
         <span *ngIf="avisoPreorden(orden) as aviso" class="ticket-preorder-start" [class.ticket-preorder-start--late]="orden.preorden_cliente_no_llego">{{ aviso }}</span>
         <span *ngIf="orden.estado !== 'preparando' && orden.estado !== 'pendiente'" class="ticket-state" [class.ticket-state--cancelled]="orden.estado === 'cancelado'">{{ orden.estado }}</span>

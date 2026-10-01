@@ -290,7 +290,7 @@ describe('Sincronización del monitor de Cocina', () => {
     component.seleccionarObjetivoDesdeTarjeta(orden, evento(true));
     expect(component.objetivoSeleccionadoId()).toBeNull();
     component.seleccionarObjetivoDesdeTarjeta(orden, evento(false));
-    expect(component.objetivoSeleccionadoId()).toBe(9);
+    expect(component.objetivoSeleccionadoId()).toBe('9');
   });
 
   it('abre y cierra el conteo grande cuando existe producción pendiente', () => {

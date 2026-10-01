@@ -164,6 +164,7 @@ export class CartPanelComponent {
     reject: (message: string) => void;
   }>();
   itemNoteChanged = output<{ itemId: number; nota: string }>();
+  itemDestinationChanged = output<{ itemIds: number[]; destino: 'mesa' | 'llevar' }>();
 
   // Estados locales para el carrito
   orderType = signal<'dine-in' | 'to-go' | 'delivery'>('dine-in');
@@ -545,6 +546,14 @@ export class CartPanelComponent {
   onRemoveItem(itemId: number): void {
     const grupo = this.itemsVisuales().find(item => item.id === itemId);
     for (const linea of grupo?.lineas ?? []) this.itemRemoved.emit(linea.id);
+  }
+
+  toggleItemDestination(item: CartItem): void {
+    if (this.isProcessing() || this.orderType() !== 'dine-in') return;
+    this.itemDestinationChanged.emit({
+      itemIds: this.lineasDelGrupo(item).map(linea => linea.id),
+      destino: (item.destino_entrega ?? 'mesa') === 'mesa' ? 'llevar' : 'mesa',
+    });
   }
 
   private clearSearch(): void {

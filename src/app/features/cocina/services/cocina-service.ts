@@ -37,6 +37,7 @@ export interface KdsDetalle {
   incluye_producto?: boolean;
   bloqueado?: boolean;
   listo_para_atender?: boolean;
+  destino_entrega?: 'mesa' | 'llevar';
   opciones?: KdsDetalleOpcion[];
 }
 
@@ -80,6 +81,10 @@ export interface KdsOrden {
   bloqueada?: boolean;
   asignacion?: { user_id: number; nombre: string; color: 'amarillo' | 'indigo' | 'salmon' | 'verde' } | null;
   observaciones?: string | null;
+  ficha_clave?: string;
+  destino_entrega?: 'mesa' | 'llevar';
+  es_mixta?: boolean;
+  sufijo_ficha?: 'A' | 'B' | null;
 }
 
 export interface ActualizacionEstadoCocinaResponse {

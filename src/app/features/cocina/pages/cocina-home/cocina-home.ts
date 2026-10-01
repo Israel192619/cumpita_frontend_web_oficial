@@ -212,7 +212,7 @@ export class CocinaHome implements OnInit, OnDestroy {
   private eventosTimer?: ReturnType<typeof setTimeout>;
   private destruido = false;
   private recargaPedidosPendiente?: () => void;
-  readonly identificarOrden = (_: number, orden: KdsOrden): number => orden.id;
+  readonly identificarOrden = (_: number, orden: KdsOrden): string => orden.ficha_clave ?? String(orden.id);
   private readonly temporizadoresSalida = new Set<ReturnType<typeof setTimeout>>();
   private readonly duracionConfirmacionRapidaMs = 600;
   private temporizadorConfirmacionRapida?: ReturnType<typeof setInterval>;
@@ -287,8 +287,8 @@ export class CocinaHome implements OnInit, OnDestroy {
   private endpointPushRegistrado: string | null = null;
   verServidos = signal(false);
   detallesCompletadosAbiertos = signal<Record<number, boolean>>({});
-  objetivoSeleccionadoId = signal<number | null>(null);
-  objetivoConfirmacionRapidaId = signal<number | null>(null);
+  objetivoSeleccionadoId = signal<string | null>(null);
+  objetivoConfirmacionRapidaId = signal<string | null>(null);
   progresoConfirmacionRapida = signal(0);
   colaAsistente = computed(() => construirColaAsistenteKds(this.ordenes()));
   prioridadesAsistente = computed(() => new Map(
@@ -296,7 +296,7 @@ export class CocinaHome implements OnInit, OnDestroy {
   ));
   objetivoTeclado = computed(() => {
     if (this.verServidos()) return null;
-    const seleccionada = this.ordenesTablero().find(orden => orden.id === this.objetivoSeleccionadoId()
+    const seleccionada = this.ordenesTablero().find(orden => this.claveOrden(orden) === this.objetivoSeleccionadoId()
       && this.detallesMarcablesConTeclado(orden).length > 0);
     if (seleccionada) return seleccionada;
     const visibles = new Set(this.ordenesTablero().map(orden => orden.id));
@@ -306,6 +306,8 @@ export class CocinaHome implements OnInit, OnDestroy {
       ?? this.ordenesTablero().find(orden => this.detallesMarcablesConTeclado(orden).length > 0)
       ?? null;
   });
+
+  claveOrden(orden: KdsOrden): string { return orden.ficha_clave ?? String(orden.id); }
 
   prioridadAsistente(ordenId: number): number {
     return this.prioridadesAsistente().get(ordenId)?.prioridad ?? 0;
@@ -1263,13 +1265,13 @@ export class CocinaHome implements OnInit, OnDestroy {
       this.marcarServido(detalles[0], true, true);
       return;
     }
-    this.marcarServidosMasivo(orden, detalles, true, `teclado:${orden.id}`, true);
+    this.marcarServidosMasivo(orden, detalles, true, `teclado:${this.claveOrden(orden)}`, true);
   }
 
   iniciarConfirmacionRapida(orden = this.objetivoTeclado()): void {
     if (!orden || this.objetivoConfirmacionRapidaId() !== null || this.isLoading() || this.verServidos() || this.operacionMasivaActualizando()) return;
     if (!this.detallesMarcablesConTeclado(orden).length) return;
-    this.objetivoConfirmacionRapidaId.set(orden.id);
+    this.objetivoConfirmacionRapidaId.set(this.claveOrden(orden));
     this.progresoConfirmacionRapida.set(0);
     const inicio = Date.now();
     if (this.estacionActual()?.codigo === 'PARRILLA' && 'vibrate' in navigator) navigator.vibrate(15);
@@ -1279,7 +1281,7 @@ export class CocinaHome implements OnInit, OnDestroy {
       if (progreso < 100) return;
       const objetivoId = this.objetivoConfirmacionRapidaId();
       this.limpiarConfirmacionRapida();
-      const objetivoActual = this.ordenes().find(item => item.id === objetivoId) ?? orden;
+      const objetivoActual = this.ordenes().find(item => this.claveOrden(item) === objetivoId) ?? orden;
       if (this.objetivoSeleccionadoId() === objetivoId) this.objetivoSeleccionadoId.set(null);
       if (this.estacionActual()?.codigo === 'PARRILLA' && 'vibrate' in navigator) navigator.vibrate(55);
       this.completarFichaConTeclado(objetivoActual);
@@ -1296,7 +1298,7 @@ export class CocinaHome implements OnInit, OnDestroy {
     if (elemento?.closest('button, input, label, a, select, textarea, [contenteditable="true"]')) return;
     if (!this.puedeSeleccionarObjetivo(orden)) return;
     this.cancelarConfirmacionRapida();
-    this.objetivoSeleccionadoId.set(orden.id);
+    this.objetivoSeleccionadoId.set(this.claveOrden(orden));
   }
 
   puedeSeleccionarObjetivo(orden: KdsOrden): boolean {
@@ -1664,11 +1666,12 @@ export class CocinaHome implements OnInit, OnDestroy {
 }
 
 export function conservarPosicionesSalida(base: KdsOrden[], congelado: KdsOrden[], saliendo: KdsOrden[]): KdsOrden[] {
-  const ids = new Set(congelado.map(orden => orden.id));
+  const clave = (orden: KdsOrden) => orden.ficha_clave ?? String(orden.id);
+  const ids = new Set(congelado.map(clave));
   return [
-    ...congelado.map(orden => saliendo.find(item => item.id === orden.id)
-      ?? base.find(item => item.id === orden.id) ?? orden),
-    ...base.filter(orden => !ids.has(orden.id)),
+    ...congelado.map(orden => saliendo.find(item => clave(item) === clave(orden))
+      ?? base.find(item => clave(item) === clave(orden)) ?? orden),
+    ...base.filter(orden => !ids.has(clave(orden))),
   ];
 }
 

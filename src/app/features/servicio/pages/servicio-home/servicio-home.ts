@@ -327,9 +327,9 @@ export class ServicioHome implements OnInit, OnDestroy {
   mostrarIngreso = signal(false);
   loading = signal(true);
   procesando = signal<string | null>(null);
-  fichasSaliendo = signal<Set<number>>(new Set());
+  fichasSaliendo = signal<Set<number | string>>(new Set());
   confirmacionesPendientes = signal<Set<number>>(new Set());
-  entregasPendientes = new Set<number>();
+  entregasPendientes = new Set<number | string>();
   errorIngreso = signal<string | null>(null);
   confirmarCierre = signal(false);
   permiteSesionesPin = signal(false);
@@ -1361,7 +1361,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     const claveProceso = `apoyo-${accion}-${ficha.id}`;
     if (!sesion || this.procesando() === claveProceso) return;
     this.procesando.set(claveProceso);
-    this.servicio.apoyar(ficha.id, accion, sesion.token).subscribe({
+    this.servicio.apoyar(ficha.id, accion, ficha.destino_entrega, sesion.token).subscribe({
       next: () => {
         this.procesando.set(null);
         this.toastr.success(accion === 'llevar'
@@ -1611,26 +1611,35 @@ export class ServicioHome implements OnInit, OnDestroy {
     return restantes ? `${horas}h ${restantes}m` : `${horas}h`;
   }
 
+  claveFicha(ficha: ServicioFicha): string {
+    return ficha.ficha_clave || String(ficha.id);
+  }
+
+  numeroVisualFicha(ficha: ServicioFicha): string {
+    return `#${ficha.numero_orden}${ficha.sufijo_ficha ? `-${ficha.sufijo_ficha}` : ''}`;
+  }
+
   entregar(ficha: ServicioFicha): void {
     const sesion = this.requerirSesion();
-    if (this.entregasPendientes.has(ficha.id) || ficha.detalles.some(detalle => this.confirmacionesPendientes().has(detalle.id))) return;
+    const clave = this.claveFicha(ficha);
+    if (this.entregasPendientes.has(clave) || ficha.detalles.some(detalle => this.confirmacionesPendientes().has(detalle.id))) return;
     if (!sesion || !ficha.todo_listo || !ficha.cubiertos_entregados || this.tieneProductosEnCamino(ficha) || this.procesando() === `entregar-${ficha.id}`) return;
     const entregada: ServicioFicha = { ...ficha, entregada_en: new Date().toISOString() };
-    this.entregasPendientes.add(ficha.id);
+    this.entregasPendientes.add(clave);
     this.registrarActualizacionLocal(ficha.id);
     this.procesando.set(`entregar-${ficha.id}`);
-    this.servicio.entregar(ficha.id, sesion.token).subscribe({
-      next: () => this.animarSalidaFicha(ficha.id, () => {
-        this.entregasPendientes.delete(ficha.id);
-        this.misFichas.update(fichas => fichas.filter(item => item.id !== ficha.id));
-        this.todasFichas.update(fichas => fichas.filter(item => item.id !== ficha.id));
-        this.misEntregadas.update(fichas => fichas.some(item => item.id === ficha.id) ? fichas : [entregada, ...fichas]);
+    this.servicio.entregar(ficha.id, ficha.destino_entrega, sesion.token).subscribe({
+      next: () => this.animarSalidaFicha(clave, () => {
+        this.entregasPendientes.delete(clave);
+        this.misFichas.update(fichas => fichas.filter(item => this.claveFicha(item) !== clave));
+        this.todasFichas.update(fichas => fichas.filter(item => this.claveFicha(item) !== clave));
+        this.misEntregadas.update(fichas => fichas.some(item => this.claveFicha(item) === clave) ? fichas : [entregada, ...fichas]);
         this.procesando.set(null);
         this.toastr.success(`Ficha #${ficha.numero_orden} entregada.`);
         this.cargar(false);
       }),
       error: error => {
-        this.entregasPendientes.delete(ficha.id);
+        this.entregasPendientes.delete(clave);
         this.descartarActualizacionLocal(ficha.id);
         this.procesando.set(null);
         this.toastr.error(error?.error?.message || 'No se pudo entregar la ficha.');
@@ -1701,16 +1710,16 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   confirmarEntregaCompleta(ficha: ServicioFicha): void {
     const sesion = this.requerirSesion();
-    if (!sesion || this.entregasPendientes.has(ficha.id) || this.procesando() === `entregar-completa-${ficha.id}`) return;
+    if (!sesion || this.entregasPendientes.has(this.claveFicha(ficha)) || this.procesando() === `entregar-completa-${ficha.id}`) return;
     if (this.tieneProductosEnCamino(ficha)) {
       this.toastr.warning('Hay productos que otro mesero está llevando.');
       return;
     }
     this.confirmDialog.confirm({
-      title: `¿Entregar toda la ficha #${ficha.numero_orden}?`,
+      title: `¿Entregar toda la ficha ${this.numeroVisualFicha(ficha)}?`,
       message: ficha.todo_listo
-        ? 'Se marcarán todos los productos y los cubiertos como entregados, y la ficha quedará cerrada.'
-        : 'También se marcarán como terminados en Cocina y Parrilla los productos pendientes. Luego se marcarán los productos, los cubiertos y la ficha como entregados.',
+        ? `Se entregarán únicamente los productos de ${ficha.destino_entrega === 'llevar' ? 'Para llevar' : 'Mesa'}${ficha.destino_entrega === 'llevar' ? '.' : ' junto con los cubiertos.'}`
+        : `También se marcarán como terminados en Cocina y Parrilla únicamente los productos de ${ficha.destino_entrega === 'llevar' ? 'Para llevar' : 'Mesa'}. Luego se confirmará su entrega${ficha.destino_entrega === 'llevar' ? '.' : ' con los cubiertos.'}`,
       confirmText: 'Sí, entregar todo',
       cancelText: 'Cancelar',
       confirmColor: 'success',
@@ -1720,7 +1729,8 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   private entregarCompleta(ficha: ServicioFicha, token?: string): void {
-    if (this.entregasPendientes.has(ficha.id)) return;
+    const clave = this.claveFicha(ficha);
+    if (this.entregasPendientes.has(clave)) return;
     const entregada: ServicioFicha = {
       ...ficha,
       estado: 'entregado',
@@ -1730,21 +1740,21 @@ export class ServicioHome implements OnInit, OnDestroy {
       entregada_en: new Date().toISOString(),
       detalles: ficha.detalles.map(detalle => ({ ...detalle, listo: true, servido: true })),
     };
-    this.entregasPendientes.add(ficha.id);
+    this.entregasPendientes.add(clave);
     this.registrarActualizacionLocal(ficha.id);
     this.procesando.set(`entregar-completa-${ficha.id}`);
-    this.servicio.entregarCompleta(ficha.id, token).subscribe({
-      next: () => this.animarSalidaFicha(ficha.id, () => {
-        this.entregasPendientes.delete(ficha.id);
-        this.misFichas.update(fichas => fichas.filter(item => item.id !== ficha.id));
-        this.todasFichas.update(fichas => fichas.filter(item => item.id !== ficha.id));
-        this.misEntregadas.update(fichas => fichas.some(item => item.id === ficha.id) ? fichas : [entregada, ...fichas]);
+    this.servicio.entregarCompleta(ficha.id, ficha.destino_entrega, token).subscribe({
+      next: () => this.animarSalidaFicha(clave, () => {
+        this.entregasPendientes.delete(clave);
+        this.misFichas.update(fichas => fichas.filter(item => this.claveFicha(item) !== clave));
+        this.todasFichas.update(fichas => fichas.filter(item => this.claveFicha(item) !== clave));
+        this.misEntregadas.update(fichas => fichas.some(item => this.claveFicha(item) === clave) ? fichas : [entregada, ...fichas]);
         this.procesando.set(null);
         this.toastr.success(`Ficha #${ficha.numero_orden}: productos, cubiertos y entrega confirmados.`);
         this.cargar(false);
       }),
       error: error => {
-        this.entregasPendientes.delete(ficha.id);
+        this.entregasPendientes.delete(clave);
         this.descartarActualizacionLocal(ficha.id);
         this.procesando.set(null);
         this.toastr.error(error?.error?.message || 'No se pudo completar la entrega de la ficha.');
@@ -2132,7 +2142,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.disponibles.update(actualizar);
   }
 
-  private animarSalidaFicha(ordenId: number, finalizar: () => void): void {
+  private animarSalidaFicha(ordenId: number | string, finalizar: () => void): void {
     if (this.fichasSaliendo().has(ordenId)) return;
     this.fichasSaliendo.update(actuales => new Set(actuales).add(ordenId));
     const temporizador = setTimeout(() => {

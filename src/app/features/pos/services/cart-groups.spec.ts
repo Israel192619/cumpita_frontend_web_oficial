@@ -35,4 +35,10 @@ describe('Agrupación visual del carrito', () => {
     const items = sincronizarProductoCarrito([vendido, nuevo], { ...vendido.producto, activo: false });
     expect(agruparCarrito(items)).toHaveLength(2);
   });
+  it('mantiene separadas las unidades para mesa y para llevar', () => {
+    expect(agruparCarrito([
+      { ...vendido, destino_entrega: 'mesa' },
+      { ...nuevo, destino_entrega: 'llevar' },
+    ])).toHaveLength(2);
+  });
 });
