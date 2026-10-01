@@ -51,7 +51,7 @@
       <div class="pos-header-section">
         <app-pos-toolbar
           [mode]="operationMode"
-          [titleOverride]="isPhoneOrderMode ? 'Pedido por llamada' : ''"
+          [titleOverride]="isServiceEditMode ? 'Editar pedido' : isPhoneOrderMode ? 'Pedido por llamada' : ''"
           [showUserMenu]="isCajero()"
           [backLabel]="isCajero() ? 'Cerrar sesión' : 'Volver'"
           [theme]="themeService.theme()"

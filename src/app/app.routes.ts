@@ -288,6 +288,16 @@ export const routes: Routes = [
     ]
   },
   {
+    path: 'servicio/editar-pedido',
+    loadComponent: () => import('./layout/pos-layout/pos-layout').then(m => m.PosLayout),
+    canActivate: [authGuard, moduleAccessGuard], data: { access: 'servicio' },
+    children: [{
+      path: '',
+      canDeactivate: [pendingPosOrderGuard], data: { mode: 'preorden' },
+      loadComponent: () => import('./features/pos/pages/pos-home/pos-home').then(m => m.PosHome)
+    }]
+  },
+  {
     path: 'servicio',
     loadComponent: () => import('./layout/servicio-layout/servicio-layout').then(m => m.ServicioLayout),
     canActivate: [authGuard, moduleAccessGuard], data: { access: 'servicio' },

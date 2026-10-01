@@ -58,6 +58,7 @@ export class PosHome implements OnInit, OnDestroy {
   @ViewChild(CartPanelComponent) private cartPanel?: CartPanelComponent;
   readonly operationMode: 'pos' | 'preorden';
   readonly isPhoneOrderMode: boolean;
+  readonly isServiceEditMode: boolean;
   phoneOrderDecisionOpen = signal(false);
   phoneSchedulingSelected = signal(false);
   private routeSubscription?: Subscription;
@@ -395,6 +396,7 @@ export class PosHome implements OnInit, OnDestroy {
   ) {
     this.operationMode = this.route.snapshot.data['mode'] === 'preorden' ? 'preorden' : 'pos';
     this.isPhoneOrderMode = this.operationMode === 'preorden' && this.route.snapshot.queryParamMap.get('origen') === 'llamada';
+    this.isServiceEditMode = this.operationMode === 'preorden' && this.route.snapshot.queryParamMap.get('origen') === 'servicio';
     effect(() => {
       const reservation = this.reservationDemand();
       const hasDemand = reservation.items.length > 0 || reservation.opciones.length > 0;
@@ -748,6 +750,7 @@ export class PosHome implements OnInit, OnDestroy {
     // decisión ya aprobada para no mostrar el mismo diálogo una segunda vez.
     this.leaveAlreadyConfirmed = true;
     this.liberarReservas();
+    if (this.isServiceEditMode) this.limpiarSesionEdicionServicio();
     this.router.navigate([this.operationMode === 'preorden' ? '/servicio' : '/app/pedidos'])
       .then(navigated => {
         if (!navigated) this.leaveAlreadyConfirmed = false;
@@ -758,11 +761,12 @@ export class PosHome implements OnInit, OnDestroy {
     if (this.stopIfInactiveProducts()) return;
     const orderId = this.editingOrderId();
     const volverASolicitudes = this.route.snapshot.queryParamMap.get('solicitudCliente') === 'true';
+    const volverAServicio = this.isServiceEditMode;
     if (!this.isEditingOrder() || !orderId) {
       return;
     }
 
-    if (!this.selectedCliente()) {
+    if (!this.selectedCliente() && !volverAServicio) {
       const message = 'Asigna un cliente antes de guardar los cambios de la orden.';
       this.error.set(message);
       this.toastr.error(message);
@@ -805,6 +809,16 @@ export class PosHome implements OnInit, OnDestroy {
     this.posService.actualizarOrden(orderId, payload, this.expectedOrderVersion()).subscribe({
       next: () => {
         this.toastr.success('Orden actualizada correctamente');
+        if (volverAServicio) {
+          this.leaveAlreadyConfirmed = true;
+          this.finalizarVenta(false);
+          this.limpiarSesionEdicionServicio();
+          this.router.navigate(['/servicio'])
+            .then(navigated => {
+              if (!navigated) this.leaveAlreadyConfirmed = false;
+            });
+          return;
+        }
         if (volverASolicitudes) {
           this.leaveAlreadyConfirmed = true;
           this.finalizarVenta(false);
@@ -2545,8 +2559,14 @@ export class PosHome implements OnInit, OnDestroy {
     const source = this.editingOrderSource();
     this.resetOrderSelection();
     if (source === 'url') {
-      this.router.navigate(['/app/pedidos']);
+      if (this.isServiceEditMode) this.limpiarSesionEdicionServicio();
+      this.router.navigate([this.isServiceEditMode ? '/servicio' : '/app/pedidos']);
     }
+  }
+
+  private limpiarSesionEdicionServicio(): void {
+    sessionStorage.removeItem('servicio_edicion_token');
+    sessionStorage.removeItem('servicio_edicion_orden_id');
   }
 
   onViewHistoryRequested(): void {

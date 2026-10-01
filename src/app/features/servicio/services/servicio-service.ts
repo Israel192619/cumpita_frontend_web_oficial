@@ -66,12 +66,6 @@ export class ServicioService {
   agregarAdicional(id: number, data: { producto_id: number; cantidad: number; nota?: string | null; modificador_opcion_ids: number[]; reserva_sesion?: string }, token?: string) {
     return this.http.post<{ message: string; orden: OrdenServicioDetalle }>(`${this.api}/ordenes/${id}/adicionales`, data, this.opciones(token));
   }
-  actualizarDetalles(id: number, detalleIdsConservar: number[], destinoEntrega?: 'mesa' | 'llevar', token?: string) {
-    return this.http.put<{ message: string; orden: OrdenServicioDetalle }>(`${this.api}/ordenes/${id}/detalles`, {
-      detalle_ids_conservar: detalleIdsConservar,
-      destino_entrega: destinoEntrega ?? null,
-    }, this.opciones(token));
-  }
   cancelarOrden(id: number, motivo?: string, token?: string) {
     return this.http.post<{ message: string }>(`${this.api}/ordenes/${id}/cancelar`, { motivo: motivo?.trim() || null }, this.opciones(token));
   }

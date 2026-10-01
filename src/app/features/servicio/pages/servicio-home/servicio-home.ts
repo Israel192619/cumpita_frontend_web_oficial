@@ -218,7 +218,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     const interfazOcupada = this.mostrarIngreso() || this.preordenesAbiertas() || this.solicitudesAbiertas()
       || this.buscarOrdenAbierto() || this.buscadorColaboracionAbierto() || this.selectorProductoAbierto() || this.confirmarCierre()
       || !!this.fichaALiberar() || !!this.fichaUbicacion() || !!this.fichaAcciones() || this.seleccionMesaAbierta()
-      || !!this.fichaEditando() || !!this.fichaACancelar()
+      || !!this.fichaACancelar()
       || this.salidaInmediataFichaId() !== null || this.accionesRapidasAbiertas();
     if (!this.confirmacionesAsistenteActivas || !this.esMesero() || !sesion
       || this.fechaTablero() !== this.fechaHoy || this.loading() || interfazOcupada) return null;
@@ -354,9 +354,6 @@ export class ServicioHome implements OnInit, OnDestroy {
   consultaOrden = signal('');
   resultadosOrden = signal<OrdenServicioResumen[]>([]);
   ordenSeleccionada = signal<OrdenServicioDetalle | null>(null);
-  fichaEditando = signal<ServicioFicha | null>(null);
-  ordenEditando = signal<OrdenServicioDetalle | null>(null);
-  detallesQuitados = signal<Set<number>>(new Set());
   fichaACancelar = signal<ServicioFicha | null>(null);
   motivoCancelacionOrden = signal('');
   buscadorColaboracionAbierto = signal(false);
@@ -990,59 +987,19 @@ export class ServicioHome implements OnInit, OnDestroy {
   abrirEdicionOrden(ficha: ServicioFicha): void {
     const sesion = this.requerirSesion();
     if (!sesion) return;
-    this.procesando.set(`editar-orden-${ficha.id}`);
-    this.servicio.obtenerOrden(ficha.id, sesion.token).subscribe({
-      next: response => {
-        this.fichaEditando.set(ficha);
-        this.ordenEditando.set(response.orden);
-        this.detallesQuitados.set(new Set());
-        this.procesando.set(null);
-      },
-      error: error => {
-        this.procesando.set(null);
-        this.toastr.error(error?.error?.message || 'No se pudo abrir el pedido para editarlo.');
-      },
-    });
-  }
-
-  cerrarEdicionOrden(): void {
-    this.fichaEditando.set(null);
-    this.ordenEditando.set(null);
-    this.detallesQuitados.set(new Set());
-  }
-
-  detallesEditablesOrden(): ServicioDetalle[] {
-    const ficha = this.fichaEditando();
-    const orden = this.ordenEditando();
-    if (!ficha || !orden) return [];
-    if (!ficha.es_mixta) return orden.detalles;
-    return orden.detalles.filter(detalle => detalle.destino_entrega === ficha.destino_entrega);
-  }
-
-  alternarDetalleQuitado(detalleId: number): void {
-    const siguiente = new Set(this.detallesQuitados());
-    siguiente.has(detalleId) ? siguiente.delete(detalleId) : siguiente.add(detalleId);
-    this.detallesQuitados.set(siguiente);
-  }
-
-  guardarEdicionOrden(): void {
-    const ficha = this.fichaEditando();
-    const orden = this.ordenEditando();
-    const sesion = this.requerirSesion();
-    if (!ficha || !orden || !sesion || this.detallesQuitados().size === 0) return;
-    const idsConservar = this.detallesEditablesOrden().filter(detalle => !this.detallesQuitados().has(detalle.id)).map(detalle => detalle.id);
-    this.procesando.set(`guardar-edicion-${ficha.id}`);
-    this.servicio.actualizarDetalles(orden.id, idsConservar, ficha.es_mixta ? ficha.destino_entrega : undefined, sesion.token).subscribe({
-      next: response => {
-        this.procesando.set(null);
-        this.cerrarEdicionOrden();
-        this.toastr.success(response.message || 'Cambios guardados y stock devuelto.');
-        this.cargar(false);
-      },
-      error: error => {
-        this.procesando.set(null);
-        this.toastr.error(error?.error?.message || 'No se pudieron guardar los cambios.');
-      },
+    const tokenEdicion = sesion.token || this.auth.getToken();
+    if (!tokenEdicion) {
+      this.toastr.error('La sesión del mesero expiró. Vuelve a seleccionarla.');
+      return;
+    }
+    sessionStorage.setItem('servicio_edicion_token', tokenEdicion);
+    sessionStorage.setItem('servicio_edicion_orden_id', String(ficha.id));
+    this.router.navigate(['/servicio/editar-pedido'], {
+      queryParams: { edit: 'true', orderId: ficha.id, origen: 'servicio' },
+    }).then(navigated => {
+      if (navigated) return;
+      sessionStorage.removeItem('servicio_edicion_token');
+      sessionStorage.removeItem('servicio_edicion_orden_id');
     });
   }
 
