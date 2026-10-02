@@ -682,6 +682,10 @@ export class CartPanelComponent {
     if (!this.isEditing()) {
       return 'checkout';
     }
+    // En el editor reutilizado por Servicio, el botón principal siempre debe
+    // actualizar la orden existente. El saldo se cobra después desde el flujo
+    // correspondiente; no debe convertir el guardado en una preorden nueva.
+    if (this.operationMode() === 'preorden') return 'edit';
 
     const balance = this.getCurrentBalance();
     if (balance > 0) return 'checkout';

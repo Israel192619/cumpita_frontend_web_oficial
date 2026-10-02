@@ -121,6 +121,27 @@ describe('Editor de modificadores del carrito agrupado', () => {
     fixture.destroy();
   });
 
+  it('guarda la orden existente al editar desde Servicio aunque tenga saldo pendiente', () => {
+    const fixture = crearComponente();
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('operationMode', 'preorden');
+    fixture.componentRef.setInput('isEditing', true);
+    fixture.componentRef.setInput('total', 17);
+    fixture.componentRef.setInput('paidAmount', 0);
+    fixture.detectChanges();
+    let ediciones = 0;
+    let cobros = 0;
+    component.editRequested.subscribe(() => ediciones++);
+    component.checkoutRequested.subscribe(() => cobros++);
+
+    component.onPrimaryAction();
+
+    expect(component.getPrimaryActionLabel()).toBe('Guardar cambios');
+    expect(ediciones).toBe(1);
+    expect(cobros).toBe(0);
+    fixture.destroy();
+  });
+
   it('crea el cliente escrito al cobrar y reutiliza la misma solicitud si también se presiona más', () => {
     const fixture = crearComponente();
     const component = fixture.componentInstance;
