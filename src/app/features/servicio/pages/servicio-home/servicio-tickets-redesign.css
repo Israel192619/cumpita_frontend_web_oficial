@@ -14,8 +14,6 @@
 .work-ticket--mesa { --ticket-accent: #ff5a1f; }
 .work-ticket--llevar { --ticket-accent: #22a06b; }
 .work-ticket--delivery { --ticket-accent: #2f80d9; }
-.work-ticket--assistant-now { --ticket-accent: #ff5a1f; }
-.work-ticket--assistant-next { --ticket-accent: #4d9de0; }
 
 .work-ticket:not(.delivered-ticket) .ticket-head { position: relative; display: grid; grid-template-columns: 68px minmax(0, 1fr) 116px; gap: .65rem; min-height: 122px; padding: .8rem .7rem .75rem 0; border-bottom: 1px solid var(--color-border); background: color-mix(in srgb, var(--ticket-accent) 4%, var(--color-surface)); color: var(--color-text); }
 .ticket-number { display: grid; align-content: center; justify-items: center; align-self: stretch; min-width: 0; margin: -.8rem 0 -.75rem; background: var(--ticket-accent); color: #fff; }
