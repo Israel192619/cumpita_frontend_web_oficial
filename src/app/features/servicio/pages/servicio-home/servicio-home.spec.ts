@@ -168,6 +168,14 @@ describe('Asistente de Servicio', () => {
     ] });
     expect(seleccionarOfertaAsistenteMesero([], [], [bebida], 7, { '7:pausa': 2000 }, 1000)?.tipo).toBe('salida_reservada');
   });
+
+  it('identifica delivery antes que el destino interno para llevar', () => {
+    const component = Object.create(ServicioHome.prototype) as any;
+
+    expect(component.etiquetaUbicacion(ficha({ tipo_orden: 'delivery', destino_entrega: 'llevar' }))).toBe('Delivery');
+    expect(component.etiquetaUbicacion(ficha({ tipo_orden: 'to-go', destino_entrega: 'llevar' }))).toBe('Para llevar');
+    expect(component.etiquetaUbicacion(ficha({ tipo_orden: 'dine-in', destino_entrega: 'mesa', mesa: '8' }))).toBe('Mesa 8');
+  });
 });
 
 describe('Stock compartido de adicionales', () => {

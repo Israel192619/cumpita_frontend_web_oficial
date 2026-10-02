@@ -1779,6 +1779,12 @@ export class ServicioHome implements OnInit, OnDestroy {
     return ficha.tipo_orden === 'dine-in' ? 'En mesa' : ficha.tipo_orden === 'delivery' ? 'Delivery' : 'Para llevar';
   }
 
+  etiquetaUbicacion(ficha: ServicioFicha): string {
+    if (ficha.tipo_orden === 'delivery') return 'Delivery';
+    if (ficha.destino_entrega === 'llevar') return 'Para llevar';
+    return ficha.mesa ? `Mesa ${ficha.mesa}` : this.etiquetaTipo(ficha);
+  }
+
   confirmarEntregaCompleta(ficha: ServicioFicha): void {
     const sesion = this.requerirSesion();
     if (!sesion || this.entregasPendientes.has(this.claveFicha(ficha)) || this.procesando() === `entregar-completa-${ficha.id}`) return;
