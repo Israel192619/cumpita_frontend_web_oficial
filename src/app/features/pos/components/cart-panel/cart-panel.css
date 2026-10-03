@@ -367,6 +367,13 @@
   align-items: center;
 }
 
+.reservation-past-warning {
+  margin: 0.45rem 0 0;
+  color: var(--color-danger, #b42318);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
 .btn-tiny {
   min-height: 30px;
   padding: 0.16rem 0.36rem;

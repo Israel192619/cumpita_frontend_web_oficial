@@ -35,6 +35,13 @@ interface SavedPosDraft {
   comment: string;
 }
 
+export function posErrorMessage(error: any, fallback: string): string {
+  const validationMessages = Object.values(error?.error?.errors ?? {})
+    .flatMap(value => Array.isArray(value) ? value : [value])
+    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+  return error?.error?.message || validationMessages[0] || fallback;
+}
+
 @Component({
   selector: 'app-pos-home',
   standalone: true,
@@ -1920,6 +1927,17 @@ export class PosHome implements OnInit, OnDestroy {
       pagos,
     };
 
+    if (payload.tipo_flujo === 'preorden' && payload.fecha_programada) {
+      const fechaProgramada = new Date(payload.fecha_programada).getTime();
+      if (!Number.isFinite(fechaProgramada) || fechaProgramada <= Date.now()) {
+        const mensaje = 'La fecha y hora de la preorden ya pasó. Elige una hora futura.';
+        this.error.set(mensaje);
+        this.toastr.error(mensaje);
+        this.isProcessingCheckout.set(false);
+        return;
+      }
+    }
+
     this.posService.crearVentaAtomica(payload).subscribe({
       next: () => {
         this.finalizarVenta();
@@ -1929,8 +1947,9 @@ export class PosHome implements OnInit, OnDestroy {
       error: err => {
         if (!this.offlineSales.isConnectivityError(err)) {
           if (this.handleCatalogConflict(err)) return;
-          this.error.set(err?.error?.message || 'Error al procesar la venta');
-          this.toastr.error(err?.error?.message || 'Error al procesar la venta');
+          const mensaje = posErrorMessage(err, 'Error al procesar la venta');
+          this.error.set(mensaje);
+          this.toastr.error(mensaje);
           this.isProcessingCheckout.set(false);
           return;
         }

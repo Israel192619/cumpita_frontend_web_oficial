@@ -121,6 +121,22 @@ describe('Editor de modificadores del carrito agrupado', () => {
     fixture.destroy();
   });
 
+  it('bloquea una preorden nueva cuando la hora elegida ya pasó', () => {
+    const fixture = crearComponente();
+    const component = fixture.componentInstance;
+    component.selectedCliente.set({ id: 8, nombre: 'Raquel' });
+    component.reservationDate.set('2020-01-01');
+    component.reservationTime.set('00:00');
+    let checkoutRequests = 0;
+    component.checkoutRequested.subscribe(() => checkoutRequests++);
+
+    component.onPrimaryAction();
+
+    expect(component.hasPastReservation()).toBe(true);
+    expect(checkoutRequests).toBe(0);
+    fixture.destroy();
+  });
+
   it('guarda la orden existente al editar desde Servicio aunque tenga saldo pendiente', () => {
     const fixture = crearComponente();
     const component = fixture.componentInstance;

@@ -122,6 +122,7 @@
         <button type="button" class="btn btn-secondary btn-tiny" (click)="addMinutesToReservationDate(30)">+30m</button>
         <button type="button" class="btn btn-secondary btn-tiny" (click)="clearReservationTime()" [disabled]="!reservationTime()">Limpiar</button>
       </div>
+      <p *ngIf="!isEditing() && hasPastReservation()" class="reservation-past-warning">La hora elegida ya pasó. Selecciona una hora futura para guardar la preorden.</p>
     </div>
   </div>
 
@@ -513,7 +514,7 @@
       size="medium"
       [fullWidth]="true"
       [loading]="isProcessing()"
-      [disabled]="(items().length === 0 && getPrimaryActionType() !== 'refund') || isProcessing()"
+      [disabled]="(items().length === 0 && getPrimaryActionType() !== 'refund') || isProcessing() || (!isEditing() && hasPastReservation())"
       (buttonClick)="onPrimaryAction()"
     />
 

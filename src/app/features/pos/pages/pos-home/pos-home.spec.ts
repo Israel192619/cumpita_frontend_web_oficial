@@ -8,7 +8,7 @@ import { CategoriaService } from '@app/features/categorias/services/categoria-se
 import { ProductoService } from '@app/features/productos/services/producto-service';
 import { ReverbService } from '@app/core/services/reverb-service';
 import { PosService, Order } from '../../services/pos-service';
-import { PosHome } from './pos-home';
+import { PosHome, posErrorMessage } from './pos-home';
 import { Producto } from '@app/core/models/producto';
 import { OfflineSalesService } from '../../services/offline-sales-service';
 import { signal } from '@angular/core';
@@ -38,6 +38,13 @@ function crearComponente() {
   (component as any).liberarReservas = () => {};
   return component;
 }
+
+describe('Mensajes al guardar una venta', () => {
+  it('muestra el primer error de validación enviado por el servidor', () => {
+    expect(posErrorMessage({ error: { errors: { fecha_programada: ['La fecha y hora de la preorden ya pasó.'] } } }, 'Error general'))
+      .toBe('La fecha y hora de la preorden ya pasó.');
+  });
+});
 
 describe('Reinicio del POS después de cobrar', () => {
   beforeEach(() => localStorage.clear());

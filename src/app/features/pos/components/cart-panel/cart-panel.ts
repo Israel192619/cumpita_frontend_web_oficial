@@ -567,6 +567,7 @@ export class CartPanelComponent {
   }
 
   onPrimaryAction(): void {
+    if (!this.isEditing() && this.hasPastReservation()) return;
     const action = this.getPrimaryActionType();
     switch (action) {
       case 'checkout':
@@ -894,6 +895,12 @@ export class CartPanelComponent {
 
   getReservationTimeValue(): string {
     return this.reservationTime() ?? '';
+  }
+
+  hasPastReservation(): boolean {
+    if (!this.reservationDate() || !this.reservationTime()) return false;
+    const timestamp = new Date(`${this.reservationDate()}T${this.reservationTime()}:00`).getTime();
+    return Number.isFinite(timestamp) && timestamp <= Date.now();
   }
 
   clearOrderTime(): void {
