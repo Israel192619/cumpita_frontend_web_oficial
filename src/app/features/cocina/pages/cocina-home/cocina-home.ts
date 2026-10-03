@@ -43,7 +43,7 @@ interface KdsDetalleAgrupado {
   combinacionNombre?: string | null;
   combinacionAjustes: Array<{ nombre: string; color_fondo?: string | null }>;
   combinacionResumen?: string | null;
-  opciones: Array<{ nombre: string; color_fondo?: string | null }>;
+  opciones: Array<{ nombre: string; modificador?: string | null; color_fondo?: string | null }>;
   estados: KdsDetalleEstadoAgrupado[];
   tieneListos: boolean;
   todosBloqueados: boolean;
@@ -1169,6 +1169,7 @@ export class CocinaHome implements OnInit, OnDestroy {
         combinacionResumen: detalle.combinacion_resumen,
         opciones: opciones.map(opcion => ({
           nombre: opcion.nombre,
+          modificador: opcion.modificador?.nombre,
           color_fondo: opcion.modificador?.color_fondo,
         })),
         estados: [],
@@ -1195,6 +1196,25 @@ export class CocinaHome implements OnInit, OnDestroy {
 
   formatearPrecio(precio: number | string): string {
     return formatCurrency(Number(precio) || 0);
+  }
+
+  opcionesAdicionalesCombinacion(grupo: KdsDetalleAgrupado): Array<{ nombre: string; color_fondo?: string | null }> {
+    const agrupadas = new Map<string, { nombre: string; cantidad: number; color_fondo?: string | null }>();
+    for (const opcion of grupo.opciones) {
+      const modificador = this.normalizar(opcion.modificador ?? '');
+      if (modificador === 'guarnicion' || modificador === 'guarniciones') continue;
+      const clave = `${opcion.nombre.trim().toLocaleLowerCase()}|${opcion.color_fondo ?? ''}`;
+      const actual = agrupadas.get(clave);
+      agrupadas.set(clave, {
+        nombre: opcion.nombre,
+        cantidad: (actual?.cantidad ?? 0) + 1,
+        color_fondo: opcion.color_fondo,
+      });
+    }
+    return [...agrupadas.values()].map(opcion => ({
+      nombre: opcion.cantidad > 1 ? `${opcion.nombre} ×${opcion.cantidad}` : opcion.nombre,
+      color_fondo: opcion.color_fondo,
+    }));
   }
 
   private estadoAgrupado(detalle: KdsDetalle): Omit<KdsDetalleEstadoAgrupado, 'cantidad' | 'detalles'> {

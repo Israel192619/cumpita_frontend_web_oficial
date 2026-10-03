@@ -144,6 +144,32 @@ describe('Sincronización del monitor de Cocina', () => {
     expect(grupos).toHaveLength(2);
   });
 
+  it('muestra las presas de una combinación junto al resumen de guarniciones en Cocina', () => {
+    const component = Object.create(CocinaHome.prototype) as any;
+    component.estacionActual = () => ({ id: 1, codigo: 'COCINA' });
+    component.verServidos = () => false;
+    const modificador = (id: number, nombre: string, grupo: string) => ({
+      modificador_opcion: { id, nombre, modificador: { id: id + 100, nombre: grupo, estacion_id: 1 } },
+    });
+    const orden = { detalles: [{
+      id: 21, estado_cocina: 'pendiente', bloqueado: false, cantidad: 1, precio_unitario: 28,
+      incluye_producto: true, producto: { id: 8, nombre: 'Pollo doble presa', categoria: { id: 4, nombre: 'Pollos' } },
+      combinacion_nombre: 'Normal', combinacion_resumen: 'Papas fritas y Arroz batido', combinacion_ajustes: [],
+      opciones: [
+        modificador(31, 'Papas fritas', 'Guarniciones'),
+        modificador(32, 'Arroz batido', 'Guarniciones'),
+        modificador(41, 'Entre pierna', 'Presas'),
+        modificador(41, 'Entre pierna', 'Presas'),
+      ],
+    }] };
+
+    const grupo = component.gruposPorCategoria(orden)[0].grupos[0];
+
+    expect(component.opcionesAdicionalesCombinacion(grupo)).toEqual([
+      { nombre: 'Entre pierna ×2', color_fondo: undefined },
+    ]);
+  });
+
   it('anima solo la mitad correspondiente de un pedido mixto', () => {
     const component = Object.create(CocinaHome.prototype) as CocinaHome;
     const mesa = { id: 5, ficha_clave: '5-mesa', destino_entrega: 'mesa' } as any;

@@ -295,6 +295,8 @@
                 <span *ngIf="!grupo.combinacionResumen" class="ticket-option-chip">{{ grupo.combinacionNombre }}</span>
                 <span *ngFor="let ajuste of (grupo.combinacionResumen ? [] : grupo.combinacionAjustes)" class="ticket-option-chip"
                   [ngStyle]="modifierColorStyle(ajuste.color_fondo)">{{ ajuste.nombre }}</span>
+                <span *ngFor="let opcion of opcionesAdicionalesCombinacion(grupo)" class="ticket-option-chip"
+                  [ngStyle]="modifierColorStyle(opcion.color_fondo)">{{ opcion.nombre }}</span>
               </small>
               <small *ngIf="(!grupo.combinacionNombre || estacionActual()?.codigo !== 'COCINA') && grupo.opciones.length" class="ticket-options-inline">
                 <span *ngFor="let opcion of grupo.opciones" class="ticket-option-chip"
@@ -347,6 +349,8 @@
               <span *ngIf="!detalleGrupo.combinacionResumen" class="ticket-option-chip">{{ detalleGrupo.combinacionNombre }}</span>
               <span *ngFor="let ajuste of (detalleGrupo.combinacionResumen ? [] : detalleGrupo.combinacionAjustes)" class="ticket-option-chip"
                 [ngStyle]="modifierColorStyle(ajuste.color_fondo)">{{ ajuste.nombre }}</span>
+              <span *ngFor="let opcion of opcionesAdicionalesCombinacion(detalleGrupo)" class="ticket-option-chip"
+                [ngStyle]="modifierColorStyle(opcion.color_fondo)">{{ opcion.nombre }}</span>
             </span>
             <span *ngIf="(!detalleGrupo.combinacionNombre || estacionActual()?.codigo !== 'COCINA') && detalleGrupo.opciones.length" class="ticket-options-inline"
               [class.ticket-options-inline--kitchen]="estacionActual()?.codigo === 'COCINA'">
