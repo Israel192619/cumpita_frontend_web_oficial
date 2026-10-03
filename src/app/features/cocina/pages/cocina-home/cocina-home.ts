@@ -1138,6 +1138,7 @@ export class CocinaHome implements OnInit, OnDestroy {
 
   private agruparDetalles(detalles: KdsDetalle[]): KdsDetalleAgrupado[] {
     const grupos = new Map<string, KdsDetalleAgrupado>();
+    const mostrarNombreCombinacion = this.estacionActual()?.codigo === 'COCINA';
 
     for (const detalle of detalles) {
       const opciones = (detalle.opciones ?? [])
@@ -1149,7 +1150,7 @@ export class CocinaHome implements OnInit, OnDestroy {
         detalle.producto.id,
         Number(detalle.precio_unitario ?? 0).toFixed(2),
         detalle.nota?.trim() ?? '',
-        detalle.combinacion_nombre ?? '',
+        mostrarNombreCombinacion ? (detalle.combinacion_nombre ?? '') : '',
         detalle.combinacion_resumen ?? '',
         combinacionAjustes.map(ajuste => ajuste.nombre).sort().join(','),
         detalle.estacion_id ?? '',
@@ -1163,7 +1164,7 @@ export class CocinaHome implements OnInit, OnDestroy {
         producto: detalle.producto,
         precioUnitario: Number(detalle.precio_unitario ?? 0),
         nota: detalle.nota,
-        combinacionNombre: detalle.combinacion_nombre,
+        combinacionNombre: mostrarNombreCombinacion ? detalle.combinacion_nombre : null,
         combinacionAjustes,
         combinacionResumen: detalle.combinacion_resumen,
         opciones: opciones.map(opcion => ({

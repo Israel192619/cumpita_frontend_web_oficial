@@ -107,6 +107,43 @@ describe('Asistente de Cocina y Parrilla', () => {
 });
 
 describe('Sincronización del monitor de Cocina', () => {
+  it('agrupa en Parrilla el mismo producto aunque cambien combinaciones de guarniciones', () => {
+    const component = Object.create(CocinaHome.prototype) as any;
+    component.estacionActual = () => ({ id: 2, codigo: 'PARRILLA' });
+    component.verServidos = () => false;
+    const base = {
+      estado_cocina: 'pendiente', bloqueado: false, cantidad: 1, precio_unitario: 50,
+      incluye_producto: true, producto: { id: 7, nombre: 'Pescado grande', categoria: { id: 3, nombre: 'Pescados' } },
+      opciones: [], combinacion_ajustes: [], combinacion_resumen: null,
+    };
+    const orden = { detalles: [
+      { ...base, id: 11, cantidad: 1, combinacion_nombre: 'Normal' },
+      { ...base, id: 12, cantidad: 3, combinacion_nombre: 'Alternativa' },
+    ] };
+
+    const grupos = component.gruposPorCategoria(orden)[0].grupos;
+
+    expect(grupos).toHaveLength(1);
+    expect(grupos[0].cantidad).toBe(4);
+  });
+
+  it('mantiene separados en Parrilla los productos con modificadores propios distintos', () => {
+    const component = Object.create(CocinaHome.prototype) as any;
+    component.estacionActual = () => ({ id: 2, codigo: 'PARRILLA' });
+    component.verServidos = () => false;
+    const detalle = (id: number, opcionId: number, nombre: string) => ({
+      id, estado_cocina: 'pendiente', bloqueado: false, cantidad: 1, precio_unitario: 50,
+      incluye_producto: true, producto: { id: 7, nombre: 'Pescado grande', categoria: { id: 3, nombre: 'Pescados' } },
+      combinacion_nombre: 'Normal', combinacion_ajustes: [], combinacion_resumen: null,
+      opciones: [{ modificador_opcion: { id: opcionId, nombre, modificador: { id: 9, nombre: 'Término', estacion_id: 2 } } }],
+    });
+    const orden = { detalles: [detalle(11, 31, 'Normal'), detalle(12, 32, 'Bien cocido')] };
+
+    const grupos = component.gruposPorCategoria(orden)[0].grupos;
+
+    expect(grupos).toHaveLength(2);
+  });
+
   it('anima solo la mitad correspondiente de un pedido mixto', () => {
     const component = Object.create(CocinaHome.prototype) as CocinaHome;
     const mesa = { id: 5, ficha_clave: '5-mesa', destino_entrega: 'mesa' } as any;
