@@ -274,8 +274,8 @@
             [class.item-destination-btn--takeaway]="(item.destino_entrega || 'mesa') === 'llevar'"
             (click)="toggleItemDestination(item)"
             [disabled]="isProcessing()"
-            [title]="(item.destino_entrega || 'mesa') === 'llevar' ? 'Cambiar a comer aquí' : 'Marcar para llevar'"
-          >{{ (item.destino_entrega || 'mesa') === 'llevar' ? '🛍 PARA LLEVAR' : '🍽 MESA' }}</button>
+            [title]="itemDestinationActionTitle(item)"
+          >{{ itemDestinationActionLabel(item) }}</button>
           <button
             type="button"
             class="btn-delete"

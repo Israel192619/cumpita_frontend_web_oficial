@@ -164,7 +164,7 @@ export class CartPanelComponent {
     reject: (message: string) => void;
   }>();
   itemNoteChanged = output<{ itemId: number; nota: string }>();
-  itemDestinationChanged = output<{ itemIds: number[]; destino: 'mesa' | 'llevar' }>();
+  itemDestinationChanged = output<{ itemId: number; destino: 'mesa' | 'llevar'; cantidad: number }>();
 
   // Estados locales para el carrito
   orderType = signal<'dine-in' | 'to-go' | 'delivery'>('dine-in');
@@ -550,10 +550,27 @@ export class CartPanelComponent {
 
   toggleItemDestination(item: CartItem): void {
     if (this.isProcessing() || this.orderType() !== 'dine-in') return;
+    const lineas = this.lineasDelGrupo(item);
+    const origen = lineas.find(linea => !linea.orden_detalle_id) ?? lineas[0];
+    if (!origen) return;
     this.itemDestinationChanged.emit({
-      itemIds: this.lineasDelGrupo(item).map(linea => linea.id),
+      itemId: origen.id,
       destino: (item.destino_entrega ?? 'mesa') === 'mesa' ? 'llevar' : 'mesa',
+      cantidad: 1,
     });
+  }
+
+  itemDestinationActionLabel(item: CartItem): string {
+    const varias = item.cantidad > 1;
+    return (item.destino_entrega ?? 'mesa') === 'mesa'
+      ? `🛍 → LLEVAR${varias ? ' 1' : ''}`
+      : `🍽 → MESA${varias ? ' 1' : ''}`;
+  }
+
+  itemDestinationActionTitle(item: CartItem): string {
+    return (item.destino_entrega ?? 'mesa') === 'mesa'
+      ? 'Mover una unidad de este producto a Para llevar'
+      : 'Mover una unidad de este producto a Mesa';
   }
 
   private clearSearch(): void {

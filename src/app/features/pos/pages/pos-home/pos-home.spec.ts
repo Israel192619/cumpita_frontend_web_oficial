@@ -118,6 +118,38 @@ describe('Reinicio del POS después de cobrar', () => {
     expect(component.carrito()[0].destino_entrega).toBe('llevar');
   });
 
+  it('divide una sola unidad para llevar cuando el producto tiene cantidad mayor a uno', () => {
+    const component = crearComponente();
+    component.carrito.set([{
+      id: 11, producto: { id: 7, nombre: 'Pescado', activo: true }, cantidad: 3,
+      precio_unitario: 60, subtotal: 180, destino_entrega: 'mesa',
+    }] as any);
+
+    component.onItemDestinationChanged({ itemId: 11, destino: 'llevar', cantidad: 1 });
+
+    expect(component.carrito()).toHaveLength(2);
+    expect(component.carrito().find(item => item.destino_entrega === 'mesa')?.cantidad).toBe(2);
+    expect(component.carrito().find(item => item.destino_entrega === 'llevar')?.cantidad).toBe(1);
+    expect(component.total()).toBe(180);
+  });
+
+  it('al dividir un detalle guardado conserva el original y crea una unidad nueva', () => {
+    const component = crearComponente();
+    component.carrito.set([{
+      id: 12, orden_detalle_id: 90, producto: { id: 7, nombre: 'Pescado', activo: true }, cantidad: 3,
+      precio_unitario: 60, subtotal: 180, destino_entrega: 'mesa',
+    }] as any);
+
+    component.onItemDestinationChanged({ itemId: 12, destino: 'llevar', cantidad: 1 });
+
+    const mesa = component.carrito().find(item => item.destino_entrega === 'mesa');
+    const llevar = component.carrito().find(item => item.destino_entrega === 'llevar');
+    expect(mesa?.orden_detalle_id).toBe(90);
+    expect(mesa?.cantidad).toBe(2);
+    expect(llevar?.orden_detalle_id).toBeUndefined();
+    expect(llevar?.cantidad).toBe(1);
+  });
+
   it('recupera el pedido en proceso después de recargar la pantalla', () => {
     const original = crearComponente();
     original.carrito.set([{

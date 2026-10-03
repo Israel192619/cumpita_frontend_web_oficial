@@ -1461,11 +1461,38 @@ export class PosHome implements OnInit, OnDestroy {
     }
   }
 
-  onItemDestinationChanged(data: { itemIds: number[]; destino: 'mesa' | 'llevar' }): void {
-    const ids = new Set(data.itemIds);
-    this.carrito.update(items => this.mergeDuplicateCartItems(items.map(item =>
-      ids.has(item.id) ? { ...item, destino_entrega: data.destino } : item
-    )));
+  onItemDestinationChanged(data: { itemId: number; destino: 'mesa' | 'llevar'; cantidad: number }): void {
+    this.carrito.update(items => {
+      const sourceIndex = items.findIndex(item => item.id === data.itemId);
+      if (sourceIndex < 0) return items;
+
+      const source = items[sourceIndex];
+      const cantidad = Math.min(Math.max(1, data.cantidad), source.cantidad);
+      const unitPrice = Number(source.precio_unitario)
+        + (source.modificadores || []).reduce((total, mod) => total + Number(mod.precio_extra || 0), 0);
+      const next = [...items];
+
+      if (cantidad === source.cantidad) {
+        next[sourceIndex] = { ...source, destino_entrega: data.destino };
+      } else {
+        next[sourceIndex] = {
+          ...source,
+          cantidad: source.cantidad - cantidad,
+          subtotal: unitPrice * (source.cantidad - cantidad),
+        };
+        next.splice(sourceIndex + 1, 0, {
+          ...source,
+          id: Date.now() + Math.floor(Math.random() * 100000),
+          orden_detalle_id: undefined,
+          cantidad,
+          subtotal: unitPrice * cantidad,
+          destino_entrega: data.destino,
+          modificadores: (source.modificadores || []).map(mod => ({ ...mod })),
+        });
+      }
+
+      return this.mergeDuplicateCartItems(next);
+    });
   }
 
   private resetCurrentOrderState(): void {
