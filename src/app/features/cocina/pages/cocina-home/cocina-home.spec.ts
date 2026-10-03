@@ -170,6 +170,22 @@ describe('Sincronización del monitor de Cocina', () => {
     ]);
   });
 
+  it('no repite las presas cuando la combinación conserva su presentación normal', () => {
+    const component = Object.create(CocinaHome.prototype) as any;
+    component.normalizar = (valor: string) => valor.toLocaleLowerCase();
+    const grupo = {
+      combinacionNombre: 'Normal',
+      combinacionResumen: null,
+      combinacionAjustes: [{ nombre: 'Entre pierna' }, { nombre: 'Pierna' }],
+      opciones: [
+        { nombre: 'Entre pierna', modificador: 'Presas' },
+        { nombre: 'Pierna', modificador: 'Presas' },
+      ],
+    };
+
+    expect(component.opcionesAdicionalesCombinacion(grupo)).toEqual([]);
+  });
+
   it('anima solo la mitad correspondiente de un pedido mixto', () => {
     const component = Object.create(CocinaHome.prototype) as CocinaHome;
     const mesa = { id: 5, ficha_clave: '5-mesa', destino_entrega: 'mesa' } as any;

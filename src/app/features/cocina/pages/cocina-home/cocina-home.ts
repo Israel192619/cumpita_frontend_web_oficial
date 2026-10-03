@@ -1199,6 +1199,10 @@ export class CocinaHome implements OnInit, OnDestroy {
   }
 
   opcionesAdicionalesCombinacion(grupo: KdsDetalleAgrupado): Array<{ nombre: string; color_fondo?: string | null }> {
+    // Si la combinación mantiene su nombre, los cambios ya se muestran mediante
+    // combinacionAjustes. Solo hace falta recuperar opciones no-guarnición cuando
+    // un resumen final de guarniciones reemplaza esa presentación.
+    if (!grupo.combinacionResumen) return [];
     const agrupadas = new Map<string, { nombre: string; cantidad: number; color_fondo?: string | null }>();
     for (const opcion of grupo.opciones) {
       const modificador = this.normalizar(opcion.modificador ?? '');
