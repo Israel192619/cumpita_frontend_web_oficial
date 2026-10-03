@@ -20,8 +20,8 @@
 
 /* Dashboard plano: iconos y cifras sin cajas decorativas. */
 .kpi-card::after { display:none; }
-.kpi-card.handover { background:var(--brand-orange); }
-.kpi-card.sales { background:var(--brand-mustard); }
+.kpi-card.handover { color:var(--brand-white); background:var(--brand-orange); }
+.kpi-card.sales { color:var(--brand-white); background:var(--brand-mustard); }
 .kpi-card.info { background:var(--dashboard-info-from); }
 .kpi-icon,
 .kpi-card.handover .kpi-icon,
@@ -37,6 +37,12 @@
   border:0;
   border-radius:0;
   background:transparent;
+}
+.kpi-card.handover .kpi-icon,
+.kpi-card.sales .kpi-icon,
+.kpi-card.handover p,
+.kpi-card.sales p {
+  color:var(--brand-white);
 }
 .panel-count,
 .rank {
