@@ -31,8 +31,8 @@
   <app-input-form label="Contraseña" [required]="true" type="password" autocomplete="new-password" [control]="getControl('password')" placeholder="********">
   </app-input-form>
 
-  @if (esRolMesero()) {
-    <app-input-form label="PIN de Servicio" [digitsOnly]="true" [maxlength]="6" inputmode="numeric" helpText="Opcional. Ingresa entre 4 y 6 dígitos numéricos." type="password" [control]="getControl('pin')" placeholder="4 a 6 números">
+  @if (permitePin()) {
+    <app-input-form [label]="esRolMesero() ? 'PIN de Servicio' : 'PIN de autorización'" [digitsOnly]="true" [maxlength]="6" inputmode="numeric" [helpText]="esRolMesero() ? 'Opcional. Permite iniciar Servicio con 4 a 6 dígitos.' : 'Permite autorizar cancelaciones desde el celular del mesero.'" type="password" [control]="getControl('pin')" placeholder="4 a 6 números">
     </app-input-form>
   }
 

@@ -31,8 +31,8 @@
     placeholder="Poner solo si cambia contraseña ****">
   </app-input-form>
 
-  @if (esRolMesero()) {
-    <app-input-form label="Nuevo PIN de Servicio" type="password" [control]="getControl('pin')"
+  @if (permitePin()) {
+    <app-input-form [label]="esRolMesero() ? 'Nuevo PIN de Servicio' : 'Nuevo PIN de autorización'" [digitsOnly]="true" [maxlength]="6" inputmode="numeric" [helpText]="esRolMesero() ? 'Déjalo vacío para conservar el PIN actual.' : 'Se solicitará al autorizar cancelaciones. Déjalo vacío para conservarlo.'" type="password" [control]="getControl('pin')"
       placeholder="Déjalo vacío para conservarlo">
     </app-input-form>
   }

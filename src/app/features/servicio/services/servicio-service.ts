@@ -16,6 +16,7 @@ export interface OrdenServicioResumen { id: number; numero_orden: number; mesa?:
 export interface OrdenServicioDetalle extends OrdenServicioResumen { subtotal: number; total: number; saldo_pendiente: number; detalles: ServicioDetalle[]; }
 export interface SolicitudPreorden { id: number; codigo: string; estado: string; cliente: string; telefono: string; tipo_orden: 'dine-in' | 'to-go'; fecha_programada: string; expira_en?: string | null; observaciones?: string | null; total: number; items: { producto: string; cantidad: number; nota?: string | null; opciones: string[] }[]; }
 export interface FaltanteSolicitud { tipo: 'producto' | 'modificador'; nombre: string; necesarias: number; disponibles: number; faltan: number; }
+export interface AutorizadorCancelacion { id: number; nombre: string; }
 
 @Injectable({ providedIn: 'root' })
 export class ServicioService {
@@ -66,8 +67,11 @@ export class ServicioService {
   agregarAdicional(id: number, data: { producto_id: number; cantidad: number; nota?: string | null; modificador_opcion_ids: number[]; reserva_sesion?: string }, token?: string) {
     return this.http.post<{ message: string; orden: OrdenServicioDetalle }>(`${this.api}/ordenes/${id}/adicionales`, data, this.opciones(token));
   }
-  cancelarOrden(id: number, motivo?: string, token?: string) {
-    return this.http.post<{ message: string }>(`${this.api}/ordenes/${id}/cancelar`, { motivo: motivo?.trim() || null }, this.opciones(token));
+  listarAutorizadoresCancelacion(token?: string) {
+    return this.http.get<{ autorizadores: AutorizadorCancelacion[] }>(`${this.api}/autorizadores-cancelacion`, this.opciones(token));
+  }
+  cancelarOrden(id: number, data: { motivo: string; autorizador_id: number; pin: string }, token?: string) {
+    return this.http.post<{ message: string }>(`${this.api}/ordenes/${id}/cancelar`, data, this.opciones(token));
   }
   obtenerClaveNotificaciones() { return this.http.get<{ public_key: string }>(`${environment.apiUrl}/web-push/public-key`); }
   registrarNotificaciones(subscription: PushSubscriptionJSON) {

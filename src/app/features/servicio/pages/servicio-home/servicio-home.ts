@@ -8,7 +8,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { AuthService } from '../../../../core/services/auth-service';
 import { ReverbService } from '../../../../core/services/reverb-service';
-import { OrdenServicioDetalle, OrdenServicioResumen, ServicioDetalle, ServicioFicha, ServicioService, ServicioSesion, ServicioTablero, SolicitudPreorden } from '../../services/servicio-service';
+import { AutorizadorCancelacion, OrdenServicioDetalle, OrdenServicioResumen, ServicioDetalle, ServicioFicha, ServicioService, ServicioSesion, ServicioTablero, SolicitudPreorden } from '../../services/servicio-service';
 import { Button } from '../../../../shared/components/button/button';
 import { InputForm } from '../../../../shared/components/input-form/input-form';
 import { Modal } from '../../../../shared/components/modal/modal';
@@ -356,6 +356,10 @@ export class ServicioHome implements OnInit, OnDestroy {
   ordenSeleccionada = signal<OrdenServicioDetalle | null>(null);
   fichaACancelar = signal<ServicioFicha | null>(null);
   motivoCancelacionOrden = signal('');
+  autorizadoresCancelacion = signal<AutorizadorCancelacion[]>([]);
+  autorizadorCancelacionId = signal<number | null>(null);
+  pinAutorizacionCancelacion = signal('');
+  cargandoAutorizadoresCancelacion = signal(false);
   buscadorColaboracionAbierto = signal(false);
   consultaColaboracion = signal('');
   fichaColaboracionActivaId = signal<number | null>(null);
@@ -1005,19 +1009,52 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   solicitarCancelacionOrden(ficha: ServicioFicha): void {
     this.motivoCancelacionOrden.set('');
+    this.autorizadorCancelacionId.set(null);
+    this.pinAutorizacionCancelacion.set('');
     this.fichaACancelar.set(ficha);
+    const sesion = this.requerirSesion();
+    if (!sesion) return;
+    this.cargandoAutorizadoresCancelacion.set(true);
+    this.servicio.listarAutorizadoresCancelacion(sesion.token).subscribe({
+      next: response => {
+        this.autorizadoresCancelacion.set(response.autorizadores ?? []);
+        this.cargandoAutorizadoresCancelacion.set(false);
+      },
+      error: error => {
+        this.cargandoAutorizadoresCancelacion.set(false);
+        this.toastr.error(error?.error?.message || 'No se pudieron cargar los encargados autorizados.');
+      },
+    });
+  }
+
+  cerrarCancelacionOrden(): void {
+    this.fichaACancelar.set(null);
+    this.motivoCancelacionOrden.set('');
+    this.autorizadorCancelacionId.set(null);
+    this.pinAutorizacionCancelacion.set('');
+  }
+
+  seleccionarAutorizadorCancelacion(value: string): void {
+    const id = Number(value);
+    this.autorizadorCancelacionId.set(Number.isFinite(id) && id > 0 ? id : null);
+  }
+
+  actualizarPinAutorizacion(value: string): void {
+    this.pinAutorizacionCancelacion.set(value.replace(/\D/g, '').slice(0, 6));
   }
 
   cancelarOrden(): void {
     const ficha = this.fichaACancelar();
     const sesion = this.requerirSesion();
-    if (!ficha || !sesion || this.procesando() === `cancelar-orden-${ficha.id}`) return;
+    const autorizadorId = this.autorizadorCancelacionId();
+    const motivo = this.motivoCancelacionOrden().trim();
+    const pin = this.pinAutorizacionCancelacion();
+    if (!ficha || !sesion || !autorizadorId || motivo.length < 3 || !/^\d{4,6}$/.test(pin) || this.procesando() === `cancelar-orden-${ficha.id}`) return;
     this.procesando.set(`cancelar-orden-${ficha.id}`);
-    this.servicio.cancelarOrden(ficha.id, this.motivoCancelacionOrden(), sesion.token).subscribe({
+    this.servicio.cancelarOrden(ficha.id, { motivo, autorizador_id: autorizadorId, pin }, sesion.token).subscribe({
       next: response => {
         this.procesando.set(null);
-        this.fichaACancelar.set(null);
-        this.motivoCancelacionOrden.set('');
+        this.cerrarCancelacionOrden();
         this.misFichas.update(items => items.filter(item => item.id !== ficha.id));
         this.disponibles.update(items => items.filter(item => item.id !== ficha.id));
         this.todasFichas.update(items => items.filter(item => item.id !== ficha.id));
