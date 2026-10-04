@@ -224,6 +224,8 @@ export class CocinaHome implements OnInit, OnDestroy {
   private espacioPresionado = false;
   private estacionSesionId: number | null = null;
   private readonly claveAlertasPreorden = 'tonito-kds-preordenes-alertadas';
+  private readonly claveCancelacionesAceptadas = 'tonito-kds-cancelaciones-aceptadas-v1';
+  private cancelacionesAceptadas = new Map<string, number>();
   private preordenesAlertadas = new Set<string>();
   private ordenesAlertadas = new Set<number>();
   private actualizacionesLocales = new Map<number, { cantidad: number; fecha: number }>();
@@ -486,6 +488,7 @@ export class CocinaHome implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.themeService.initialize();
     this.cargarAlertasPreordenMostradas();
+    this.cargarCancelacionesAceptadas();
     this.syncFullscreenState();
     this.document.addEventListener('fullscreenchange', this.syncFullscreenState);
     this.document.addEventListener('visibilitychange', this.manejarVisibilidad);
@@ -689,11 +692,13 @@ export class CocinaHome implements OnInit, OnDestroy {
         }
         // Si un servidor anterior no devuelve orden_ids, tratar la respuesta como completa.
         const parciales = res.orden_ids ?? undefined;
-        const ordenes = fusionarPedidosKds(this.ordenes(), res.ordenes || [], parciales).map(orden => ({
-          ...orden,
-          asignacion: res.asignaciones ? res.asignaciones[orden.id] ?? null : orden.asignacion,
-          cambios_recientes: cambiosVisibles.get(orden.id) || orden.cambios_recientes || [],
-        }));
+        const ordenes = fusionarPedidosKds(this.ordenes(), res.ordenes || [], parciales)
+          .map(orden => ({
+            ...orden,
+            asignacion: res.asignaciones ? res.asignaciones[orden.id] ?? null : orden.asignacion,
+            cambios_recientes: cambiosVisibles.get(orden.id) || orden.cambios_recientes || [],
+          }))
+          .filter(orden => !this.cancelacionFueAceptada(orden, res.estacion.id));
         this.estacionActual.set(res.estacion);
         this.estacionId.set(res.estacion.id);
         this.estacionesDisponibles.set(res.estaciones_disponibles || []);
@@ -1643,7 +1648,37 @@ export class CocinaHome implements OnInit, OnDestroy {
   }
 
   aceptarCancelacion(ordenId: number): void {
+    const estacionId = this.estacionActual()?.id ?? this.estacionId();
+    if (estacionId) {
+      this.cancelacionesAceptadas.set(`${estacionId}:${ordenId}`, Date.now());
+      this.guardarCancelacionesAceptadas();
+    }
     this.ordenes.update((ordenes) => ordenes.filter((orden) => orden.id !== ordenId));
+  }
+
+  private cancelacionFueAceptada(orden: KdsOrden, estacionId: number): boolean {
+    return orden.estado === 'cancelado' && this.cancelacionesAceptadas.has(`${estacionId}:${orden.id}`);
+  }
+
+  private cargarCancelacionesAceptadas(): void {
+    try {
+      const guardadas = JSON.parse(localStorage.getItem(this.claveCancelacionesAceptadas) || '{}') as Record<string, number>;
+      const limite = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      this.cancelacionesAceptadas = new Map(Object.entries(guardadas)
+        .filter(([, fecha]) => Number(fecha) >= limite)
+        .map(([clave, fecha]) => [clave, Number(fecha)]));
+      this.guardarCancelacionesAceptadas();
+    } catch {
+      this.cancelacionesAceptadas = new Map();
+    }
+  }
+
+  private guardarCancelacionesAceptadas(): void {
+    try {
+      localStorage.setItem(this.claveCancelacionesAceptadas, JSON.stringify(Object.fromEntries(this.cancelacionesAceptadas)));
+    } catch {
+      // La aceptación se conserva en memoria aunque el navegador bloquee el almacenamiento.
+    }
   }
 
   tieneCambiosRecientes(orden: KdsOrden): boolean {

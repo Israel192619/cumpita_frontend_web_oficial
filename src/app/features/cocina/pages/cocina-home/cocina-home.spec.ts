@@ -552,3 +552,26 @@ describe('Actualizaciones parciales del tablero', () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+describe('Cancelaciones aceptadas en Cocina', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('no vuelve a mostrar una cancelación aceptada al reconciliar el tablero', () => {
+    const component = Object.create(CocinaHome.prototype) as any;
+    component.claveCancelacionesAceptadas = 'tonito-kds-cancelaciones-aceptadas-v1';
+    component.cancelacionesAceptadas = new Map();
+    component.estacionActual = () => ({ id: 2, codigo: 'COCINA' });
+    component.estacionId = () => 2;
+    component.ordenes = signal([
+      { id: 40, estado: 'cancelado', detalles: [] },
+      { id: 41, estado: 'pendiente', detalles: [] },
+    ]);
+
+    component.aceptarCancelacion(40);
+
+    expect(component.ordenes().map((orden: any) => orden.id)).toEqual([41]);
+    expect(component.cancelacionFueAceptada({ id: 40, estado: 'cancelado' }, 2)).toBe(true);
+    expect(component.cancelacionFueAceptada({ id: 40, estado: 'pendiente' }, 2)).toBe(false);
+    expect(JSON.parse(localStorage.getItem(component.claveCancelacionesAceptadas) || '{}')['2:40']).toBeTypeOf('number');
+  });
+});
