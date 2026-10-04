@@ -107,7 +107,7 @@ describe('Reinicio del POS después de cobrar', () => {
     expect(component.carrito().every(item => item.destino_entrega === 'mesa')).toBe(true);
   });
 
-  it('conserva la selección mixta si Mesa ya estaba activa', () => {
+  it('vuelve todos los productos a mesa aunque Mesa ya estuviera activa', () => {
     const component = crearComponente();
     component.carrito.set([
       { id: 1, producto: { id: 1, nombre: 'Sopa' }, cantidad: 1, precio_unitario: 10, subtotal: 10, destino_entrega: 'llevar' },
@@ -115,7 +115,26 @@ describe('Reinicio del POS después de cobrar', () => {
 
     component.onOrderTypeChanged('dine-in');
 
+    expect(component.carrito()[0].destino_entrega).toBe('mesa');
+  });
+
+  it('aplica siempre el destino correspondiente al cambiar entre Mesa, Llevar y Delivery', () => {
+    const component = crearComponente();
+    component.carrito.set([
+      { id: 1, producto: { id: 1, nombre: 'Pescado' }, cantidad: 1, precio_unitario: 60, subtotal: 60, destino_entrega: 'mesa' },
+    ] as any);
+
+    component.onOrderTypeChanged('to-go');
+    expect(component.orderType()).toBe('to-go');
     expect(component.carrito()[0].destino_entrega).toBe('llevar');
+
+    component.onOrderTypeChanged('delivery');
+    expect(component.orderType()).toBe('delivery');
+    expect(component.carrito()[0].destino_entrega).toBe('llevar');
+
+    component.onOrderTypeChanged('dine-in');
+    expect(component.orderType()).toBe('dine-in');
+    expect(component.carrito()[0].destino_entrega).toBe('mesa');
   });
 
   it('divide una sola unidad para llevar cuando el producto tiene cantidad mayor a uno', () => {

@@ -275,7 +275,12 @@
             (click)="toggleItemDestination(item)"
             [disabled]="isProcessing()"
             [title]="itemDestinationActionTitle(item)"
-          >{{ itemDestinationActionLabel(item) }}</button>
+          ><strong>{{ itemDestinationStateLabel(item) }}</strong><small>{{ itemDestinationActionLabel(item) }}</small></button>
+          <span
+            *ngIf="orderType() !== 'dine-in'"
+            class="item-destination-state"
+            [class.item-destination-state--delivery]="orderType() === 'delivery'"
+          >{{ itemDestinationStateLabel(item) }}</span>
           <button
             type="button"
             class="btn-delete"

@@ -560,11 +560,17 @@ export class CartPanelComponent {
     });
   }
 
+  itemDestinationStateLabel(item: CartItem): string {
+    if (this.orderType() === 'delivery') return '🚚 DELIVERY';
+    if (this.orderType() === 'to-go') return '🛍 PARA LLEVAR';
+    return (item.destino_entrega ?? 'mesa') === 'mesa' ? '🍽 MESA' : '🛍 PARA LLEVAR';
+  }
+
   itemDestinationActionLabel(item: CartItem): string {
     const varias = item.cantidad > 1;
     return (item.destino_entrega ?? 'mesa') === 'mesa'
-      ? `🛍 → LLEVAR${varias ? ' 1' : ''}`
-      : `🍽 → MESA${varias ? ' 1' : ''}`;
+      ? `→ Llevar${varias ? ' 1' : ''}`
+      : `→ Mesa${varias ? ' 1' : ''}`;
   }
 
   itemDestinationActionTitle(item: CartItem): string {
@@ -1375,8 +1381,10 @@ export class CartPanelComponent {
   startLongPress(): void {
     this.longPressTimer = window.setTimeout(() => {
       this.longPressTriggered.set(true);
-      this.orderType.set('dine-in');
-      this.orderTypeChanged.emit('dine-in');
+      if (this.orderType() !== 'dine-in') {
+        this.orderType.set('dine-in');
+        this.orderTypeChanged.emit('dine-in');
+      }
       this.openMesasModal.set(true);
       // fetch mesas when opening
       this.posService.obtenerMesas().subscribe({
