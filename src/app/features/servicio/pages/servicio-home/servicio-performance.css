@@ -1,0 +1,45 @@
+.service-page .work-ticket .items {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--items-estimated-height, 180px);
+}
+
+.service-page.service-lightweight {
+  --time-frame-glow: 0 0 0 1px #8cdfff;
+  --power-frame-glow: 0 0 0 1px #e8bf72;
+}
+
+.service-page.service-lightweight :is(.quick-settings-gear, .service-assistant-badge--now) {
+  animation: none;
+}
+
+.service-page.service-lightweight :is(.ticket-actions-backdrop, .quick-actions-backdrop) {
+  backdrop-filter: none;
+}
+
+.service-page.service-lightweight :is(.work-ticket, .available-ticket):not(.ticket-confirmed-exit) {
+  box-shadow: none !important;
+}
+
+.service-history-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 12px 0;
+  color: var(--color-text-secondary);
+  font-size: .875rem;
+}
+
+.service-history-pager > div { display: flex; gap: 6px; }
+.service-history-pager button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.service-history-pager button:disabled { opacity: .5; cursor: default; }

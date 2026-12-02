@@ -250,6 +250,7 @@
 .item-destination-btn{display:grid;min-height:32px;padding:.2rem .42rem;border:1px solid color-mix(in srgb,var(--color-text-muted) 28%,transparent);border-radius:7px;background:var(--color-surface);color:var(--color-text-secondary);font:inherit;line-height:1.05;text-align:left;white-space:nowrap;cursor:pointer}
 .item-destination-btn strong{font-size:.58rem;font-weight:850}.item-destination-btn small{margin-top:.16rem;color:inherit;font-size:.52rem;font-weight:750;opacity:.8}
 .item-destination-btn--takeaway{border-color:#16834a;background:#e9f8ef;color:#126b3e}
+.item-destination-btn--delivery{border-color:#2878b8;background:#e9f4fc;color:#1e6399}
 .item-destination-state{display:inline-flex;min-height:25px;align-items:center;padding:.2rem .42rem;border:1px solid #16834a;border-radius:7px;background:#e9f8ef;color:#126b3e;font-size:.58rem;font-weight:850;white-space:nowrap}.item-destination-state--delivery{border-color:#2878b8;background:#e9f4fc;color:#1e6399}
 .item-footer-row{min-width:0;gap:.3rem}.item-note-toggle{min-width:0;max-width:100%;overflow:hidden;padding:.12rem .25rem;border:0;background:transparent;color:var(--color-text-muted);font:inherit;font-size:.68rem;text-align:left;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}.item-note-toggle:hover{color:var(--color-primary)}
 .order-note-input{min-height:28px;padding:.2rem .4rem}
@@ -281,3 +282,9 @@
   overflow:hidden;
   text-align:center;
 }
+
+/* El importe principal destaca sin cambiar cálculos ni contadores animados. */
+.cart-footer .total-row.total-main { align-items:baseline; flex-wrap:wrap; column-gap:12px; row-gap:3px; padding-block:8px 4px; }
+.cart-footer .total-main .total-label { font-size:14px; font-weight:700; line-height:1.3; letter-spacing:.015em; }
+.cart-footer .total-main .total-value { min-width:0; max-width:100%; margin-left:auto; font-size:32px; line-height:1.15; font-weight:800; letter-spacing:-.035em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; text-align:right; }
+@media(max-width:700px) { .cart-footer .total-main .total-value { font-size:28px; }.cart-footer .total-row.total-main { padding-block:6px 3px; } }

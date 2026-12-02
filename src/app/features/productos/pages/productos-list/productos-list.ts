@@ -1,4 +1,5 @@
-import { Component, OnDestroy, signal } from '@angular/core';
+import { AuthService } from '../../../../core/services/auth-service';
+import { Component, OnDestroy, signal, inject } from '@angular/core';
 import { Producto } from '../../../../core/models/producto';
 import { ProductoService } from '../../services/producto-service';
 import { Router } from '@angular/router';
@@ -10,14 +11,16 @@ import { DataTable, Modal } from '../../../../shared/components';
 import { AppCurrencyPipe } from '../../../../shared/pipes/app-currency.pipe';
 import { ReverbService } from '../../../../core/services/reverb-service';
 import { Subscription } from 'rxjs';
+import { ProductosExcel } from '../../components/productos-excel/productos-excel';
 
 @Component({
   selector: 'app-productos-list',
-  imports: [CommonModule, DataTable, Modal, AppCurrencyPipe],
+  imports: [CommonModule, DataTable, Modal, AppCurrencyPipe, ProductosExcel],
   templateUrl: './productos-list.html',
   styleUrl: './productos-list.css',
 })
 export class ProductosList implements OnDestroy {
+  readonly auth = inject(AuthService);
   productos = signal<Producto[]>([]);
   isloading = signal(false);
   error = signal<string | null>(null);

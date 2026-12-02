@@ -11,8 +11,15 @@
     <span class="mobile-order-summary__label">Ficha</span>
     <strong>{{ getMobileOrderSummary() }}</strong>
     <span class="mobile-order-summary__action">{{ showMobileDetails() ? 'Listo' : 'Completar' }}</span>
-    <span *ngIf="hasReservationSummary()" class="mobile-order-summary__reservation">Preorden · {{ getReservationSummaryText() }}</span>
   </button>
+  <div *ngIf="hasReservationSummary()" class="preorder-summary">
+    <section class="preorder-arrival-summary" aria-label="Llegada del cliente de la preorden">
+      <span class="preorder-arrival-calendar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M12 13v3l2 1"/></svg></span>
+      <div class="preorder-arrival-copy"><span>Preorden</span><div><strong>{{ reservationArrivalTimeLabel() }}</strong><small>{{ reservationArrivalDateLabel() }}</small></div></div>
+      <button *ngIf="allowReservationControls()" type="button" class="preorder-arrival-change" aria-haspopup="dialog" [disabled]="isProcessing()" (click)="openReservationEditor()">Cambiar</button>
+    </section>
+    <p *ngIf="allowReservationControls() && !isEditing() && hasPastReservation()" class="reservation-past-warning">La hora elegida ya pasó. Selecciona una hora futura para guardar la preorden.</p>
+  </div>
   <div class="cart-order-details" [class.cart-order-details--open]="showMobileDetails()">
   <!-- Cliente quick-select -->
   <div class="client-area">
@@ -40,7 +47,9 @@
           class="form-input"
           type="text"
           [value]="searchQuery()"
-          (input)="onSearchCliente($any($event.target).value)"
+          autocapitalize="characters"
+          (input)="onSearchCliente(uppercaseCartInput($event))"
+          (compositionend)="onSearchCliente(uppercaseCartInput($event))"
           (keydown)="onClienteSearchKeydown($event)"
           placeholder="Buscar cliente"
           data-pos-search="client"
@@ -84,46 +93,11 @@
   </div>
   <app-date-picker *ngIf="configuracion.permiteFechaTrabajo()" class="mobile-details-date" label="Fecha de trabajo" [value]="getOrderDateInputValue()" [includeTime]="true" [compact]="true" [clearable]="false" [disabled]="isProcessing()" (valueChange)="onOrderDateChange($event || '')" />
 
-  <div class="order-meta-card">
-    <div class="order-meta-row compact-order-row">
-      <div class="order-meta-column compact-column">
-        <div *ngIf="hasReservationSummary()" class="reservation-summary" title="Usa Editar para cambiar la programación de la preorden.">
-          <span>Preorden</span>
-          <strong>{{ getReservationSummaryText() }}</strong>
-          <button type="button" class="desktop-reservation-edit" (click)="toggleDesktopReservationEditor()">{{ showDesktopReservationEditor() ? 'Listo' : 'Editar' }}</button>
-        </div>
-      </div>
-
-      <div class="reservation-actions-group">
-        <button *ngIf="allowReservationControls() && !showReservationControls()" type="button" class="btn btn-secondary btn-tiny reservation-toggle" (click)="toggleReservationControls()">
-          Programar preorden
-        </button>
-      </div>
-    </div>
-
-    <div *ngIf="allowReservationControls() && showReservationControls()" class="reservation-meta-card" [class.reservation-meta-card--editing]="showDesktopReservationEditor()">
-      <div class="order-meta-row">
-        <div class="order-meta-column">
-          <app-date-picker
-            label="Fecha de preorden"
-            timeLabel="Hora"
-            [includeTime]="true"
-            [compact]="true"
-            [clearable]="false"
-            [value]="getReservationDateValue() + (getReservationTimeValue() ? 'T' + getReservationTimeValue() : '')"
-            (valueChange)="onReservationDateChange($event || '')"
-            [disabled]="isProcessing()"
-          />
-        </div>
-      </div>
-      <div class="order-meta-actions">
-        <button type="button" class="btn btn-secondary btn-tiny" (click)="addMinutesToReservationDate(15)">+15m</button>
-        <button type="button" class="btn btn-secondary btn-tiny" (click)="addMinutesToReservationDate(20)">+20m</button>
-        <button type="button" class="btn btn-secondary btn-tiny" (click)="addMinutesToReservationDate(30)">+30m</button>
-        <button type="button" class="btn btn-secondary btn-tiny" (click)="clearReservationTime()" [disabled]="!reservationTime()">Limpiar</button>
-      </div>
-      <p *ngIf="!isEditing() && hasPastReservation()" class="reservation-past-warning">La hora elegida ya pasó. Selecciona una hora futura para guardar la preorden.</p>
-    </div>
+  <div *ngIf="allowReservationControls() && !hasReservationSummary()" class="preorder-trigger-row">
+    <button type="button" class="preorder-trigger" aria-haspopup="dialog" [disabled]="isProcessing()" (click)="openReservationEditor()">
+      <app-icon name="calendar" [size]="16" />
+      Programar preorden
+    </button>
   </div>
 
   <!-- Order Type Selector -->
@@ -210,7 +184,17 @@
           />
           <div class="item-details">
             <h4 class="item-name">{{ item.producto.nombre }}</h4><small *ngIf="!item.orden_detalle_id && !item.producto.activo" class="inactive-warning">Desactivado · Retirar del carrito</small><small *ngIf="getStockShortage(item) as shortage" class="stock-shortage-warning">{{ shortage }}</small>
-            <span class="item-unit-price">{{ formatPrice(item.precio_unitario) }}</span>
+            <span class="item-unit-price" *ngIf="getItemUnitDiscount(item) === 0">{{ formatPrice(item.precio_unitario) }}</span>
+            <div class="item-price-comparison" *ngIf="getItemUnitDiscount(item) > 0">
+              <span><small>Antes</small> <s>{{ formatPrice(item.precio_unitario) }}</s></span>
+              <strong><small>Ahora</small> {{ formatPrice(getDiscountedUnitPrice(item)) }}</strong>
+            </div>
+            <div class="item-discount" *ngIf="getDiscountConfig(item) as regla">
+              <span>Descuento cliente</span>
+              <select [value]="item.descuento_tipo || regla.tipo" (change)="changeItemDiscount(item, $any($event.target).value, getDiscountValue(item).toString())"><option value="porcentaje">%</option><option value="monto">Bs</option></select>
+              <input type="number" min="0" [max]="(item.descuento_tipo || regla.tipo) === 'porcentaje' ? 100 : item.precio_unitario" step="0.01" [value]="getDiscountValue(item)" (input)="changeItemDiscount(item, (item.descuento_tipo || regla.tipo), $any($event.target).value, $any($event.target))" />
+              <strong>− <span aria-hidden="true" [appAnimatedCount]="getItemDiscount(item)" [animatedCountCurrency]="true"></span><span class="qty-accessible">{{ formatPrice(getItemDiscount(item)) }}</span></strong>
+            </div>
           </div>
         </div>
 
@@ -226,7 +210,7 @@
             >
               −
             </button>
-            <span class="qty-label">{{ item.cantidad }}</span>
+            <span class="qty-label"><span aria-hidden="true" [appAnimatedCount]="item.cantidad"></span><span class="qty-accessible">{{ item.cantidad }}</span></span>
             <button
               type="button"
               class="qty-btn qty-btn-plus"
@@ -238,7 +222,11 @@
               +
             </button>
           </div>
-          <span class="item-total-price">{{ formatPrice(getItemSubtotal(item)) }}</span>
+          <div class="item-line-prices" *ngIf="getItemDiscount(item) > 0; else regularLineTotal">
+            <s><span aria-hidden="true" [appAnimatedCount]="getItemSubtotal(item)" [animatedCountCurrency]="true"></span><span class="qty-accessible">{{ formatPrice(getItemSubtotal(item)) }}</span></s>
+            <span class="item-total-price"><span aria-hidden="true" [appAnimatedCount]="getItemTotalAfterDiscount(item)" [animatedCountCurrency]="true"></span><span class="qty-accessible">{{ formatPrice(getItemTotalAfterDiscount(item)) }}</span></span>
+          </div>
+          <ng-template #regularLineTotal><span class="item-total-price"><span aria-hidden="true" [appAnimatedCount]="getItemSubtotal(item)" [animatedCountCurrency]="true"></span><span class="qty-accessible">{{ formatPrice(getItemSubtotal(item)) }}</span></span></ng-template>
         </div>
       </div>
 
@@ -268,19 +256,14 @@
             aria-label="Editar modificadores"
           >✎</button>
           <button
-            *ngIf="orderType() === 'dine-in'"
             type="button"
             class="item-destination-btn"
             [class.item-destination-btn--takeaway]="(item.destino_entrega || 'mesa') === 'llevar'"
+            [class.item-destination-btn--delivery]="item.destino_entrega === 'delivery'"
             (click)="toggleItemDestination(item)"
             [disabled]="isProcessing()"
             [title]="itemDestinationActionTitle(item)"
           ><strong>{{ itemDestinationStateLabel(item) }}</strong><small>{{ itemDestinationActionLabel(item) }}</small></button>
-          <span
-            *ngIf="orderType() !== 'dine-in'"
-            class="item-destination-state"
-            [class.item-destination-state--delivery]="orderType() === 'delivery'"
-          >{{ itemDestinationStateLabel(item) }}</span>
           <button
             type="button"
             class="btn-delete"
@@ -312,7 +295,9 @@
           class="order-note-input"
           [attr.data-item-note-id]="item.id"
           [value]="getItemNote(item.id)"
-          (input)="setItemNote(item.id, $any($event.target).value)"
+          autocapitalize="characters"
+          (input)="setItemNote(item.id, uppercaseCartInput($event))"
+          (compositionend)="setItemNote(item.id, uppercaseCartInput($event))"
           (blur)="finishItemNote(item.id)"
           (keydown.enter)="$any($event.target).blur()"
           placeholder="Nota para este producto"
@@ -339,7 +324,28 @@
   ></app-mesas-modal>
 
   <app-modal [open]="modifierModalOpen()" [busy]="!!restockOption()" title="Modificadores" size="large" (closed)="closeModifierModal()">
-      <p class="modifier-modal-product">{{ modifierModalItem()?.producto?.nombre }}</p>
+      <div class="modifier-product-bar">
+        <p class="modifier-modal-product">{{ modifierModalItem()?.producto?.nombre }}</p>
+        <button type="button" class="modifier-order-toggle" *ngIf="!reorderingModifierGroups() && displayedModifierGroups().length > 1"
+          (click)="reorderingModifierGroups.set(true)">
+          <app-icon name="menu" [size]="16" /> Ordenar grupos
+        </button>
+      </div>
+      @if (reorderingModifierGroups()) {
+        <p class="modifier-order-help">Arrastra los grupos o usa las flechas. El orden se guarda en este navegador.</p>
+        <ol class="modifier-order-list" cdkDropList (cdkDropListDropped)="$event.isPointerOverContainer && moveModifierGroup($event.previousIndex, $event.currentIndex)">
+          @for (group of displayedModifierGroups(); track group.id; let index = $index, first = $first, last = $last) {
+            <li class="modifier-order-item" cdkDrag>
+              <span class="modifier-order-grip" cdkDragHandle aria-hidden="true"><app-icon name="menu" [size]="18" /></span>
+              <strong>{{ group.nombre || 'Opciones' }}</strong>
+              <button type="button" class="modifier-order-arrow" [attr.aria-label]="'Subir ' + (group.nombre || 'Opciones')"
+                [disabled]="first" (click)="moveModifierGroup(index, index - 1)"><app-icon name="chevron-up" [size]="18" /></button>
+              <button type="button" class="modifier-order-arrow" [attr.aria-label]="'Bajar ' + (group.nombre || 'Opciones')"
+                [disabled]="last" (click)="moveModifierGroup(index, index + 1)"><app-icon name="chevron-down" [size]="18" /></button>
+            </li>
+          }
+        </ol>
+      } @else {
       <div class="modifier-combinations" *ngIf="modifierCombinations().length">
         <span>Combinación rápida</span>
         <button type="button" *ngFor="let combinacion of modifierCombinations()"
@@ -348,7 +354,7 @@
         </button>
       </div>
       <div class="modifier-modal-body">
-        <div class="modifier-group" *ngFor="let group of modifierGroups()">
+        <div class="modifier-group" *ngFor="let group of displayedModifierGroups()">
           <div class="modifier-group-header">
             <div class="modifier-group-title">
               <strong>{{ group.nombre || 'Opciones' }}</strong>
@@ -466,10 +472,15 @@
         </div>
       </div>
 
+      }
       <div modal-actions class="modifier-modal-actions">
         <div class="modifier-modal-actions-right">
-          <app-button text="Cancelar" color="light" size="medium" [fullWidth]="true" [disabled]="modifierReservationPending()" (buttonClick)="closeModifierModal()" />
-          <app-button [text]="getModifierActionLabel()" color="primary" size="medium" [fullWidth]="true" [loading]="modifierReservationPending()" (buttonClick)="saveModifierSelection()" />
+          @if (reorderingModifierGroups()) {
+            <app-button text="Listo" color="primary" size="medium" [fullWidth]="true" (buttonClick)="reorderingModifierGroups.set(false)" />
+          } @else {
+            <app-button text="Cancelar" color="light" size="medium" [fullWidth]="true" [disabled]="modifierReservationPending()" (buttonClick)="closeModifierModal()" />
+            <app-button [text]="getModifierActionLabel()" color="primary" size="medium" [fullWidth]="true" [loading]="modifierReservationPending()" (buttonClick)="saveModifierSelection()" />
+          }
         </div>
       </div>
   </app-modal>
@@ -496,19 +507,23 @@
     <div class="totals-section">
       <div class="total-row" *ngIf="subtotal() !== total()">
         <span class="total-label">Subtotal</span>
-        <span class="total-value">{{ formatPrice(subtotal()) }}</span>
+        <span class="total-value"><span aria-hidden="true" [appAnimatedCount]="subtotal()" [animatedCountCurrency]="true"></span><span class="qty-accessible">{{ formatPrice(subtotal()) }}</span></span>
+      </div>
+      <div class="total-row discount-total" *ngIf="discount() > 0">
+        <span class="total-label">Descuento</span>
+        <span class="total-value">− <span aria-hidden="true" [appAnimatedCount]="discount()" [animatedCountCurrency]="true"></span><span class="qty-accessible">{{ formatPrice(discount()) }}</span></span>
       </div>
       <div class="total-row" *ngIf="isEditing() && operationMode() !== 'preorden'">
         <span class="total-label">Pagado</span>
-        <span class="total-value">{{ formatPrice(paidAmount()) }}</span>
+        <span class="total-value"><span aria-hidden="true" [appAnimatedCount]="paidAmount()" [animatedCountCurrency]="true"></span><span class="qty-accessible">{{ formatPrice(paidAmount()) }}</span></span>
       </div>
       <div class="total-row" *ngIf="isEditing() && operationMode() !== 'preorden'">
         <span class="total-label">Saldo pendiente</span>
-        <span class="total-value">{{ formatPrice(remainingAmount()) }}</span>
+        <span class="total-value"><span aria-hidden="true" [appAnimatedCount]="remainingAmount()" [animatedCountCurrency]="true"></span><span class="qty-accessible">{{ formatPrice(remainingAmount()) }}</span></span>
       </div>
       <div class="total-row total-main">
         <span class="total-label">TOTAL</span>
-        <span class="total-value">{{ formatPrice(total()) }}</span>
+        <span class="total-value"><span aria-hidden="true" [appAnimatedCount]="total()" [animatedCountCurrency]="true"></span><span class="qty-accessible">{{ formatPrice(total()) }}</span></span>
       </div>
     </div>
 
@@ -604,10 +619,37 @@
         <span>Comentario general del pedido</span>
         <textarea rows="2" maxlength="500" [value]="orderCommentInput()" [disabled]="isProcessing()"
           placeholder="Ej. Entregar todo junto, cliente espera en puerta…"
-          (input)="orderCommentChanged.emit($any($event.target).value)"
+          autocapitalize="characters"
+          (input)="orderCommentChanged.emit(uppercaseCartInput($event))"
+          (compositionend)="orderCommentChanged.emit(uppercaseCartInput($event))"
           (blur)="finishOrderComment($event)"
           (keydown.enter)="finishOrderComment($event)"></textarea>
       </label>
     </div>
   </div>
 </div>
+
+<app-modal *ngIf="allowReservationControls() && reservationEditorOpen()" [open]="true" title="Programar preorden" size="small"
+  [busy]="isProcessing()" (closed)="reservationEditorOpen.set(false)" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+  <span modal-prefix class="preorder-arrival-calendar" aria-hidden="true"><app-icon name="calendar" [size]="18" /></span>
+  <div class="preorder-editor">
+    <p>Fecha y hora de llegada del cliente.</p>
+    <app-date-picker
+      label="Fecha de preorden"
+      timeLabel="Hora"
+      [includeTime]="true"
+      [clearable]="false"
+      [value]="getReservationDateValue() + (getReservationTimeValue() ? 'T' + getReservationTimeValue() : '')"
+      (valueChange)="onReservationDateChange($event || '')"
+      [disabled]="isProcessing()"
+    />
+    <div class="preorder-shortcuts" role="group" aria-label="Atajos de hora">
+      <button type="button" class="preorder-arrival-change" [disabled]="isProcessing()" (click)="addMinutesToReservationDate(15)">+15m</button>
+      <button type="button" class="preorder-arrival-change" [disabled]="isProcessing()" (click)="addMinutesToReservationDate(20)">+20m</button>
+      <button type="button" class="preorder-arrival-change" [disabled]="isProcessing()" (click)="addMinutesToReservationDate(30)">+30m</button>
+      <button type="button" class="preorder-arrival-change preorder-clear" (click)="clearReservationTime()" [disabled]="isProcessing() || !reservationTime()">Limpiar</button>
+    </div>
+    <p *ngIf="!isEditing() && hasPastReservation()" class="reservation-past-warning" role="status">La hora elegida ya pasó. Selecciona una hora futura para guardar la preorden.</p>
+  </div>
+  <button modal-actions type="button" class="preorder-editor-done" [disabled]="isProcessing()" (click)="reservationEditorOpen.set(false)">Listo</button>
+</app-modal>

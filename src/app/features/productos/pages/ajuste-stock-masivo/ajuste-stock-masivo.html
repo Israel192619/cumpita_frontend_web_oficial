@@ -1,0 +1,112 @@
+<section class="stock-masivo" [attr.aria-busy]="cargando() || guardando()">
+  <header>
+    <a routerLink="/app/ajustes-stock">← Ajustes de stock</a>
+    <h1>Ajuste de stock masivo</h1>
+    <p>Elige una operación para todo el lote y escribe la cantidad de cada producto u opción que quieras ajustar.</p>
+  </header>
+
+  @if (revisando()) {
+    <section class="filtros">
+      <div class="resumen">
+        <strong>{{ operacion().nombre }} · {{ movimientos() }} {{ movimientos() === 1 ? 'ajuste' : 'ajustes' }}</strong>
+        <p>Revisa las existencias finales. Aquí aparecen todos los cambios, incluso los que hiciste en otras categorías.</p>
+        @if (motivo().trim()) { <p>Motivo · {{ motivo().trim() }}</p> }
+      </div>
+    </section>
+  } @else {
+    <section class="filtros">
+      <label>Tipo de ajuste
+        <select [value]="tipo()" (change)="tipo.set($any($event.target).value)">
+          @for (opcion of tipos; track opcion.id) { <option [value]="opcion.id">{{ opcion.nombre }}</option> }
+        </select>
+      </label>
+      <label>Categoría
+        <select [value]="categoriaId()" (change)="elegirCategoria(+$any($event.target).value)">
+          <option value="0">Todas las categorías</option>
+          @for (categoria of categorias(); track categoria.id) { <option [value]="categoria.id">{{ categoria.nombre }}</option> }
+        </select>
+      </label>
+      @if (subcategorias().length) {
+        <label>Subcategoría
+          <select [value]="subcategoriaId()" (change)="subcategoriaId.set(+$any($event.target).value)">
+            <option value="0">Todas las subcategorías</option>
+            @for (subcategoria of subcategorias(); track subcategoria.id) { <option [value]="subcategoria.id">{{ subcategoria.nombre }}</option> }
+          </select>
+        </label>
+      }
+      <label>Buscar
+        <input type="search" placeholder="Producto, SKU u opción" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)">
+      </label>
+      <label>Motivo del lote (opcional)
+        <input type="text" maxlength="255" [value]="motivo()" (input)="motivo.set($any($event.target).value)">
+      </label>
+      <p class="ayuda">{{ operacion().ayuda }} Puedes editar el total y los pescados cortados por separado. Los campos vacíos se omiten.</p>
+    </section>
+  }
+
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (stockDesactualizado()) {
+    <button class="recargar" type="button" (click)="cargar()" [disabled]="cargando()">Recargar existencias</button>
+  }
+
+  @if (cargando()) {
+    <p class="estado" role="status">Cargando existencias…</p>
+  } @else if (visibles().length) {
+    <div class="tabla">
+      <table>
+        <thead>
+          <tr><th scope="col">Producto u opción</th><th scope="col">Stock actual</th><th scope="col">{{ operacion().cantidad }}</th><th scope="col">Stock final</th></tr>
+        </thead>
+        @for (fila of visibles(); track fila.clave) {
+          <tbody>
+            @for (campo of campos(fila); track campo) {
+              <tr [class.editada]="cantidad(fila, campo) !== undefined" [class.cortados]="campo === 'stock_preparado'">
+                <th scope="row">
+                  @if (campo === 'stock') {
+                    {{ fila.nombre }}
+                    @if (fila.cortados !== null) { <small>Stock total</small> }
+                    @if (fila.detalle) { <small>{{ fila.detalle }}</small> }
+                  } @else {
+                    Pescados cortados
+                  }
+                </th>
+                <td class="numero">{{ actual(fila, campo) }}</td>
+                <td>
+                  @if (revisando()) {
+                    <span class="numero">{{ cambio(fila, campo) ? cantidad(fila, campo) : '—' }}</span>
+                  } @else {
+                    <input type="number" inputmode="numeric" step="1" [min]="tipo() === 'CORRECCION' ? 0 : 1" placeholder="—"
+                      [attr.aria-label]="operacion().cantidad + ' para ' + fila.nombre + (campo === 'stock_preparado' ? ' · Pescados cortados' : '')"
+                      [attr.aria-invalid]="errorCampo(fila, campo) ? 'true' : null"
+                      [value]="cantidad(fila, campo) ?? ''" (input)="editar(fila.clave, campo, $any($event.target).value)">
+                    @if (errorCampo(fila, campo); as mensaje) { <small class="error-fila">{{ mensaje }}</small> }
+                  }
+                </td>
+                <td class="numero final">{{ errorCampo(fila, campo) ? '—' : (stockFinal(fila, campo) ?? (revisando() ? actual(fila, campo) : '—')) }}</td>
+              </tr>
+            }
+          </tbody>
+        }
+      </table>
+    </div>
+  } @else if (!error()) {
+    <p class="estado">No hay productos u opciones con stock que coincidan con estos filtros.</p>
+  }
+
+  <footer>
+    <div aria-live="polite">
+      <strong>{{ movimientos() }} {{ movimientos() === 1 ? 'ajuste pendiente' : 'ajustes pendientes' }}</strong>
+      @if (invalidas()) { <small class="error-fila">Revisa las cantidades marcadas en todas las categorías.</small> }
+      @else if (cambios().length > 500) { <small class="error-fila">Aplica un máximo de 500 productos u opciones por lote.</small> }
+      @else if (!revisando()) { <small>Los cambios se conservan al cambiar de filtro.</small> }
+    </div>
+    @if (revisando()) {
+      <button type="button" (click)="revisando.set(false)" [disabled]="guardando()">Volver a editar</button>
+      <button type="button" class="primario" (click)="guardar()" [disabled]="!puedeRevisar()">
+        {{ guardando() ? 'Aplicando…' : 'Aplicar ajustes' }}
+      </button>
+    } @else {
+      <button type="button" class="primario" (click)="revisando.set(true)" [disabled]="!puedeRevisar()">Revisar ajustes</button>
+    }
+  </footer>
+</section>

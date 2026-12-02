@@ -1,1 +1,3 @@
 @import '../auth-form.css';
+
+.tv-access{display:grid;gap:.65rem;margin:.5rem 0 1rem}.tv-remember{display:flex;align-items:center;gap:.65rem;font-size:.9rem;color:#fff}.tv-remember input{width:20px;height:20px;accent-color:#ff7a00}.tv-access>small{color:#d9e5ed;line-height:1.5}.tv-pin-toggle{padding:.7rem;border:1px solid #ffb47f;border-radius:8px;background:#ffffff10;color:#ffd9b8;cursor:pointer}.tv-pin-toggle:focus-visible{outline:3px solid #ffe9a3;outline-offset:3px}

@@ -43,7 +43,13 @@ export class ClienteService {
   private formData(data: CreateCliente | UpdateCliente): FormData {
     const formData = new FormData();
     Object.entries(data).forEach(([key, value]) => {
-      if (value instanceof File) formData.append(key, value);
+      if (key === 'descuentos' && Array.isArray(value)) {
+        value.forEach((descuento, index) => {
+          formData.append(`descuentos[${index}][producto_id]`, String(descuento.producto_id));
+          formData.append(`descuentos[${index}][tipo]`, descuento.tipo);
+          formData.append(`descuentos[${index}][valor]`, String(descuento.valor));
+        });
+      } else if (value instanceof File) formData.append(key, value);
       else if (value !== null && value !== undefined) formData.append(key, String(value));
     });
     return formData;

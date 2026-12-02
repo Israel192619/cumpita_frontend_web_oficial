@@ -7,6 +7,23 @@
   <app-input-form label="Teléfono" type="tel" [control]="getControl('telefono')" placeholder="Ej. +591 6578****">
   </app-input-form>
 
+  <section class="discount-fields">
+    <div class="discount-heading">
+      <div><h3>Precios especiales por producto</h3><p>Solo estos productos mostrarán y permitirán editar el descuento en el POS.</p></div>
+      <button type="button" (click)="agregarDescuento()">+ Agregar producto</button>
+    </div>
+    @for (descuento of descuentos(); track $index; let i = $index) {
+      <div class="discount-row">
+        <label><span>Producto</span><select [value]="descuento.producto_id" (change)="actualizarDescuento(i, 'producto_id', $any($event.target).value)">
+          @for (producto of productos(); track producto.id) { <option [value]="producto.id" [selected]="producto.id === descuento.producto_id">{{ producto.nombre }}</option> }
+        </select></label>
+        <label><span>Tipo</span><select [value]="descuento.tipo" (change)="actualizarDescuento(i, 'tipo', $any($event.target).value)"><option value="porcentaje">Porcentaje</option><option value="monto">Monto por unidad</option></select></label>
+        <label><span>{{ descuento.tipo === 'porcentaje' ? 'Porcentaje' : 'Monto (Bs)' }}</span><input type="number" min="0.01" [max]="descuento.tipo === 'porcentaje' ? 100 : precioProducto(descuento.producto_id)" step="0.01" [value]="descuento.valor" (input)="actualizarDescuento(i, 'valor', $any($event.target).value)" /></label>
+        <button type="button" class="remove-discount" (click)="quitarDescuento(i)">Quitar</button>
+      </div>
+    } @empty { <p class="discount-empty">Este cliente todavía no tiene precios especiales.</p> }
+  </section>
+
   <section class="location-fields">
     <h3>Ubicación para delivery</h3>
     <p>Registra dónde entregar el pedido y dónde recoger los platos.</p>

@@ -1,5 +1,9 @@
-.location-fields{display:grid;gap:14px;margin-top:8px;padding-top:18px;border-top:1px solid var(--color-border)}
+.location-fields{grid-column:1/-1;display:grid;gap:14px;margin-top:8px;padding-top:18px;border-top:1px solid var(--color-border)}
 .location-fields h3,.location-fields p{margin:0}.location-fields p{color:var(--color-text-muted);font-size:.85rem}
 .coordinates{display:grid;grid-template-columns:1fr 1fr;gap:12px}.location-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .location-actions button,.location-actions a{padding:9px 13px;border:0;border-radius:8px;color:var(--color-text);background:var(--color-hover);font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
 @media(max-width:600px){.coordinates{grid-template-columns:1fr}}
+.discount-fields{grid-column:1/-1;display:grid;gap:14px;margin-top:4px;padding:18px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-hover)}
+.discount-heading{display:flex;justify-content:space-between;gap:16px;align-items:center}.discount-heading h3,.discount-heading p{margin:0}.discount-heading p,.discount-empty{color:var(--color-text-muted);font-size:.85rem}.discount-heading button{padding:9px 13px;border:0;border-radius:8px;background:var(--color-primary);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.discount-row{display:grid;grid-template-columns:minmax(240px,2fr) minmax(170px,1fr) minmax(150px,1fr) auto;gap:12px;align-items:end;padding:14px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface)}.discount-row label{display:grid;gap:5px;font-size:.82rem;font-weight:650}.discount-row select,.discount-row input{width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--card-bg);color:var(--color-text);font:inherit}.remove-discount{min-height:42px;padding:8px 14px;border:1px solid #dc2626;border-radius:8px;background:transparent;color:#dc2626;font-weight:700;cursor:pointer}
+@media(max-width:760px){.discount-heading{align-items:flex-start;flex-direction:column}.discount-row{grid-template-columns:1fr 1fr}.remove-discount{grid-column:1/-1}}

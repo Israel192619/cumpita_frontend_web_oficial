@@ -49,13 +49,17 @@ export class Dashboard implements OnInit, OnDestroy {
     private reverbService: ReverbService
   ) {}
 
+  private readonly reconnectDashboard = () => this.cargar();
+
   ngOnInit(): void {
+    window.addEventListener('tonito:reconnected', this.reconnectDashboard);
     this.activarActualizacionTiempoReal();
     this.categoriaService.listarCategorias().subscribe({ next: categorias => this.categorias.set(categorias) });
     this.cargar();
   }
 
   ngOnDestroy(): void {
+    window.removeEventListener('tonito:reconnected', this.reconnectDashboard);
     this.subscriptions.forEach(subscription => subscription.unsubscribe());
     this.refrescarTiempoReal.complete();
   }

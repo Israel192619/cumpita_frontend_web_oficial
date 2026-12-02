@@ -1,0 +1,57 @@
+.service-page .service-view-switch {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+}
+.service-page .service-view-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-inline: 5px;
+}
+.service-page .service-view-switch button b { margin-left: 0; }
+.service-page .help-board {
+  --help-surface: #edf0f3;
+  --help-card: #f8f9fa;
+  --help-border: #bfc6cd;
+  --help-heading: #5c6570;
+  padding: 16px;
+  border: 1px solid var(--help-border);
+  border-radius: 14px;
+  background: var(--help-surface);
+}
+.service-page .help-board-instructions {
+  margin: 0 0 16px;
+  color: var(--color-text-secondary);
+  font-size: .85rem;
+  line-height: 1.5;
+}
+.service-page .work-ticket.work-ticket--help {
+  --ticket-accent: var(--help-heading) !important;
+  --color-surface: var(--help-card);
+  border-color: var(--help-border);
+  background: var(--help-card);
+}
+.service-page .help-ticket-label {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--help-border);
+  background: var(--help-surface);
+  color: var(--color-text);
+  font-size: .78rem;
+  line-height: 1.4;
+}
+.service-page .work-ticket--help .item:disabled { cursor: default; }
+:host-context([data-theme='dark']) .service-page .help-board {
+  --help-surface: #191e24;
+  --help-card: #252b33;
+  --help-border: #49525e;
+  --help-heading: #48525f;
+}
+@media(max-width:440px) {
+  .service-page .help-board { padding: 10px; }
+  .service-page .service-view-switch button { font-size: .68rem; }
+}

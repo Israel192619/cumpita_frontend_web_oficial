@@ -1,4 +1,18 @@
 :host { display:block; }
+.create-button[table-header-action] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: .5rem .85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  font-size: .875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.create-button[table-header-action]:hover { background: var(--color-hover); }
 .adjustment-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.85rem; }
 .adjustment-detail div { display:grid; gap:.2rem; padding:.7rem; border:1px solid var(--border-color); border-radius:9px; background:var(--bg-main); }
 .adjustment-detail span { color:var(--text-muted); font-size:.72rem; font-weight:750; text-transform:uppercase; letter-spacing:.04em; }

@@ -1,0 +1,103 @@
+/* Preferencia de lectura local. El tamaño Actual conserva los estilos existentes. */
+.service-page[data-text-size='large'] { --service-text-scale: 1.25; --service-title-scale: 1.1; }
+.service-page[data-text-size='largest'] { --service-text-scale: 1.5; --service-title-scale: 1.2; }
+.service-page .quick-actions-panel {
+  top: calc(50dvh - var(--quick-actions-y, 50dvh) + 50%);
+  max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain;
+}
+.service-text-settings { margin: 14px 12px 10px; padding-bottom: 14px; border-bottom: 1px solid var(--color-border); }
+.service-text-settings-title { display: flex; gap: 10px; align-items: center; margin: 0 2px 12px; }
+.service-text-settings-title > span { font-size: 23px; color: var(--color-primary); font-weight: 550; }
+.service-text-settings-title > div { display: grid; gap: 3px; }
+.service-text-settings-title b { font-size: 14px; line-height: 1.3; }
+.service-text-settings-title small { font-size: 11px; color: var(--color-text-secondary); }
+.service-text-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.service-text-options button { display: grid; grid-template-rows: 32px auto; place-items: center; gap: 5px; padding: 10px 2px; min-height: 70px; border: 1px solid var(--color-border); border-radius: 10px; background: transparent; color: var(--color-text-secondary); font: inherit; cursor: pointer; }
+.service-text-options button.selected { border-color: var(--color-primary); background: color-mix(in srgb,var(--color-primary) 10%,var(--color-surface)); color: var(--color-primary); }
+.service-text-options button:hover { background: var(--color-hover); }
+.service-text-options button b { font-size: 11px; font-weight: 600; text-align: center; line-height: 1.3; }
+.service-text-options .sample-normal { font-size: 17px; }
+.service-text-options .sample-large { font-size: 23px; }
+.service-text-options .sample-largest { font-size: 29px; }
+.service-text-options button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.service-page.text-enlarged { font-size: calc(16px * var(--service-text-scale)); }
+.service-page.text-enlarged .brand h1 { font-size: calc(31px * var(--service-title-scale)); }
+.service-page.text-enlarged .section-heading h2,
+.service-page.text-enlarged .preorder-watch-heading h2 { font-size: calc(20px * var(--service-title-scale)); }
+.service-page.text-enlarged .ticket-head-customer strong,
+.service-page.text-enlarged .available-customer b { font-size: calc(18px * var(--service-text-scale)); overflow-wrap: anywhere; }
+.service-page.text-enlarged .ticket-head-customer small,
+.service-page.text-enlarged .ticket-table { font-size: calc(12px * var(--service-text-scale)) !important; line-height: 1.5; }
+.service-page.text-enlarged .ticket-number h3 { font-size: calc(24px * var(--service-title-scale)); }
+.service-page.text-enlarged .ticket-number span,
+.service-page.text-enlarged .preorder-priority { font-size: calc(8px * var(--service-text-scale)); }
+.service-page.text-enlarged .ticket-detail-meta,
+.service-page.text-enlarged .service-category { font-size: calc(10px * var(--service-text-scale)); line-height: 1.6; }
+.service-page.text-enlarged .ticket-detail-meta { flex-wrap: wrap; }
+.service-page.text-enlarged .item-copy b { font-size: calc(13px * var(--service-text-scale)); line-height: 1.5; overflow-wrap: anywhere; }
+.service-page.text-enlarged .item-copy b em { font-size: calc(11px * var(--service-text-scale)); }
+.service-page.text-enlarged .item-copy small,
+.service-page.text-enlarged .service-item-price { font-size: calc(10px * var(--service-text-scale)); line-height: 1.6; }
+.service-page.text-enlarged .state { font-size: calc(8px * var(--service-text-scale)); max-width: none; line-height: 1.5; }
+.service-page.text-enlarged .ticket-cutlery-quick,
+.service-page.text-enlarged .ticket-footer-actions .deliver,
+.service-page.text-enlarged .ticket-add-product,
+.service-page.text-enlarged .service-table-action,
+.service-page.text-enlarged .service-view-switch button { font-size: calc(11px * var(--service-text-scale)); line-height: 1.5; }
+.service-page.text-enlarged .service-view-switch { flex-wrap: wrap; }
+.service-page.text-enlarged .service-view-switch button { padding: 8px 10px; }
+.service-page.text-enlarged .service-assistant-badge { font-size: calc(9px * var(--service-text-scale)); white-space: normal; line-height: 1.5; }
+.service-page.text-enlarged .ticket-head-actions .progress b { font-size: calc(12px * var(--service-text-scale)); }
+.service-page.text-enlarged .ticket-head-actions .progress small { font-size: calc(8px * var(--service-text-scale)) !important; }
+.service-page.text-enlarged .ticket-footer-actions button { min-height: 48px; white-space: normal; }
+.service-page.text-enlarged .available-ticket p,
+.service-page.text-enlarged .available-customer strong,
+.service-page.text-enlarged .available-order-comment { font-size: calc(12px * var(--service-text-scale)); line-height: 1.6; }
+.service-page.text-enlarged .empty-card { font-size: calc(13px * var(--service-text-scale)); }
+.service-page.text-enlarged .waiter-date-filter input { font-size: calc(11px * var(--service-text-scale)); }
+.service-page.text-enlarged .waiter-date-filter { flex-basis: 155px; }
+.service-page.text-enlarged .waiter-availability b,
+.service-page.text-enlarged .waiter-primary-action .header-action-copy strong { font-size: calc(11px * var(--service-text-scale)); }
+.service-page.text-enlarged .waiter-availability small,
+.service-page.text-enlarged .waiter-primary-action .header-action-copy small,
+.service-page.text-enlarged .availability-change { font-size: calc(9px * var(--service-text-scale)); line-height: 1.5; }
+.service-page.text-enlarged .service-user-copy b { font-size: calc(12px * var(--service-text-scale)); }
+.service-page.text-enlarged .preorder-watch-name { font-size: calc(21px * var(--service-title-scale)); }
+.service-page.text-enlarged .preorder-watch-schedule time b { font-size: calc(20px * var(--service-title-scale)); }
+.service-page.text-enlarged .preorder-watch-top > span,
+.service-page.text-enlarged .preorder-watch-top > b,
+.service-page.text-enlarged .preorder-watch-actions > small { font-size: calc(9px * var(--service-text-scale)); white-space: normal; }
+.service-page.text-enlarged .preorder-watch-schedule > span,
+.service-page.text-enlarged .preorder-watch-schedule time,
+.service-page.text-enlarged .preorder-watch-location,
+.service-page.text-enlarged .preorder-watch-heading p,
+.service-page.text-enlarged .preorder-watch-details small,
+.service-page.text-enlarged .preorder-watch-details p { font-size: calc(11px * var(--service-text-scale)); line-height: 1.5; }
+.service-page.text-enlarged .preorder-watch-schedule { flex-wrap: wrap; }
+.service-page.text-enlarged .preorder-watch-actions > button,
+.service-page.text-enlarged .preorder-watch-details strong { font-size: calc(13px * var(--service-text-scale)); }
+.service-page.text-enlarged .ticket-actions-sheet > header h3 { font-size: calc(20px * var(--service-title-scale)); }
+.service-page.text-enlarged .ticket-actions-sheet-list > button b { font-size: calc(12px * var(--service-text-scale)); }
+.service-page.text-enlarged .ticket-actions-sheet-list > button small { font-size: calc(10px * var(--service-text-scale)); }
+.service-page.text-enlarged .sheet-group-label,
+.service-page.text-enlarged .sensitive-actions-label { font-size: calc(9px * var(--service-text-scale)); }
+.service-page.text-enlarged .sheet-cancel { font-size: calc(12px * var(--service-text-scale)); }
+.service-page.text-enlarged .quick-actions-list b { font-size: calc(13px * var(--service-text-scale)); }
+.service-page.text-enlarged .quick-actions-list small { font-size: calc(11px * var(--service-text-scale)); white-space: normal; line-height: 1.5; }
+.service-page.text-enlarged .quick-destination p,
+.service-page.text-enlarged .quick-destination button,
+.service-page.text-enlarged .quick-destination small { font-size: calc(12px * var(--service-text-scale)); line-height: 1.5; }
+@media (max-width: 440px) {
+  .service-page.text-enlarged .item { grid-template-columns: 32px minmax(0,1fr); }
+  .service-page.text-enlarged .item .check { width: 30px; height: 30px; }
+  .service-page.text-enlarged .ticket-head-customer { min-width: 0; }
+  .service-page.text-enlarged .waiter-header-top { gap: 10px; }
+}
+/* Los botones compartidos mantienen reglas propias: ampliar también su texto. */
+.service-page.text-enlarged .ticket-footer-actions > button {
+  font-size: calc(11px * var(--service-text-scale)); line-height: 1.5;
+}
+.service-page.text-enlarged ::ng-deep .available-ticket-actions .button-wrapper,
+.service-page.text-enlarged ::ng-deep .ticket-additional .button-wrapper {
+  font-size: calc(12px * var(--service-text-scale)); white-space: normal; min-height: 46px;
+}

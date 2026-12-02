@@ -1,0 +1,20 @@
+<app-modal [open]="!!current()" title="Orden de salida" size="large" (closed)="close.emit()">
+ @if(current(); as station) {
+  <div class="queue-modal">
+   <div class="queue-tabs" role="group" aria-label="Estación">@for(tab of queues(); track tab.id) {<button type="button" [class.is-active]="tab.id===station.id" [attr.aria-pressed]="tab.id===station.id" (click)="select.emit(tab.id)">{{tab.nombre}} <span>{{tab.pendientes.length}}</span></button>}</div>
+   @if(focusedRow(); as focused) {<p class="queue-opened-context">Consultando <strong>#{{focused.numero_orden}}{{focused.sufijo_ficha ? ' · '+focused.sufijo_ficha : ''}}</strong> · {{focused.cliente || 'Sin cliente'}}</p>}
+   <p class="queue-explanation">Mismo orden del tablero de {{station.nombre}}. Primero las preórdenes activadas; después, por llegada. La posición no significa que los platos estén terminados.</p>
+   <div class="queue-list" aria-label="Fichas en orden de salida">
+    @for(row of station.pendientes; track row.ficha_clave) {
+     <article class="queue-row" [class.is-mine]="!!userId() && row.mesero_id===userId()" [class.is-focused]="row.ficha_clave===focusedKey()" [attr.aria-current]="row.ficha_clave===focusedKey() ? 'true' : null">
+      <span class="queue-position" [class.is-next]="row.posicion===1">{{row.posicion===1?'SIGUE':row.posicion}}</span>
+      <div class="queue-row-copy"><strong>#{{row.numero_orden}}{{row.sufijo_ficha ? ' · '+row.sufijo_ficha : ''}} · {{row.cliente || 'Sin cliente'}}</strong><span>{{row.destino_entrega==='mesa' ? (row.mesa || 'En mesa') : row.destino_entrega==='delivery' ? 'Delivery' : 'Para llevar'}}<i>·</i>{{row.mesero || 'Sin mesero'}}</span>
+       <div class="queue-tags">@if(row.ficha_clave===focusedKey()){<b class="queue-focus-label">Ficha abierta</b>}@else if(row.mesero_id===userId()){<b>Tu ficha</b>}@if(row.preorden){<b>Preorden activada</b>}@if(row.espera_otra_estacion){<small>Espera otra estación</small>}@else if(row.estado==='en_preparacion'){<small>En preparación</small>}</div>
+      </div>
+     </article>
+    } @empty { <div class="queue-empty"><strong>Sin fichas pendientes</strong><p>No hay trabajo en cola para esta estación.</p></div> }
+   </div>
+   @if(station.terminadas.length) {<details class="queue-completed" [open]="focusedCompleted()"><summary>Terminadas en {{station.nombre}} <b>{{station.terminadas.length}}</b></summary><p>Esta estación terminó su parte. La ficha puede seguir esperando otra estación o la entrega del mesero.</p>@for(row of station.terminadas;track row.ficha_clave){<div [class.is-focused]="row.ficha_clave===focusedKey()" [attr.aria-current]="row.ficha_clave===focusedKey() ? 'true' : null"><strong>#{{row.numero_orden}} · {{row.cliente || 'Sin cliente'}}</strong><span>{{row.mesero || 'Sin mesero'}}</span>@if(row.ficha_clave===focusedKey()){<b class="queue-focus-label">Ficha abierta</b>}</div>}</details>}
+  </div>
+ }
+</app-modal>

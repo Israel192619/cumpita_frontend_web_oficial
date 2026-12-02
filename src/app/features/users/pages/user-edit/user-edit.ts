@@ -1,4 +1,7 @@
 import { Component, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../../../environments/environment';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { UserService } from '../../services/user-service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -10,7 +13,7 @@ import { EstacionTrabajoService } from '../../../estaciones/services/estacion-tr
 @Component({
   selector: 'app-user-edit',
   imports: [
-    FormCard, InputForm, Select, ErrorMessage, ReactiveFormsModule
+    FormCard, InputForm, Select, ErrorMessage, ReactiveFormsModule, DatePipe
   ],
   templateUrl: './user-edit.html',
   styleUrl: './user-edit.css',
@@ -24,9 +27,14 @@ export class UserEdit {
   user = signal<User | null>(null);
   loading = signal(false);
   removeAvatar = signal(false);
+  readonly televisores = signal<{ id: string; name: string; expires_at: string; last_used_at: string | null }[]>([]);
+  readonly cargandoTv = signal(false);
+  readonly errorTv = signal<string | null>(null);
+  readonly retirandoTv = signal<string | null>(null);
 
   constructor(
     private fb: FormBuilder,
+    private http: HttpClient,
     private userService: UserService,
     private estacionTrabajoService: EstacionTrabajoService,
     private router: Router,
@@ -67,6 +75,7 @@ export class UserEdit {
     });
 
     if (id) {
+      this.cargarTelevisores(id);
       this.userService.getUsuarioPorId(id).subscribe({
         next: (user) => {
           this.user.set(user);
@@ -85,6 +94,22 @@ export class UserEdit {
     }
   }
 
+  private cargarTelevisores(userId: number): void {
+    this.cargandoTv.set(true);
+    this.http.get<{ dispositivos: { id: string; name: string; expires_at: string; last_used_at: string | null }[] }>(environment.apiUrl + '/auth/tv/devices', { params: { user_id: userId } }).subscribe({
+      next: response => { this.televisores.set(response.dispositivos); this.cargandoTv.set(false); },
+      error: () => { this.errorTv.set('No se pudieron consultar las TVs recordadas.'); this.cargandoTv.set(false); },
+    });
+  }
+  retirarTelevisor(id: string): void {
+    if (this.retirandoTv()) return;
+    this.retirandoTv.set(id);
+    this.http.delete(environment.apiUrl + '/auth/tv/devices/' + id).subscribe({
+      next: () => { this.televisores.update(devices => devices.filter(device => device.id !== id)); this.retirandoTv.set(null); this.toastr.success('Esta TV deberá iniciar sesión nuevamente.'); },
+      error: () => { this.retirandoTv.set(null); this.errorTv.set('No se pudo retirar el acceso. Inténtalo otra vez.'); },
+    });
+  }
+
   getControl(names: string): FormControl {
     return this.form.get(names) as FormControl;
   }
@@ -92,7 +117,8 @@ export class UserEdit {
     const roleId = Number(this.form.get('role_id')?.value);
     return this.roles().some(role => Number(role.value) === roleId && role.label.trim().toLowerCase() === 'mesero');
   }
-  permitePin(): boolean { return ['mesero', 'admin', 'administrador', 'gerente', 'encargado', 'supervisor'].includes(this.nombreRol()); }
+  permitePin(): boolean { return ['mesero', 'admin', 'administrador', 'gerente', 'encargado', 'supervisor', 'cocinero', 'cocina', 'parrilla'].includes(this.nombreRol()); }
+  esRolKds(): boolean { return ['cocinero', 'cocina', 'parrilla'].includes(this.nombreRol()); }
   esRolCocinero(): boolean { return this.nombreRol() === 'cocinero'; }
   estacionAutomatica(): string { return this.esRolMesero() ? 'Meseros' : ''; }
   private nombreRol(): string {

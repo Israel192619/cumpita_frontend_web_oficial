@@ -17,10 +17,10 @@
       </div>
 
       <div class="field">
-        <label for="password">Contraseña</label>
+        <label for="password">{{ usarPin() ? 'PIN' : 'Contraseña' }}</label>
         <div class="password-row">
           <input id="password" [type]="mostrarContrasena() ? 'text' : 'password'" formControlName="password"
-            placeholder="********" autocomplete="current-password" />
+            placeholder="********" [attr.autocomplete]="usarPin() ? 'off' : 'current-password'" [attr.inputmode]="usarPin() ? 'numeric' : null" />
           <button type="button" class="btn-toggle" (click)="alternarVisibilidadContrasena()"
             [attr.aria-label]="mostrarContrasena() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
             [attr.aria-pressed]="mostrarContrasena()">
@@ -32,6 +32,7 @@
             @if (formulario.controls.password.errors?.['required']) {
               <small>La contraseña es requerida.</small>
             }
+            @if (formulario.controls.password.errors?.['pattern']) { <small>El PIN debe tener de 4 a 6 números.</small> }
             @if (formulario.controls.password.errors?.['minlength']) {
               <small>Mínimo 8 caracteres.</small>
             }
@@ -39,6 +40,13 @@
         }
       </div>
 
+      @if (esTv) {
+        <div class="tv-access">
+          <label class="tv-remember"><input type="checkbox" [checked]="recordarTv()" (change)="recordarTv.set($any($event.target).checked)"> Recordar esta TV durante 30 días</label>
+          <small>Para cuentas de Cocina y Parrilla. Puedes retirar el acceso desde Administración.</small>
+          <button type="button" class="tv-pin-toggle" [disabled]="cargando()" (click)="alternarModoTv()">{{ usarPin() ? 'Entrar con contraseña' : 'Entrar con PIN' }}</button>
+        </div>
+      }
       <div class="submit-row">
         <button type="submit" class="btn-primary" [disabled]="cargando()">
           @if (!cargando()) {

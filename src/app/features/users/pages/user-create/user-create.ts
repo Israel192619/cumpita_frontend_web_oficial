@@ -73,7 +73,8 @@ export class UserCreate {
     const roleId = Number(this.form.get('role_id')?.value);
     return this.roles().some(role => Number(role.value) === roleId && role.label.trim().toLowerCase() === 'mesero');
   }
-  permitePin(): boolean { return ['mesero', 'admin', 'administrador', 'gerente', 'encargado', 'supervisor'].includes(this.nombreRol()); }
+  permitePin(): boolean { return ['mesero', 'admin', 'administrador', 'gerente', 'encargado', 'supervisor', 'cocinero', 'cocina', 'parrilla'].includes(this.nombreRol()); }
+  esRolKds(): boolean { return ['cocinero', 'cocina', 'parrilla'].includes(this.nombreRol()); }
   esRolCocinero(): boolean { return this.nombreRol() === 'cocinero'; }
   estacionAutomatica(): string { return this.esRolMesero() ? 'Meseros' : ''; }
   private nombreRol(): string {

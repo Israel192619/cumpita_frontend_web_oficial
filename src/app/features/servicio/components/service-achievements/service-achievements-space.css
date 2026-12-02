@@ -1,0 +1,9 @@
+/* Exploración espacial: objetos y fondos estáticos. */
+.service-achievements:is([data-level='13'],[data-level='14']){--achievement-accent:#d3edff;--achievement-tint:#213d59;--color-text:#f3f9ff;--color-text-secondary:#d2e4f4;--color-hover:#10273ce6;color:#f3f9ff;border-color:#b3d8ef;background:linear-gradient(90deg,#050e21f2,#08172b91),#09172b url('/images/logros/estacion-espacial-banner.svg') center/cover}
+.service-achievements[data-level='14']{--achievement-accent:#ffe0a3;--achievement-tint:#41352a;border-color:#d5b679;background-image:linear-gradient(90deg,#110e1af2,#11142a80),url('/images/logros/voyager-banner.svg')}
+.service-achievements:is([data-level='13'],[data-level='14']) .achievement-material{flex-basis:116px;max-width:116px}
+.service-achievements:is([data-level='13'],[data-level='14']) .material-emblem{width:116px;height:104px;border:0;background:transparent;overflow:visible}
+.space-emblem{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 3px #000)}
+.achievement-celebration--iss,.achievement-celebration--voyager{border:2px solid #b3d8ef;color:#f3f9ff;background:linear-gradient(#08172b60,#040c1eee),#09172b url('/images/logros/estacion-espacial-banner.svg') center/cover}
+.achievement-celebration--voyager{border-color:#d5b679;background-image:linear-gradient(#1b142360,#080d1aee),url('/images/logros/voyager-banner.svg')}
+.space-reveal__object{width:185px;height:135px;object-fit:contain;filter:drop-shadow(0 3px 4px #000)}

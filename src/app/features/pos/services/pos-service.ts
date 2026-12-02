@@ -12,13 +12,16 @@ export interface CartItem {
   producto: Producto;
   cantidad: number;
   precio_unitario: number;
+  descuento_tipo?: 'porcentaje' | 'monto' | null;
+  descuento_valor?: number | null;
+  descuento_unitario?: number;
   subtotal: number;
   orden_detalle_id?: number;
   combinacion_id?: number;
   combinacion_nombre?: string;
   modificadores?: CartItemModificador[];
   nota?: string;
-  destino_entrega?: 'mesa' | 'llevar';
+  destino_entrega?: 'mesa' | 'llevar' | 'delivery';
   isModifierVariant?: boolean;
   requiresModifierSelection?: boolean;
   parentItemId?: number;
@@ -46,9 +49,11 @@ export interface ClienteSearch {
   id: number;
   nombre: string;
   telefono?: string;
+  descuentos?: Array<{ producto_id: number; tipo: 'porcentaje' | 'monto'; valor: number; activo?: boolean }>;
 }
 
 export interface Order {
+  entregada_en?: string | null;
   id: number;
   numero_orden?: string;
   cliente_nombre?: string | null;
@@ -112,7 +117,7 @@ export interface OrderPayload {
   subtotal: number;
   descuento?: number;
   total: number;
-  observaciones?: string;
+  observaciones?: string | null;
   reserva_sesion_id?: string;
   pedido_llamada_inmediato?: boolean;
 }
@@ -137,9 +142,11 @@ export interface OrderItem {
   combinacion_id?: number;
   cantidad: number;
   precio_unitario: number;
+  descuento_tipo?: 'porcentaje' | 'monto' | null;
+  descuento_valor?: number | null;
   modificadores?: OrderItemModificador[];
   nota?: string | null;
-  destino_entrega?: 'mesa' | 'llevar';
+  destino_entrega?: 'mesa' | 'llevar' | 'delivery';
 }
 
 export interface OrderItemModificador {
@@ -162,8 +169,18 @@ export interface PagoOrden {
   metodo_pago: 'efectivo' | 'qr';
   tipo_pago: 'devolucion' | 'pago';
   fecha_pago: string;
+  correcciones?: PagoOrdenCorreccion[];
   created_at?: string;
   updated_at?: string;
+}
+
+export interface PagoOrdenCorreccion {
+  id: number;
+  metodo_anterior: 'efectivo' | 'qr';
+  metodo_nuevo: 'efectivo' | 'qr';
+  motivo: string;
+  created_at: string;
+  usuario?: { id: number; name: string; username?: string | null };
 }
 
 export interface CancelacionInfo {
@@ -174,6 +191,13 @@ export interface CancelacionInfo {
   caja_actual_id: number | null;
   efectivo_disponible: number;
   faltante_efectivo: number;
+}
+
+export interface OrderRefundInput {
+  metodo_pago: 'efectivo' | 'qr';
+  monto_recibido: number;
+  monto_pagado: number;
+  cambio_devuelto: number;
 }
 
 export function normalizeOrderComment(comment?: string | null, clientName?: string | null): string {
@@ -245,6 +269,12 @@ export class PosService {
     );
   }
 
+  obtenerResumenOrdenesPos(): Observable<Order[]> {
+    return this.http.get<{ ordenes: Order[] }>(`${this.apiUrl}/pos/ordenes-resumen`).pipe(
+      map((response) => response.ordenes || [])
+    );
+  }
+
   obtenerOrdenPorId(id: number): Observable<{ orden: Order }> {
     const request = this.http.get<{ orden: Order }>(`${this.apiUrl}/ordenes/${id}`);
     const snapshot = this.editingOrderSnapshot?.id === id ? this.editingOrderSnapshot : null;
@@ -281,8 +311,12 @@ export class PosService {
     );
   }
 
-  actualizarOrden(id: number, data: OrderPayload, expectedVersion: number): Observable<any> {
-    return this.http.put(`${this.apiUrl}/ordenes/${id}`, { ...data, expected_version: expectedVersion });
+  actualizarOrden(id: number, data: OrderPayload, expectedVersion: number, devolucion?: OrderRefundInput): Observable<any> {
+    return this.http.put(`${this.apiUrl}/ordenes/${id}`, {
+      ...data,
+      expected_version: expectedVersion,
+      ...(devolucion ? { devolucion } : {}),
+    });
   }
 
   eliminarOrden(id: number): Observable<any> {
@@ -315,6 +349,12 @@ export class PosService {
       map(res => res.mesas || [])
     );
   }
+  asignarMesaRapida(id: number, mesaId: number, actualId: number | null) {
+    return this.http.patch<{ orden_id: number; mesa_id: number; mesa: Mesa }>(`${this.apiUrl}/ordenes/${id}/mesa`, { mesa_id: mesaId, mesa_actual_id: actualId });
+  }
+  cambiarDestinoRapido(id: number, tipo: 'dine-in' | 'to-go' | 'delivery', actual: string) {
+    return this.http.patch<{ orden: Partial<Order>; mesa: Mesa | null }>(`${this.apiUrl}/ordenes/${id}/destino`, { tipo_orden: tipo, tipo_actual: actual });
+  }
 
   crearCliente(nombre: string, telefono?: string): Observable<ClienteSearch> {
     return this.http.post<{ cliente: ClienteSearch }>(`${this.apiUrl}/clientes`, {
@@ -338,6 +378,13 @@ export class PosService {
     cambio_devuelto?: number;
   }): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/pagos-ordenes`, data);
+  }
+
+  corregirMetodoPago(id: number, metodoPago: 'efectivo' | 'qr', motivo: string): Observable<{ message: string; pago: PagoOrden }> {
+    return this.http.patch<{ message: string; pago: PagoOrden }>(`${this.apiUrl}/pagos-ordenes/${id}/metodo`, {
+      metodo_pago: metodoPago,
+      motivo,
+    });
   }
 
   crearPagosDivididos(idOrden: number, pagos: Array<{
@@ -366,6 +413,10 @@ export class PosService {
     return this.http.get<{ ordenes: Order[] }>(`${this.apiUrl}/ordenes`, {
       params: { tipo_flujo: 'preorden', estado_preorden: 'programada' },
     }).pipe(map(response => response.ordenes || []));
+  }
+
+  corregirLlegadaPreorden(id: number): Observable<{ message: string; orden: Order }> {
+    return this.http.post<{ message: string; orden: Order }>(`${this.apiUrl}/ordenes/${id}/corregir-llegada`, {});
   }
 
   activarPreorden(id: number): Observable<{ message: string; orden: Order }> {
@@ -429,7 +480,7 @@ export class PosService {
       subtotal: order.subtotal,
       descuento: order.descuento || 0,
       total: order.total,
-      observaciones: normalizeOrderComment(order.observaciones, order.cliente_nombre) || undefined,
+      observaciones: normalizeOrderComment(order.observaciones, order.cliente_nombre) || null,
       reserva_sesion_id: order.reserva_sesion_id,
       pedido_llamada_inmediato: order.pedido_llamada_inmediato,
       items: order.items.map(item => ({
@@ -440,8 +491,10 @@ export class PosService {
         combinacion_id: item.combinacion_id,
         cantidad: item.cantidad,
         precio_unitario: item.precio_unitario,
+        descuento_tipo: item.descuento_tipo,
+        descuento_valor: item.descuento_valor,
         nota: item.nota?.trim() || null,
-        destino_entrega: order.tipo_orden === 'dine-in' ? (item.destino_entrega || 'mesa') : 'llevar',
+        destino_entrega: item.destino_entrega || (order.tipo_orden === 'dine-in' ? 'mesa' : order.tipo_orden === 'delivery' ? 'delivery' : 'llevar'),
         modificadores: (item.modificadores || []).map(mod => ({
           modificador_opcion_id: mod.opcion_id,
           precio_extra: mod.precio_extra,

@@ -32,7 +32,7 @@
   </app-input-form>
 
   @if (permitePin()) {
-    <app-input-form [label]="esRolMesero() ? 'PIN de Servicio' : 'PIN de autorización'" [digitsOnly]="true" [maxlength]="6" inputmode="numeric" [helpText]="esRolMesero() ? 'Opcional. Permite iniciar Servicio con 4 a 6 dígitos.' : 'Permite autorizar cancelaciones desde el celular del mesero.'" type="password" [control]="getControl('pin')" placeholder="4 a 6 números">
+    <app-input-form [label]="esRolMesero() ? 'PIN de Servicio' : esRolKds() ? 'PIN para entrar en TV' : 'PIN de autorización'" [digitsOnly]="true" [maxlength]="6" inputmode="numeric" [helpText]="esRolMesero() ? 'Opcional. Permite iniciar Servicio con 4 a 6 dígitos.' : esRolKds() ? 'Permite entrar en Cocina o Parrilla desde la TV con 4 a 6 números.' : 'Permite autorizar cancelaciones desde el celular del mesero.'" type="password" [control]="getControl('pin')" placeholder="4 a 6 números">
     </app-input-form>
   }
 

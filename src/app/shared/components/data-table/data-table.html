@@ -2,6 +2,7 @@
   <header class="table-header">
     <div class="title-block"><h2>{{ title }}</h2><span>{{ filteredCount }} registro{{ filteredCount === 1 ? '' : 's' }}</span></div>
     <div class="header-actions">
+      <ng-content select="[table-header-action]" />
       @if (createLink) { <a class="create-button" [routerLink]="createLink">{{ createText }}</a> }
       <button class="refresh-button" type="button" (click)="refresh.emit()" [disabled]="loading" title="Recargar datos">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span>Recargar</span>
@@ -12,15 +13,16 @@
   @if ((searchable || filters.length) && !error && (!loading || data.length)) {
     <div class="table-tools">
       @if (searchable) {
-        <label class="search-control">
+        <div class="search-control">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-          <input type="search" [value]="searchTerm" [placeholder]="searchPlaceholder" (input)="onSearch($event)">
-        </label>
+          <input #tableSearch type="search" [value]="searchTerm" [placeholder]="searchPlaceholder" [attr.aria-label]="searchPlaceholder" (input)="onSearch($event)">
+          @if(searchTerm){<button type="button" class="search-clear" aria-label="Limpiar búsqueda" (click)="clearSearch(); tableSearch.focus()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>}
+        </div>
       }
       @if (filters.length) {
         <div class="filter-list">
           @for (filter of filters; track filter.key) {
-            <label class="filter-control"><span>{{ filter.label }}</span><select [value]="filterValues[filter.key] ?? ''" (change)="onFilterChange(filter, $event)"><option value="">Todos</option>@for (option of filter.options; track option.label) { <option [value]="option.value">{{ option.label }}</option> }</select></label>
+            <label class="filter-control"><span>{{ filter.label }}</span><select [value]="filterValues[filter.key] ?? ''" (change)="onFilterChange(filter, $event)"><option value="">Todos</option>@for (option of filter.options; track option.label) { <option [value]="option.value" [selected]="filterValues[filter.key] === option.value">{{ option.label }}</option> }</select></label>
           }
         </div>
       }
@@ -95,7 +97,7 @@
 
     @if (pagination) {
       <footer class="table-footer">
-        <div class="page-size"><span>Mostrar</span><select [value]="internalPageSize" (change)="onPageSizeChange($event)">@for (size of pageSizeOptions; track size) { <option [value]="size">{{ size }}</option> }</select><span>por página</span></div>
+        <div class="page-size"><span>Mostrar</span><select [value]="internalPageSize" (change)="onPageSizeChange($event)">@for (size of pageSizeOptions; track size) { <option [value]="size" [selected]="size === internalPageSize">{{ size }}</option> }</select><span>por página</span></div>
         <div class="range">{{ rangeStart }}–{{ rangeEnd }} de {{ filteredCount }}</div>
         <nav class="pagination" aria-label="Paginación">
           <button type="button" (click)="goToPage(internalPage - 1)" [disabled]="internalPage === 1" aria-label="Página anterior">‹</button>
@@ -112,3 +114,4 @@
     </div>
   }
 </section>
+

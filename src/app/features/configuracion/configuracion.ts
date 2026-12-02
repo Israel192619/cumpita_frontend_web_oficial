@@ -18,6 +18,15 @@ import { LocationMap, MapLocation } from '../../shared/components/location-map/l
         <p role="status" aria-live="polite">{{ estado() }}</p>
         @if (error()) { <p role="alert" class="error">{{ error() }}</p><button type="button" (click)="cargar()">Volver a cargar</button> }
       </section>
+      <section aria-labelledby="grill-voice-title">
+        <h2 id="grill-voice-title">Parrilla</h2>
+        <label class="setting">
+          <input type="checkbox" role="switch" [checked]="config.vozParrillaHabilitada()" [disabled]="cargando() || guardandoVozParrilla()"
+            (change)="guardarVozParrilla($any($event.target))">
+          <span><strong>Asistente de voz</strong><small>Permite consultar la cola y confirmar fichas listas por voz. Cada equipo de Parrilla debe autorizar su micrófono.</small></span>
+        </label>
+        <p role="status">{{ estadoVozParrilla() }}</p>
+      </section>
       <section aria-labelledby="service-title">
         <h2 id="service-title">Asignación automática de delivery</h2>
         <p>Selecciona los meseros que pueden recibir deliveries automáticamente cuando estén disponibles.</p>
@@ -50,6 +59,8 @@ export class Configuracion {
   readonly restaurante = signal<MapLocation | null>(null);
   readonly guardandoUbicacion = signal(false);
   readonly guardandoDelivery = signal(false);
+  readonly guardandoVozParrilla = signal(false);
+  readonly estadoVozParrilla = signal('');
   readonly meserosDeliverySeleccionados = signal<number[]>([]);
   constructor() { this.cargar(); }
   cargar() {
@@ -69,6 +80,22 @@ export class Configuracion {
     });
   }
   seleccionarRestaurante(value: MapLocation) { this.restaurante.set(value); }
+  guardarVozParrilla(control: HTMLInputElement): void {
+    this.guardandoVozParrilla.set(true);
+    this.estadoVozParrilla.set('Guardando…');
+    this.config.guardarVozParrilla(control.checked).subscribe({
+      next: () => {
+        control.checked = this.config.vozParrillaHabilitada();
+        this.guardandoVozParrilla.set(false);
+        this.estadoVozParrilla.set(control.checked ? 'Asistente habilitado.' : 'Asistente deshabilitado.');
+      },
+      error: () => {
+        control.checked = this.config.vozParrillaHabilitada();
+        this.guardandoVozParrilla.set(false);
+        this.estadoVozParrilla.set('No se pudo guardar el cambio.');
+      },
+    });
+  }
   alternarMeseroDelivery(id: number, seleccionado: boolean) {
     this.meserosDeliverySeleccionados.update(ids => seleccionado ? [...new Set([...ids, id])] : ids.filter(actual => actual !== id));
   }

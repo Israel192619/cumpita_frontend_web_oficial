@@ -1,8 +1,9 @@
-<main class="service-page">
+<main class="service-page" [attr.data-text-size]="tamanoTexto()" [class.text-enlarged]="tamanoTexto() !== 'normal'" [class.service-lightweight]="modoLigero()">
   @if (esMesero()) {
-    <header class="service-header service-header--waiter">
+    <header class="service-header service-header--waiter" [class.has-fortress-frame]="nivelLogros()>0">
+      @if(nivelLogros()>0){<app-service-fortress-frame [level]="nivelLogros()" />}
       <div class="waiter-header-top">
-        <div class="brand"><span>MESERO</span><h1>Servicio</h1></div>
+        <div class="brand"><span>MESERO</span><h1>Servicio<span class="service-title-dot" aria-hidden="true">.</span></h1></div>
         <div class="service-user-menu">
           <button type="button" class="service-user-trigger" [attr.aria-expanded]="menuUsuarioAbierto()" aria-controls="service-user-dropdown" (click)="menuUsuarioAbierto.update(abierto => !abierto)">
             <span class="service-user-avatar">
@@ -15,7 +16,8 @@
           </button>
           @if (menuUsuarioAbierto()) {
             <div class="service-user-dropdown" id="service-user-dropdown"><button type="button" class="profile-link" routerLink="/perfil" (click)="menuUsuarioAbierto.set(false)"><app-icon name="user" [size]="20" /><span>Mi perfil</span></button>
-              <button type="button" [disabled]="procesando() === 'cerrar'" (click)="cerrarSesionAplicacion()"><app-icon name="log-out" [size]="20" /><span>Cerrar sesión</span></button>
+              <button type="button" [disabled]="procesando() === 'cerrar'" (click)="cerrarSesionAplicacion()"><app-icon name="log-out" [size]="20" /><span>Cerrar sesión y liberar fichas</span></button>
+              <button type="button" [disabled]="!!procesando()" (click)="salirSoloDeEsteDispositivo()"><app-icon name="log-out" [size]="20" /><span>Salir solo de este dispositivo</span></button>
             </div>
           }
         </div>
@@ -26,21 +28,21 @@
           [disabled]="cambiandoDisponibilidad()" (click)="cambiarDisponibilidad()" [attr.aria-pressed]="!meseroDisponible()">
           <span class="availability-dot"></span>
           <span><b>{{ meseroDisponible() ? 'DISPONIBLE' : 'OCUPADO' }}</b><small>{{ meseroDisponible() ? 'Recibiendo fichas' : minutosOcupadoRestantes() + ' min restantes' }}</small></span>
+          <span class="availability-change">Cambiar <app-icon name="chevron-down" [size]="13" /></span>
         </button>
       }
 
       <div class="waiter-header-controls">
-        <label class="service-date-filter waiter-date-filter">
-          <app-icon name="calendar" [size]="19" />
+        <div class="service-date-filter waiter-date-filter" role="group" aria-label="Fecha del tablero">
+          <button type="button" class="service-calendar-button" aria-label="Abrir calendario" (click)="abrirCalendario(fechaServicio)"><app-icon name="calendar" [size]="19" /></button>
           <span>{{ fechaTablero() === fechaHoy ? 'HOY' : 'FECHA' }}</span>
-          <input type="date" [value]="fechaTablero()" (change)="cambiarFechaTablero($any($event.target).value)" aria-label="Filtrar órdenes por fecha">
-        </label>
+          <input #fechaServicio type="date" [value]="fechaTablero()" (click)="abrirCalendario(fechaServicio)" (change)="cambiarFechaTablero($any($event.target).value)" [style.color-scheme]="themeService.theme()" aria-label="Filtrar órdenes por fecha">
+        </div>
         @if (fechaTablero() !== fechaHoy) { <button type="button" class="waiter-header-icon waiter-today" (click)="volverAHoy()">Hoy</button> }
-        <button type="button" class="waiter-header-icon service-notification-toggle" [class.is-active]="notificacionesServicioActivas()"
-          [class.is-blocked]="permisoNotificaciones() === 'denied'" [disabled]="notificacionesServicioProcesando()"
-          (click)="activarNotificacionesServicio()" [attr.aria-pressed]="notificacionesServicioActivas()" [attr.aria-label]="textoNotificacionesServicio()" [title]="textoNotificacionesServicio()">
+        <button type="button" class="waiter-header-icon service-inbox-toggle" (click)="notificacionesAbiertas.set(true)"
+          [attr.aria-label]="'Notificaciones de Servicio, ' + ayudasPendientes().length + ' pendientes'" [attr.aria-expanded]="notificacionesAbiertas()" title="Notificaciones">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-          <i aria-hidden="true"></i>
+          @if (ayudasPendientes().length) { <span class="service-inbox-count">{{ayudasPendientes().length}}</span> }
         </button>
         <button type="button" class="waiter-header-icon" (click)="themeService.toggle()" [attr.aria-label]="themeService.theme() === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'" [title]="themeService.theme() === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'">
           <app-icon [name]="themeService.theme() === 'dark' ? 'sun' : 'moon'" [size]="20" />
@@ -52,10 +54,10 @@
 
       <div class="waiter-header-actions">
         <button type="button" class="waiter-primary-action" (click)="abrirPreordenes()" [attr.aria-label]="'Ver ' + preordenesProgramadas().length + ' preórdenes'">
-          <app-icon name="calendar" [size]="20" /><span>Preórdenes</span><b>{{ preordenesProgramadas().length }}</b>
+          <app-icon name="calendar" [size]="20" /><span class="header-action-copy"><strong>Preórdenes</strong><small>Pedidos de hoy</small></span><b>{{ preordenesProgramadas().length }}</b>
         </button>
         <button type="button" class="waiter-primary-action" (click)="abrirBuscadorColaboracion()">
-          <app-icon name="search" [size]="20" /><span>Buscar</span>
+          <app-icon name="search" [size]="20" /><span class="header-action-copy"><strong>Buscar ficha</strong><small>Cliente, mesa o número</small></span><span class="header-search-arrow" aria-hidden="true">↗</span>
         </button>
       </div>
     </header>
@@ -76,11 +78,41 @@
     </header>
   }
 
+  @if (esMesero() && configuracion.modoLogrosHabilitado() && sesionSeleccionada() && logros()?.usuario_id === sesionSeleccionada()?.user?.id) { <app-service-achievements [summary]="logros()" /> }
+
+  <app-service-station-queue [queues]="colasEstaciones()" [userId]="sesionSeleccionada()?.user?.id || null" [selected]="estacionColaSeleccionada()" [focusedKey]="fichaColaSeleccionada()" (select)="abrirColaEstacion($event)" (close)="cerrarColaEstacion()" />
+
   @if (preordenesEsperandoCliente().length) {
     <button type="button" class="preorder-arrival-alert" (click)="abrirPreordenes()">
       <b>{{ hayPreordenSinLlegar() ? 'CLIENTE NO LLEGÓ' : 'PREORDEN PRÓXIMA' }}</b>
       <span>{{ preordenesEsperandoCliente().length }} preorden{{ preordenesEsperandoCliente().length === 1 ? '' : 'es' }} esperando confirmación</span>
     </button>
+  }
+
+  @if (sesionSeleccionada() && !viendoAyuda() && !viendoEntregadas() && !viendoTodas() && misPreordenesPendientes().length) {
+    <section class="preorder-watch" id="mis-preordenes-pendientes" aria-label="Mis preórdenes pendientes de llegada">
+      <div class="preorder-watch-heading"><div><span>ANTES DE LA ATENCIÓN</span><h2>Mis preórdenes <b>{{ misPreordenesPendientes().length }}</b></h2><p>No ocupan tus dos cupos de fichas mientras esperan.</p></div><button type="button" (click)="abrirPreordenes()">Ver todas</button></div>
+      <div class="preorder-watch-grid">
+        @for (ficha of misPreordenesPendientes(); track ficha.id) {
+          <article class="preorder-watch-card" [class.is-overdue]="estaVencidaPreorden(ficha)">
+            <button class="preorder-watch-fold" type="button" (click)="alternarPreorden(ficha)" [attr.aria-expanded]="preordenesDesplegadas().has(ficha.id)" [attr.aria-controls]="'preorder-watch-details-' + ficha.id" [attr.aria-label]="'Ver detalles de preorden #' + ficha.numero_orden">
+              <div class="preorder-watch-top"><span>PREORDEN #{{ ficha.numero_orden }}</span><b>{{ estaVencidaPreorden(ficha) ? 'CLIENTE NO LLEGÓ' : ficha.tipo_orden === 'delivery' ? 'DELIVERY PROGRAMADO' : 'ESPERANDO CLIENTE' }}</b><app-icon [name]="preordenesDesplegadas().has(ficha.id) ? 'chevron-up' : 'chevron-down'" [size]="17" /></div>
+              <strong class="preorder-watch-name">{{ ficha.cliente || 'Cliente no registrado' }}</strong>
+              <div class="preorder-watch-schedule"><span><app-icon name="calendar" [size]="16" />{{ ficha.tipo_orden === 'delivery' ? 'Salida prevista' : 'Llegada prevista' }}</span><time [attr.datetime]="ficha.fecha_programada">{{ ficha.fecha_programada | date:'dd/MM' }} <b>{{ ficha.fecha_programada | date:'HH:mm' }}</b></time></div>
+              <span class="preorder-watch-location">{{ etiquetaUbicacion(ficha) }}</span>
+            </button>
+            @if (preordenesDesplegadas().has(ficha.id)) {
+              <div class="preorder-watch-details" [id]="'preorder-watch-details-' + ficha.id">
+                @if (ficha.observaciones) { <p><b>Nota del pedido:</b> {{ ficha.observaciones }}</p> }
+                @for (grupo of agruparDetalles(ficha); track grupo.clave) { <div class="preorder-watch-product"><app-service-product-image [url]="grupo.imagenUrl" /><span><strong>{{ grupo.cantidad }}× {{ grupo.producto }}</strong>@if (grupo.opcionesEstilo.length) { <small>@for (opcion of grupo.opcionesEstilo; track $index) { {{ opcion.nombre }}{{ $last ? '' : ' · ' }} }</small> }@if (grupo.nota) { <small>Nota: {{ grupo.nota }}</small> }</span></div> }
+              </div>
+            }
+            @if (ficha.tipo_orden !== 'delivery') { <div class="preorder-watch-actions"><button type="button" (click)="activarPreorden(ficha)" [disabled]="!!procesando()">{{ procesando() === 'activar-preorden-' + ficha.id ? 'Confirmando…' : 'YA LLEGÓ' }} <svg class="preorder-small-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button><small>{{ estaVencidaPreorden(ficha) ? 'Revisa si el cliente ya está en el restaurante.' : 'Confirma cuando el cliente esté presente.' }}</small></div> }
+            @else { <p class="preorder-watch-delivery">Se habilita automáticamente 3 minutos antes.</p> }
+          </article>
+        }
+      </div>
+    </section>
   }
 
   @if (esDespacho()) {
@@ -105,20 +137,23 @@
 
   @if (loading()) { <div class="loading">Actualizando fichas…</div> }
 
-  <ng-template #fichaServicio let-ficha>
-          <article class="work-ticket" [attr.id]="'servicio-ficha-' + (ficha.ficha_clave || ficha.id)"
-            [class.ticket-black-hole-exit]="fichasSaliendo().has(ficha.ficha_clave || ficha.id)"
+  <ng-template #fichaServicio let-ficha let-ayuda="ayuda">
+          <article class="work-ticket" [class.work-ticket--help]="ayuda" [class.has-fortress-frame]="nivelLogros()>0 && ficha.mesero_id===sesionSeleccionada()?.user?.id" [attr.id]="'servicio-ficha-' + (ficha.ficha_clave || ficha.id)"
+            [class.ticket-confirmed-exit]="fichasSaliendo().has(ficha.ficha_clave || ficha.id)"
             [class.work-ticket--mesa]="ficha.tipo_orden === 'dine-in'"
             [class.work-ticket--llevar]="ficha.tipo_orden === 'to-go'"
             [class.work-ticket--delivery]="ficha.tipo_orden === 'delivery'"
             [class.work-ticket--preorden]="ficha.tipo_flujo === 'preorden'"
-            [class.work-ticket--assistant-now]="prioridadAsistenteServicio(ficha.id) === 1"
-            [class.work-ticket--assistant-next]="prioridadAsistenteServicio(ficha.id) > 1">
-            @if (fichasSaliendo().has(ficha.ficha_clave || ficha.id)) { <div class="ticket-completion-overlay" aria-hidden="true"><span>✓</span></div> }
-            @if (prioridadAsistenteServicio(ficha.id); as prioridad) { <div class="service-assistant-badge" [class.service-assistant-badge--now]="prioridad === 1">@if (prioridad === 1) { {{ tareaAsistenteParaFicha(ficha.id)?.titulo }} } @else { <span>SIGUE</span><b class="assistant-sequence-dots">{{ prioridad === 2 ? '··' : '···' }}</b> }</div> }
-            <div class="ticket-head"><div class="ticket-number"><span>FICHA</span>@if (ficha.tipo_flujo === 'preorden' && ficha.estado_preorden === 'activada') { <mark class="preorder-priority">{{ ficha.tipo_orden === 'delivery' ? avisoDeliveryProgramado(ficha) : 'PREORDEN' }}</mark> }<h3>#{{ ficha.numero_orden }}@if (ficha.sufijo_ficha) { -{{ ficha.sufijo_ficha }} }</h3></div><div class="ticket-head-customer"><strong>{{ ficha.cliente || 'Cliente no registrado' }}</strong><small>{{ etiquetaUbicacion(ficha) }}</small></div><div class="ticket-head-actions"><div class="ticket-corner-buttons"><button type="button" class="ticket-kitchen-tap" [class.is-sending]="procesando() === 'toque-cocina-' + (ficha.ficha_clave || ficha.id)" [disabled]="!!procesando() || ficha.estado === 'entregado'" aria-label="Dar toque a Cocina y Parrilla" title="Ubicar esta ficha en Cocina y Parrilla" (click)="darToqueCocina(ficha)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V5.5a1.5 1.5 0 0 1 3 0V10m0-4.5a1.5 1.5 0 0 1 3 0V10m0-3.5a1.5 1.5 0 0 1 3 0V11m0-2.5a1.5 1.5 0 0 1 3 0V14c0 4.4-2.6 7-7 7h-1.1a6 6 0 0 1-4.6-2.2L4.4 15a1.6 1.6 0 0 1 2.3-2.2L8 14"/></svg></button><button type="button" class="ticket-more-button" aria-label="Más acciones de la ficha" (click)="abrirAccionesFicha(ficha)">•••</button></div><div class="progress" [class.complete]="ficha.todo_listo" [style.--ticket-progress]="(ficha.total_items ? (ficha.listos / ficha.total_items) * 100 : 0) + '%'"><b>{{ ficha.listos }}/{{ ficha.total_items }}</b><small>listos</small></div></div></div>
+            [class.work-ticket--assistant-now]="!ayuda && prioridadAsistenteServicio(ficha.id) === 1"
+            [class.work-ticket--assistant-next]="!ayuda && prioridadAsistenteServicio(ficha.id) > 1">
+            @if (ayuda) { <p class="help-ticket-label"><strong>AYUDANDO A {{ ficha.mesero }}</strong> · Ficha de un compañero</p> }
+            @if(nivelLogros()>0 && ficha.mesero_id===sesionSeleccionada()?.user?.id){<app-service-fortress-frame [level]="nivelLogros()" />}
+            @if (fichasSaliendo().has(ficha.ficha_clave || ficha.id)) { <div class="ticket-completion-overlay" aria-hidden="true"><span class="ticket-completion-symbol"><svg viewBox="0 0 100 100" fill="none" focusable="false"><circle cx="50" cy="50" r="48" fill="#61b83b"/><path d="m30 48 19 20 29-37 19 19a48 48 0 0 1-47 48Z" fill="#318c2e" opacity=".26"/><path d="m29 50 14 15 30-38" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div> }
+            @if (!ayuda && prioridadAsistenteServicio(ficha.id); as prioridad) { <div class="service-assistant-badge" [class.service-assistant-badge--now]="prioridad === 1">@if (prioridad === 1) { {{ tareaAsistenteParaFicha(ficha.id)?.titulo }} } @else { <span>SIGUE</span><b class="assistant-sequence-dots">{{ prioridad === 2 ? '··' : '···' }}</b> }</div> }
+            <div class="ticket-head"><div class="ticket-number"><span>FICHA</span><h3>#{{ ficha.numero_orden }}@if (ficha.sufijo_ficha) { -{{ ficha.sufijo_ficha }} }</h3></div><div class="ticket-head-customer">@if (ficha.tipo_flujo === 'preorden' && ficha.estado_preorden === 'activada') { <mark class="preorder-priority">{{ ficha.tipo_orden === 'delivery' ? avisoDeliveryProgramado(ficha) : 'PREORDEN' }}</mark> }<strong>{{ ficha.cliente || 'Cliente no registrado' }}</strong><small>{{ etiquetaUbicacion(ficha) }}</small></div><div class="ticket-head-actions"><div class="ticket-corner-buttons"><button type="button" class="ticket-kitchen-tap" [class.is-sending]="procesando() === 'toque-cocina-' + (ficha.ficha_clave || ficha.id)" [disabled]="!!procesando() || ficha.estado === 'entregado'" aria-label="Dar toque a Cocina y Parrilla" title="Ubicar esta ficha en Cocina y Parrilla" (click)="darToqueCocina(ficha)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V5.5a1.5 1.5 0 0 1 3 0V10m0-4.5a1.5 1.5 0 0 1 3 0V10m0-3.5a1.5 1.5 0 0 1 3 0V11m0-2.5a1.5 1.5 0 0 1 3 0V14c0 4.4-2.6 7-7 7h-1.1a6 6 0 0 1-4.6-2.2L4.4 15a1.6 1.6 0 0 1 2.3-2.2L8 14"/></svg></button><button type="button" class="ticket-more-button" aria-label="Más acciones de la ficha" (click)="abrirAccionesFicha(ficha)">•••</button></div><div class="progress" [class.complete]="ficha.todo_listo" [style.--ticket-progress]="(ficha.total_items ? (ficha.listos / ficha.total_items) * 100 : 0) + '%'"><b>{{ ficha.listos }}/{{ ficha.total_items }}</b><small>listos</small></div></div></div>
             <div class="ticket-detail-meta"><span>Responsable: {{ ficha.mesero || 'Sin asignar' }}</span><span>{{ ficha.hora }}</span><span [class.wait-alert]="ficha.tiempo_espera_minutos >= 15">{{ formatearEspera(ficha.tiempo_espera_minutos) }} esperando</span></div>
-            @if (sesionSeleccionada() && ficha.estado !== 'entregado' && ficha.destino_entrega !== 'llevar') { <button type="button" class="ticket-cutlery-quick" [class.checked]="ficha.cubiertos_entregados" [disabled]="procesando() === 'cubiertos-' + ficha.id" (click)="alternarCubiertos(ficha)"><span class="cutlery-icon">🍴</span><span>{{ ficha.cubiertos_entregados ? 'Cubiertos entregados' : 'Marcar cubiertos' }}</span><b>{{ ficha.cubiertos_entregados ? '✓' : '' }}</b></button> }
+            @if(posicionesFicha(ficha).length) {<div class="ticket-station-positions" aria-label="Posición en las estaciones">@for(item of posicionesFicha(ficha);track item.estacion.id) {<button type="button" [class.is-next]="item.posicion===1" [class.is-complete]="item.posicion===null" (click)="abrirColaEstacion(item.estacion.id, ficha)"><span>{{item.estacion.nombre}}</span><strong>{{item.posicion===null ? 'Terminada' : item.posicion===1 ? (ficha.mesero_id===sesionSeleccionada()?.user?.id ? 'Tu ficha sigue' : 'Esta ficha sigue') : (item.posicion-1) + (item.posicion===2 ? ' ficha antes' : ' fichas antes')}}</strong>@if(item.bloqueada){<small>Espera otra estación</small>}</button>}</div>}
+            @if (sesionSeleccionada() && ficha.estado !== 'entregado' && ficha.destino_entrega === 'mesa') { <button type="button" class="ticket-cutlery-quick" [class.checked]="ficha.cubiertos_entregados" [disabled]="procesando() === 'cubiertos-' + ficha.id" (click)="alternarCubiertos(ficha)"><span class="cutlery-icon">🍴</span><span>{{ ficha.cubiertos_entregados ? 'Cubiertos entregados' : 'Marcar cubiertos' }}</span><b>{{ ficha.cubiertos_entregados ? '✓' : '' }}</b></button> }
             @if (ficha.observaciones) { <aside class="order-general-comment"><strong>Comentario general</strong><p>{{ ficha.observaciones }}</p></aside> }
             @if (ficha.tipo_orden === 'delivery') {
               <div class="delivery-collection" [class.is-prepared]="ficha.delivery_cambio_preparado" [class.is-paid]="(ficha.saldo_pendiente ?? 0) <= 0">
@@ -134,12 +169,13 @@
               </div>
               <button type="button" class="view-location" (click)="abrirUbicacion(ficha)"><app-icon name="map-pin" [size]="17" /> Ver ubicación</button>
             }
-            <div class="items">
-              @for (grupo of agruparDetalles(ficha); track grupo.clave) {
+            @let grupos = agruparDetalles(ficha);
+            <div class="items" [style.--items-estimated-height]="(24 + grupos.length * 82) + 'px'">
+              @for (grupo of grupos; track grupo.clave) {
                 @if (grupo.inicioCategoria) { <h4 class="service-category">{{ grupo.categoria }}</h4> }
-                <button type="button" class="item" [class.ready]="grupo.detalles[0].servido || ficha.estado === 'entregado'" [class.item--immediate]="esGrupoSalidaInmediataServicio(grupo, ficha)" [disabled]="!sesionSeleccionada() || ficha.estado === 'entregado' || confirmacionesPendientes().has(grupo.detalles[0].id) || (!!grupo.detalles[0].llevando_por_id && grupo.detalles[0].llevando_por_id !== sesionSeleccionada()?.user?.id)" (click)="confirmar(grupo.detalles[0].id, grupo.detalles[0].servido)">
+                <button type="button" class="item" [class.ready]="grupo.detalles[0].servido || ficha.estado === 'entregado'" [class.item--immediate]="esGrupoSalidaInmediataServicio(grupo, ficha)" [attr.aria-label]="ayuda ? (grupo.detalles[0].servido ? 'Corregir entrega de ' : 'Confirmar ayuda con ') + grupo.producto : null" [disabled]="!sesionSeleccionada() || ficha.estado === 'entregado' || confirmacionesPendientes().has(grupo.detalles[0].id) || (!!grupo.detalles[0].llevando_por_id && grupo.detalles[0].llevando_por_id !== sesionSeleccionada()?.user?.id) || (ayuda && !grupo.detalles[0].servido && !puedeMarcarAyuda(ficha, grupo.detalles[0]))" (click)="confirmar(grupo.detalles[0].id, grupo.detalles[0].servido)">
                   <span class="check">{{ grupo.detalles[0].servido || ficha.estado === 'entregado' ? '✓' : '' }}</span>
-                  <span class="item-copy"><b><em>{{ grupo.cantidad }}×</em> {{ grupo.producto }} <i *ngIf="grupo.precioUnitario > 0" class="service-item-price">{{ formatearPrecio(grupo.precioUnitario) }}</i></b>@if (grupo.opcionesEstilo.length) { <small class="modifier-compact-list">@for (opcion of grupo.opcionesEstilo; track $index) { <span>{{ opcion.nombre }}</span> }</small> }@if (grupo.nota) { <small class="item-note">Nota: {{ grupo.nota }}</small> }@if (grupo.detalles[0].entregado_por) { <small class="service-delivered-by">Entregado por {{ grupo.detalles[0].entregado_por }}</small> }</span>
+                  <app-service-product-image [url]="grupo.imagenUrl" /><span class="item-copy"><b><em>{{ grupo.cantidad }}×</em> {{ grupo.producto }} <i *ngIf="grupo.precioUnitario > 0" class="service-item-price">{{ formatearPrecio(grupo.precioUnitario) }}</i></b>@if (grupo.opcionesEstilo.length) { <small class="modifier-compact-list">@for (opcion of grupo.opcionesEstilo; track $index) { <span>{{ opcion.nombre }}</span> }</small> }@if (grupo.nota) { <small class="item-note">Nota: {{ grupo.nota }}</small> }@if (grupo.detalles[0].entregado_por) { <small class="service-delivered-by">Entregado por {{ grupo.detalles[0].entregado_por }}</small> }</span>
                   <span class="state">{{ esGrupoSalidaInmediataServicio(grupo, ficha) ? 'SERVIR PRIMERO' : grupo.detalles[0].llevando_por ? grupo.detalles[0].llevando_por + ' lo lleva' : grupo.detalles[0].servido || ficha.estado === 'entregado' ? 'Entregado' : grupo.listo ? 'Listo' : grupo.cantidad > 1 ? grupo.cantidad + ' pendientes' : 'Pendiente' }}</span>
                 </button>
                 @if (grupo.detalles[0].llevando_por_id && (grupo.detalles[0].llevando_por_id === sesionSeleccionada()?.user?.id || ficha.mesero_id === sesionSeleccionada()?.user?.id)) { <button type="button" class="collaboration-link" [disabled]="!!procesando()" (click)="colaborar(grupo.detalles[0].id, 'cancelar')">Cancelar traslado de {{ grupo.detalles[0].llevando_por }}</button> }
@@ -149,41 +185,68 @@
           </article>
   </ng-template>
 
-  <section class="board-section my-tickets">
-    <div class="section-heading service-view-heading"><div><span>MI TURNO</span><h2>{{ viendoTodas() ? 'Todas las fichas' : viendoEntregadas() ? 'Mis entregadas' : 'Mis fichas' }}</h2></div><div class="service-view-switch"><button type="button" [class.active]="!viendoTodas() && !viendoEntregadas()" (click)="viendoTodas.set(false); viendoEntregadas.set(false)">Mis fichas <b>{{ misFichas().length }}</b></button><button type="button" [class.active]="!viendoTodas() && viendoEntregadas()" (click)="viendoTodas.set(false); viendoEntregadas.set(true)">Entregadas <b>{{ misEntregadas().length }}</b></button><button type="button" [class.active]="viendoTodas()" (click)="abrirTodas()">Todas</button></div></div>
-    @if (viendoTodas()) {
+  <section class="board-section my-tickets" #inicioFichas>
+    <div class="section-heading service-view-heading"><div><h2>{{ viendoAyuda() ? 'Ayudar a un compañero' : viendoTodas() ? 'Todas las fichas' : viendoEntregadas() ? 'Mis entregadas' : 'Mis fichas' }}</h2></div><div class="service-view-switch"><button type="button" [class.active]="!viendoAyuda() && !viendoTodas() && !viendoEntregadas()" (click)="viendoAyuda.set(false); viendoTodas.set(false); viendoEntregadas.set(false)">Mis fichas <b>{{ misFichas().length }}</b></button><button type="button" [class.active]="!viendoAyuda() && !viendoTodas() && viendoEntregadas()" (click)="abrirEntregadas()">Entregadas <b>{{ misEntregadas().length }}</b></button><button type="button" [class.active]="viendoAyuda()" [disabled]="!sesionSeleccionada()" (click)="abrirAyuda()">Ayudar <b>{{fichasParaAyudar().length}}</b></button><button type="button" [class.active]="viendoTodas()" (click)="abrirTodas()">Todas</button></div></div>
+    <ng-template #paginadorHistorial>
+      @let pagina = historialVisible();
+      @if (pagina.paginas > 1) {
+        <div class="service-history-pager" role="group" aria-label="Páginas de fichas">
+          <span>{{ pagina.desde }}–{{ pagina.hasta }} de {{ pagina.total }} fichas</span>
+          <div>
+            <button type="button" [disabled]="pagina.pagina === 1" (click)="moverPaginaHistorial(-1, inicioFichas)">Anterior</button>
+            <button type="button" [disabled]="pagina.pagina === pagina.paginas" (click)="moverPaginaHistorial(1, inicioFichas)">Siguiente</button>
+          </div>
+        </div>
+      }
+    </ng-template>
+    @if (viendoAyuda()) {
+      <div class="help-board">
+        <p class="help-board-instructions">Haz check cuando entregues el producto al cliente.</p>
+        <div class="my-grid">
+          @for (ficha of fichasParaAyudar(); track ficha.ficha_clave || ficha.id) {
+            <ng-container *ngTemplateOutlet="fichaServicio; context: { $implicit: ficha, ayuda: true }" />
+          } @empty { <p class="empty-card">No hay fichas de compañeros para ayudar en esta fecha.</p> }
+        </div>
+      </div>
+    } @else if (viendoTodas()) {
       <div class="collaboration-filters">
-        <input type="search" placeholder="Buscar ficha, mesa, cliente o mesero" aria-label="Buscar en todas las fichas" [value]="filtroTodas()" (input)="filtroTodas.set($any($event.target).value)">
+        <input type="search" placeholder="Buscar ficha, mesa, cliente o mesero" aria-label="Buscar en todas las fichas" [value]="filtroTodas()" (input)="filtroTodas.set($any($event.target).value); reiniciarPaginaHistorial()">
         <button type="button" (click)="cargar(false)">Actualizar</button>
       </div>
       <div class="delivery-filter-chips" aria-label="Filtros de fichas">
-        <button type="button" [class.active]="filtroTipoTodas() === 'todos'" (click)="filtroTipoTodas.set('todos')">Todos los tipos</button>
-        <button type="button" [class.active]="filtroTipoTodas() === 'delivery'" (click)="filtroTipoTodas.set('delivery')">Solo delivery</button>
-        <button type="button" [class.active]="filtroEstadoDelivery() === 'pendientes'" (click)="filtroEstadoDelivery.set(filtroEstadoDelivery() === 'pendientes' ? 'todos' : 'pendientes')">Pendientes</button>
-        <button type="button" [class.active]="filtroEstadoDelivery() === 'entregados'" (click)="filtroEstadoDelivery.set(filtroEstadoDelivery() === 'entregados' ? 'todos' : 'entregados')">Entregados</button>
-        <button type="button" [class.active]="filtroEntregador() === 'mios'" (click)="filtroEntregador.set(filtroEntregador() === 'mios' ? 'todos' : 'mios')">Entregados por mí</button>
+        <button type="button" [class.active]="filtroTipoTodas() === 'todos'" (click)="filtroTipoTodas.set('todos'); reiniciarPaginaHistorial()">Todos los tipos</button>
+        <button type="button" [class.active]="filtroTipoTodas() === 'delivery'" (click)="filtroTipoTodas.set('delivery'); reiniciarPaginaHistorial()">Solo delivery</button>
+        <button type="button" [class.active]="filtroEstadoDelivery() === 'pendientes'" (click)="filtroEstadoDelivery.set(filtroEstadoDelivery() === 'pendientes' ? 'todos' : 'pendientes'); reiniciarPaginaHistorial()">Pendientes</button>
+        <button type="button" [class.active]="filtroEstadoDelivery() === 'entregados'" (click)="filtroEstadoDelivery.set(filtroEstadoDelivery() === 'entregados' ? 'todos' : 'entregados'); reiniciarPaginaHistorial()">Entregados</button>
+        <button type="button" [class.active]="filtroEntregador() === 'mios'" (click)="filtroEntregador.set(filtroEntregador() === 'mios' ? 'todos' : 'mios'); reiniciarPaginaHistorial()">Entregados por mí</button>
       </div>
+      <ng-container *ngTemplateOutlet="paginadorHistorial" />
       <div class="my-grid collaboration-grid">
-        @for (ficha of todasFiltradas(); track ficha.ficha_clave || ficha.id) {
+        @for (ficha of historialVisible().fichas; track ficha.ficha_clave || ficha.id) {
           <ng-container *ngTemplateOutlet="fichaServicio; context: { $implicit: ficha }" />
         } @empty { <div class="empty-card">No hay fichas que coincidan con los filtros.</div> }
       </div>
+      <ng-container *ngTemplateOutlet="paginadorHistorial" />
     } @else if (viendoEntregadas()) {
+      <ng-container *ngTemplateOutlet="paginadorHistorial" />
       <div class="my-grid delivered-grid">
-        @for (ficha of misEntregadas(); track ficha.ficha_clave || ficha.id) {
-          <article class="work-ticket delivered-ticket"
+        @for (ficha of historialVisible().fichas; track ficha.ficha_clave || ficha.id) {
+          <article class="work-ticket delivered-ticket" [class.has-fortress-frame]="nivelLogros()>0 && ficha.mesero_id===sesionSeleccionada()?.user?.id"
             [class.work-ticket--mesa]="ficha.tipo_orden === 'dine-in'"
             [class.work-ticket--llevar]="ficha.tipo_orden === 'to-go'"
             [class.work-ticket--delivery]="ficha.tipo_orden === 'delivery'"
             [class.work-ticket--preorden]="ficha.tipo_flujo === 'preorden'">
+            @if(nivelLogros()>0 && ficha.mesero_id===sesionSeleccionada()?.user?.id){<app-service-fortress-frame [level]="nivelLogros()" />}
             <div class="ticket-head"><div><span>FICHA ENTREGADA</span><h3>#{{ ficha.numero_orden }}@if (ficha.sufijo_ficha) { -{{ ficha.sufijo_ficha }} }</h3><small class="ticket-table">{{ etiquetaUbicacion(ficha) }}</small></div><div class="delivered-badge">✓ Entregada</div></div>
             <div class="ticket-detail-meta"><span class="ticket-client-name"><b>{{ ficha.cliente || 'Cliente no registrado' }}</b></span><span>{{ ficha.total_items }} producto(s)</span><span>{{ ficha.entregada_en | date:'HH:mm' }}</span></div>
-            <div class="items delivered-items">@for (grupo of agruparDetalles(ficha); track grupo.clave) {
-                @if (grupo.inicioCategoria) { <h4 class="service-category">{{ grupo.categoria }}</h4> } <div class="item ready"><span class="check">✓</span><span class="item-copy"><b><em *ngIf="grupo.cantidad > 1">{{ grupo.cantidad }}×</em> {{ grupo.producto }} <i *ngIf="grupo.precioUnitario > 0" class="service-item-price">{{ formatearPrecio(grupo.precioUnitario) }}</i></b>@if (grupo.opcionesEstilo.length) { <small class="modifier-colored-list">@for (opcion of grupo.opcionesEstilo; track $index) { <span [ngStyle]="modifierColorStyle(opcion.color_fondo)">{{ opcion.nombre }}</span> }</small> }@if (grupo.detalles[0].entregado_por) { <small>Entregado por {{ grupo.detalles[0].entregado_por }}</small> }</span><span class="state">Entregado</span></div> }</div>
+            @let grupos = agruparDetalles(ficha);
+            <div class="items delivered-items" [style.--items-estimated-height]="(24 + grupos.length * 82) + 'px'">@for (grupo of grupos; track grupo.clave) {
+                @if (grupo.inicioCategoria) { <h4 class="service-category">{{ grupo.categoria }}</h4> } <div class="item ready"><span class="check">✓</span><app-service-product-image [url]="grupo.imagenUrl" /><span class="item-copy"><b><em *ngIf="grupo.cantidad > 1">{{ grupo.cantidad }}×</em> {{ grupo.producto }} <i *ngIf="grupo.precioUnitario > 0" class="service-item-price">{{ formatearPrecio(grupo.precioUnitario) }}</i></b>@if (grupo.opcionesEstilo.length) { <small class="modifier-colored-list">@for (opcion of grupo.opcionesEstilo; track $index) { <span [ngStyle]="modifierColorStyle(opcion.color_fondo)">{{ opcion.nombre }}</span> }</small> }@if (grupo.detalles[0].entregado_por) { <small>Entregado por {{ grupo.detalles[0].entregado_por }}</small> }</span><span class="state">Entregado</span></div> }</div>
             <div class="ticket-additional"><app-button text="+ Agregar producto" color="secondary" size="small" [fullWidth]="true" (buttonClick)="abrirOrdenDesdeFicha(ficha)" /></div>
           </article>
         } @empty { <div class="empty-card">Todavía no entregaste fichas hoy.</div> }
       </div>
+      <ng-container *ngTemplateOutlet="paginadorHistorial" />
     } @else {
     @if (!sesionSeleccionada() && permiteSesionesPin()) {
       <button type="button" class="signin-callout" (click)="abrirIngreso()"><b>Ingresar como mesero</b><span>Inicia una sesión para tomar y atender fichas.</span></button>
@@ -199,7 +262,7 @@
     }
   </section>
 
-  @if (!viendoTodas() && !viendoEntregadas()) {
+  @if (!viendoAyuda() && !viendoTodas() && !viendoEntregadas()) {
   <section class="board-section available">
     <div class="section-heading"><div><span>COLA COMÚN</span><h2>Disponibles</h2></div><strong>{{ disponibles().length }}</strong></div>
     <div class="available-grid">
@@ -215,7 +278,7 @@
             @if (alcanzoLimiteFichas() && ficha.todo_listo && !ficha.apoyo_por_id) {
               <app-button text="SERVIR COMO APOYO" size="large" [disabled]="!!procesando()" (buttonClick)="procesarApoyo(ficha, 'llevar')" />
             }
-            <app-button [text]="alcanzoLimiteFichas() ? 'TOMAR IGUAL' : 'TOMAR'" size="large" [disabled]="procesando() === 'tomar-' + (ficha.ficha_clave || ficha.id) || !!ficha.apoyo_por_id" (buttonClick)="tomar(ficha)" />
+            <app-button class="available-take-action" [text]="alcanzoLimiteFichas() ? 'TOMAR IGUAL' : 'TOMAR'" size="large" [disabled]="procesando() === 'tomar-' + (ficha.ficha_clave || ficha.id) || !!ficha.apoyo_por_id" (buttonClick)="tomar(ficha)" />
             }
           </div>
         </article>
@@ -223,6 +286,29 @@
     </div>
   </section>
   }
+
+  <app-modal [open]="notificacionesAbiertas()" title="Notificaciones de Servicio" size="large" (closed)="notificacionesAbiertas.set(false)">
+    <div class="service-inbox">
+      <div class="service-inbox-settings">
+        <span>Avisos en este dispositivo</span>
+        <button type="button" [disabled]="notificacionesServicioProcesando()" [attr.aria-pressed]="notificacionesServicioActivas()" (click)="activarNotificacionesServicio()">{{textoNotificacionesServicio()}}</button>
+      </div>
+      @for (ayuda of ayudasPendientes(); track ayuda.orden_id + ':' + ayuda.destino_entrega + ':' + ayuda.ayudante_id) {
+        <article class="service-inbox-help">
+          <p><strong>{{ayuda.ayudante}}</strong> registró una ayuda en la ficha #{{ayuda.numero_orden}} · {{ayuda.destino_entrega}}.</p>
+          @if (ayuda.fecha) { <small>{{ayuda.fecha.split('-').reverse().join('/')}}</small> }
+          <p class="service-inbox-products">{{ayuda.productos.join(', ')}}</p>
+          <p class="service-inbox-credit">Ya recibió 0,5 puntos por esta ayuda.</p>
+          <div class="service-inbox-actions">
+            <button type="button" [disabled]="!!procesando()" (click)="resolverAyuda(ayuda, true)">Sí ayudó</button>
+            <button type="button" [disabled]="!!procesando()" (click)="resolverAyuda(ayuda, false)">No ayudó · retirar 0,5 puntos</button>
+          </div>
+        </article>
+      } @empty {
+        <p class="service-inbox-empty" role="status">No tienes ayudas pendientes de revisar.</p>
+      }
+    </div>
+  </app-modal>
 
   <app-modal [open]="solicitudesAbiertas()" [title]="'Solicitudes de clientes (' + solicitudes().length + ')'" size="large" (closed)="solicitudesAbiertas.set(false)">
     <p class="request-help">Revisa los productos y la hora solicitada. El stock se valida y descuenta únicamente al aceptar.</p>
@@ -245,7 +331,7 @@
     }
   </app-modal>
 
-  <app-modal [open]="preordenesAbiertas()" [title]="'Preórdenes (' + preordenesProgramadas().length + ')'" size="large" (closed)="cerrarPreordenes()">
+  <app-modal [open]="preordenesAbiertas()" [busy]="!!preordenConfirmar() || !!procesando()" [closeOnEscape]="!preordenConfirmar()" [closeOnOverlay]="!preordenConfirmar()" [attr.inert]="preordenConfirmar() ? '' : null" [attr.aria-hidden]="preordenConfirmar() ? 'true' : null" [title]="'Preórdenes de hoy (' + preordenesProgramadas().length + ')'" size="large" (closed)="cerrarPreordenes()">
     <div class="preorder-search">
       <span aria-hidden="true">⌕</span>
       <input type="search" autofocus placeholder="Buscar por número, cliente o mesa" [value]="consultaPreorden()" (input)="consultaPreorden.set($any($event.target).value)" aria-label="Buscar preorden">
@@ -255,9 +341,13 @@
       @for (ficha of preordenesFiltradas(); track ficha.ficha_clave || ficha.id) {
         <article class="preorder-row">
           <div class="preorder-number"><small>PREORDEN</small><b>#{{ ficha.numero_orden }}</b></div>
-          <div class="preorder-info"><strong>{{ ficha.cliente || 'Cliente no registrado' }}</strong><span>{{ etiquetaUbicacion(ficha) }} · {{ ficha.total_items }} producto{{ ficha.total_items === 1 ? '' : 's' }}</span>@if (ficha.preorden_cliente_no_llego) { <mark class="preorder-missing">CLIENTE NO LLEGÓ</mark> } @else if (ficha.preorden_proxima) { <mark class="preorder-waiting">ESPERANDO CLIENTE</mark> }@if (ficha.observaciones) { <small class="available-order-comment">{{ ficha.observaciones }}</small> }</div>
+          <div class="preorder-info"><small class="preorder-owner">Responsable: {{ ficha.mesero || 'Por asignar' }}</small><strong>{{ ficha.cliente || 'Cliente no registrado' }}</strong><span>{{ etiquetaUbicacion(ficha) }} · {{ ficha.total_items }} producto{{ ficha.total_items === 1 ? '' : 's' }}</span>@if (estaVencidaPreorden(ficha)) { <mark class="preorder-missing">CLIENTE NO LLEGÓ</mark> } @else if (esPreordenProxima(ficha)) { <mark class="preorder-waiting">ESPERANDO CLIENTE</mark> }@if (ficha.observaciones) { <small class="available-order-comment">{{ ficha.observaciones }}</small> }</div>
           @if (ficha.tipo_orden === 'dine-in' && ficha.estado !== 'cancelado' && ficha.estado !== 'entregado') { <button type="button" class="service-table-action" [disabled]="!sesionSeleccionada() || asignandoMesaId() === ficha.id" (click)="abrirMesas(ficha)">{{ ficha.mesa ? 'Cambiar mesa' : 'Asignar mesa' }}</button> }<time>{{ ficha.fecha_programada | date:'dd/MM/yyyy' }}<b>{{ ficha.fecha_programada | date:'HH:mm' }}</b></time>
-          @if (ficha.tipo_orden !== 'delivery') { <button type="button" class="activate-preorder" [disabled]="procesando() === 'activar-preorden-' + ficha.id" (click)="activarPreorden(ficha)">{{ procesando() === 'activar-preorden-' + ficha.id ? 'Confirmando…' : '¡YA LLEGÓ!' }}</button> }
+          <div class="preorder-modal-actions">
+            <button type="button" class="service-table-action" [disabled]="!sesionSeleccionada() || !!procesando()" (click)="abrirEdicionOrden(ficha)">Editar preorden</button>
+            @if (ficha.tipo_orden !== 'delivery') { <button type="button" class="activate-preorder" [disabled]="!sesionSeleccionada() || !!procesando()" (click)="activarPreorden(ficha)">{{ procesando() === 'activar-preorden-' + ficha.id ? 'Confirmando…' : '¡YA LLEGÓ!' }}</button> }
+            @else { <small>Se activa automáticamente 3 minutos antes.</small> }
+          </div>
         </article>
       } @empty {
         <div class="empty-card">{{ preordenesProgramadas().length ? 'No hay coincidencias.' : 'No hay preórdenes programadas.' }}</div>
@@ -367,8 +457,9 @@
   </app-modal>
 
   <app-modal [open]="confirmarCierre()" title="Cerrar mi sesión" size="small" (closed)="confirmarCierre.set(false)">
-    <h3>Tienes {{ misFichas().length }} ficha(s)</h3><p>Al cerrar, solamente tus fichas volverán a la cola. Los estados y el historial se conservarán.</p>
-    <div modal-actions><app-button text="Seguir atendiendo" color="secondary" (buttonClick)="confirmarCierre.set(false)" /><app-button text="Liberar y cerrar" color="danger" (buttonClick)="cerrarYLiberar()" /></div>
+    <h3>¿Liberar tus fichas y preórdenes?</h3><p>Al cerrar se liberarán tus fichas activas y preórdenes programadas. Se podrán repartir a otros meseros con sesión activa. Los estados y el historial se conservarán.</p>
+    <p>¿Solo quieres cambiar de usuario aquí? Sal de este dispositivo para conservar las fichas y las otras sesiones.</p>
+    <div modal-actions><app-button text="Salir solo de este dispositivo" color="secondary" [disabled]="!!procesando()" (buttonClick)="salirSoloDeEsteDispositivo()" /><app-button text="Seguir atendiendo" color="secondary" (buttonClick)="confirmarCierre.set(false)" /><app-button text="Liberar y cerrar" color="danger" (buttonClick)="cerrarYLiberar()" /></div>
   </app-modal>
 
   <app-modal [open]="buscadorColaboracionAbierto()" title="Buscar pedido para ayudar" size="large" (closed)="cerrarBuscadorColaboracion()">
@@ -431,18 +522,32 @@
   @if (fichaAcciones(); as fichaMenu) {
     <div class="ticket-actions-backdrop" role="presentation" (click)="cerrarAccionesFicha()">
       <section class="ticket-actions-sheet" role="dialog" aria-modal="true" [attr.aria-label]="'Acciones de la ficha ' + fichaMenu.numero_orden" (click)="$event.stopPropagation()">
-        <header><div><small>ACCIONES DE LA FICHA</small><h3>#{{ fichaMenu.numero_orden }} · {{ fichaMenu.cliente || 'Cliente no registrado' }}</h3></div><button type="button" aria-label="Cerrar" (click)="cerrarAccionesFicha()">×</button></header>
+        <header><div><small>ACCIONES DE LA FICHA</small><h3>#{{ fichaMenu.numero_orden }} · {{ fichaMenu.cliente || 'Cliente no registrado' }}</h3></div><button type="button" aria-label="Cerrar" (click)="cerrarAccionesFicha()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
         <div class="ticket-actions-sheet-list">
-          @if (fichaMenu.tipo_orden === 'dine-in' && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" (click)="cerrarAccionesFicha(); abrirMesas(fichaMenu)"><app-icon name="restaurant" [size]="21" /><span><b>{{ fichaMenu.mesa ? 'Cambiar mesa' : 'Asignar mesa' }}</b><small>{{ fichaMenu.mesa ? 'Mesa actual: ' + fichaMenu.mesa : 'Seleccionar una mesa disponible' }}</small></span><strong>›</strong></button> }
-          @if (sesionSeleccionada()) { <button type="button" (click)="cerrarAccionesFicha(); abrirOrdenDesdeFicha(fichaMenu)"><app-icon name="shopping-cart" [size]="21" /><span><b>Agregar producto</b><small>Añadir productos sin perder el progreso</small></span><strong>›</strong></button> }
-          @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" (click)="cerrarAccionesFicha(); abrirEdicionOrden(fichaMenu)"><app-icon name="edit" [size]="21" /><span><b>Editar pedido</b><small>Cambiar productos, cantidades, opciones y notas</small></span><strong>›</strong></button> }
-          @if (sesionSeleccionada() && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" (click)="cerrarAccionesFicha(); alternarCubiertos(fichaMenu)"><app-icon name="restaurant" [size]="21" /><span><b>{{ fichaMenu.cubiertos_entregados ? 'Cubiertos entregados' : 'Marcar cubiertos' }}</b><small>{{ fichaMenu.cubiertos_entregados ? 'Presiona para volver a dejarlos pendientes' : 'Necesario antes de entregar la ficha' }}</small></span><strong>{{ fichaMenu.cubiertos_entregados ? '✓' : '›' }}</strong></button> }
-          @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" class="sheet-complete" [disabled]="tieneProductosEnCamino(fichaMenu) || procesando() === 'entregar-completa-' + fichaMenu.id" (click)="cerrarAccionesFicha(); confirmarEntregaCompleta(fichaMenu)"><app-icon name="restaurant" [size]="21" /><span><b>Entregar todo de una vez</b><small>{{ tieneProductosEnCamino(fichaMenu) ? 'Hay productos que otro mesero está llevando' : !fichaMenu.todo_listo ? 'También marcará Cocina y Parrilla como terminados' : 'Marca productos, cubiertos y entrega con confirmación' }}</small></span><strong>✓</strong></button> }
-          @if (fichaMenu.tipo_orden === 'delivery') { <button type="button" (click)="cerrarAccionesFicha(); abrirUbicacion(fichaMenu)"><app-icon name="map-pin" [size]="21" /><span><b>Ver ubicación</b><small>Dirección y referencia del delivery</small></span><strong>›</strong></button> }
-          @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'entregado') { <button type="button" class="sheet-release" [disabled]="procesando() === 'liberar-' + fichaMenu.id" (click)="cerrarAccionesFicha(); solicitarLiberacion(fichaMenu)"><app-icon name="log-out" [size]="21" /><span><b>Liberar ficha</b><small>Otro mesero podrá atenderla; el pedido se conserva</small></span><strong>›</strong></button> }
-          @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <div class="sensitive-actions-label">ACCIÓN SENSIBLE · REQUIERE ENCARGADO</div><button type="button" class="sheet-danger" (click)="cerrarAccionesFicha(); solicitarCancelacionOrden(fichaMenu)"><app-icon name="trash" [size]="21" /><span><b>Solicitar cancelación</b><small>Exige motivo y PIN de un encargado</small></span><strong>›</strong></button> }
+          <div class="sheet-group-label">Pedido</div>
+          @if (fichaMenu.tipo_orden === 'dine-in' && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" (click)="cerrarAccionesFicha(); abrirMesas(fichaMenu)"><span class="sheet-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="9" rx="2"/><path d="M6 15v5m12-5v5M8 6V3m8 3V3"/></svg></span><span><b>{{ fichaMenu.mesa ? 'Cambiar mesa' : 'Asignar mesa' }}</b><small>{{ fichaMenu.mesa ? 'Mesa actual: ' + fichaMenu.mesa : 'Seleccionar una mesa disponible' }}</small></span><strong>›</strong></button> }
+          @if (sesionSeleccionada()) { <button type="button" (click)="cerrarAccionesFicha(); abrirOrdenDesdeFicha(fichaMenu)"><span class="sheet-action-icon"><app-icon name="shopping-cart" [size]="21" /></span><span><b>Agregar producto</b><small>Añadir productos sin perder el progreso</small></span><strong>›</strong></button> }
+          @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" (click)="cerrarAccionesFicha(); abrirEdicionOrden(fichaMenu)"><span class="sheet-action-icon"><app-icon name="edit" [size]="21" /></span><span><b>Editar pedido</b><small>Cambiar productos, cantidades, opciones y notas</small></span><strong>›</strong></button> }
+          @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') {
+            <button type="button" [disabled]="!!procesando()" (click)="destinoRapidoAbierto.update(abierto => !abierto)" [attr.aria-expanded]="destinoRapidoAbierto()"><span class="sheet-action-icon"><app-icon name="navigation" [size]="21" /></span><span><b>Cambiar destino</b><small>Mesa, para llevar o delivery</small></span><strong>{{ destinoRapidoAbierto() ? '−' : '›' }}</strong></button>
+            @if (destinoRapidoAbierto()) { <div class="quick-destination">
+              @if (fichaMenu.es_mixta) { <p>Este pedido tiene varios destinos. Usa «Editar pedido» para cambiar los productos de cada ficha.</p> }
+              @else {
+                <p>El cambio se aplica a todos los productos del pedido.</p>
+                <div class="destination-choices" role="group" aria-label="Destino del pedido"><button type="button" [class.selected]="destinoRapido() === 'mesa'" [attr.aria-pressed]="destinoRapido() === 'mesa'" [disabled]="!!procesando()" (click)="destinoRapido.set('mesa')">Mesa</button><button type="button" [class.selected]="destinoRapido() === 'llevar'" [attr.aria-pressed]="destinoRapido() === 'llevar'" [disabled]="!!procesando()" (click)="destinoRapido.set('llevar')">Llevar</button><button type="button" [class.selected]="destinoRapido() === 'delivery'" [attr.aria-pressed]="destinoRapido() === 'delivery'" [disabled]="!!procesando()" (click)="destinoRapido.set('delivery')">Delivery</button></div>
+                <small>{{ destinoRapido() === 'mesa' ? 'Puedes asignar una mesa después; no es obligatorio.' : destinoRapido() === 'delivery' ? 'Revisa la dirección del cliente y el cobro al pasar a delivery.' : 'Se quitará la mesa asignada al guardar.' }}</small>
+                <button type="button" class="save-destination" [disabled]="!!procesando()" (click)="guardarDestinoRapido(fichaMenu)">{{ procesando() ? 'Guardando…' : 'Guardar destino' }}</button>
+              }
+            </div> }
+          }
+          @if ((sesionSeleccionada() && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') || fichaMenu.tipo_orden === 'delivery') { <div class="sheet-group-label">Atención y entrega</div> }
+          @if (sesionSeleccionada() && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" (click)="cerrarAccionesFicha(); alternarCubiertos(fichaMenu)"><span class="sheet-action-icon"><app-icon name="restaurant" [size]="21" /></span><span><b>{{ fichaMenu.cubiertos_entregados ? 'Cubiertos entregados' : 'Marcar cubiertos' }}</b><small>{{ fichaMenu.cubiertos_entregados ? 'Presiona para volver a dejarlos pendientes' : 'Necesario antes de entregar la ficha' }}</small></span><strong>{{ fichaMenu.cubiertos_entregados ? '✓' : '›' }}</strong></button> }
+          @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <button type="button" class="sheet-complete" [disabled]="tieneProductosEnCamino(fichaMenu) || procesando() === 'entregar-completa-' + fichaMenu.id" (click)="cerrarAccionesFicha(); confirmarEntregaCompleta(fichaMenu)"><span class="sheet-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg></span><span><b>Entregar todo de una vez</b><small>{{ tieneProductosEnCamino(fichaMenu) ? 'Hay productos que otro mesero está llevando' : !fichaMenu.todo_listo ? 'También marcará Cocina y Parrilla como terminados' : 'Marca productos, cubiertos y entrega con confirmación' }}</small></span><strong>✓</strong></button> }
+          @if (fichaMenu.tipo_orden === 'delivery') { <button type="button" (click)="cerrarAccionesFicha(); abrirUbicacion(fichaMenu)"><span class="sheet-action-icon"><app-icon name="map-pin" [size]="21" /></span><span><b>Ver ubicación</b><small>Dirección y referencia del delivery</small></span><strong>›</strong></button> }
+          @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'entregado') { <button type="button" class="sheet-release" [disabled]="procesando() === 'liberar-' + fichaMenu.id" (click)="cerrarAccionesFicha(); solicitarLiberacion(fichaMenu)"><span class="sheet-action-icon"><app-icon name="log-out" [size]="21" /></span><span><b>Liberar ficha</b><small>Otro mesero podrá atenderla; el pedido se conserva</small></span><strong>›</strong></button> }
+          @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <div class="sensitive-actions-label">Requiere autorización</div><button type="button" class="sheet-danger" (click)="cerrarAccionesFicha(); solicitarCancelacionOrden(fichaMenu)"><span class="sheet-action-icon"><app-icon name="trash" [size]="21" /></span><span><b>Solicitar cancelación</b><small>Exige motivo y PIN de un encargado</small></span><strong>›</strong></button> }
         </div>
-        <button type="button" class="sheet-cancel" (click)="cerrarAccionesFicha()">CANCELAR</button>
+        <button type="button" class="sheet-cancel" (click)="cerrarAccionesFicha()">Cerrar menú</button>
       </section>
     </div>
   }
@@ -510,11 +615,27 @@
 
   @if (esMesero()) {
     @if (accionesRapidasAbiertas()) { <button type="button" class="quick-actions-backdrop" aria-label="Cerrar acciones rápidas" (click)="accionesRapidasAbiertas.set(false)"></button> }
-    <div class="quick-actions-float" [style.top.px]="accionesRapidasY()" [class.is-open]="accionesRapidasAbiertas()">
+    <div class="quick-actions-float" [style.top.px]="accionesRapidasY()" [style.--quick-actions-y]="accionesRapidasY() + 'px'" [class.is-open]="accionesRapidasAbiertas()">
       @if (accionesRapidasAbiertas()) {
         <section class="quick-actions-panel" role="dialog" aria-label="Acciones rápidas">
           <header><div><small>ACCESOS</small><strong>Acciones rápidas</strong></div><button type="button" aria-label="Cerrar acciones rápidas" (click)="accionesRapidasAbiertas.set(false)">×</button></header>
+          <div class="service-text-settings">
+            <div class="service-text-settings-title"><span aria-hidden="true">Aa</span><div><b>Tamaño del texto</b><small>Solo en este navegador</small></div></div>
+            <div class="service-text-options" role="group" aria-label="Tamaño del texto de Servicio">
+              <button type="button" [class.selected]="tamanoTexto() === 'normal'" [attr.aria-pressed]="tamanoTexto() === 'normal'" (click)="cambiarTamanoTexto('normal')"><span class="sample-normal" aria-hidden="true">Aa</span><b>Actual</b></button>
+              <button type="button" [class.selected]="tamanoTexto() === 'large'" [attr.aria-pressed]="tamanoTexto() === 'large'" (click)="cambiarTamanoTexto('large')"><span class="sample-large" aria-hidden="true">Aa</span><b>Grande</b></button>
+              <button type="button" [class.selected]="tamanoTexto() === 'largest'" [attr.aria-pressed]="tamanoTexto() === 'largest'" (click)="cambiarTamanoTexto('largest')"><span class="sample-largest" aria-hidden="true">Aa</span><b>Más grande</b></button>
+            </div>
+          </div>
+          <div class="quick-theme-picker">
+            <div class="quick-theme-copy"><b>MODO DE TEMA</b><small>Sistema claro/oscuro</small></div>
+            <div class="quick-theme-options" role="group" aria-label="Modo de tema">
+              <button type="button" class="theme-light" [class.selected]="themeService.theme() === 'light'" [attr.aria-pressed]="themeService.theme() === 'light'" aria-label="Activar tema claro" title="Modo claro" (click)="themeService.theme() !== 'light' && themeService.toggle()"><app-icon name="sun" [size]="28" /></button>
+              <button type="button" class="theme-dark" [class.selected]="themeService.theme() === 'dark'" [attr.aria-pressed]="themeService.theme() === 'dark'" aria-label="Activar tema oscuro" title="Modo oscuro" (click)="themeService.theme() !== 'dark' && themeService.toggle()"><app-icon name="moon" [size]="28" /></button>
+            </div>
+          </div>
           <div class="quick-actions-list">
+            <button type="button" role="switch" aria-label="Modo ligero" [attr.aria-checked]="modoLigero()" (click)="alternarModoLigero()"><span class="quick-action-symbol"><app-icon name="settings" [size]="20" /></span><span><b>Modo ligero</b><small>Menos efectos en este dispositivo</small></span><strong>{{ modoLigero() ? 'Sí' : 'No' }}</strong></button>
             <button type="button" (click)="abrirBuscadorColaboracion()"><span class="quick-action-symbol"><app-icon name="search" [size]="20" /></span><span><b>Buscar pedido</b><small>Ver responsable y colaborar</small></span><strong>›</strong></button>
             <button type="button" (click)="tomarPedidoLlamada()"><span class="quick-action-symbol"><app-icon name="calendar" [size]="20" /></span><span><b>Pedido por llamada</b><small>Decidir al final si es ahora o programado</small></span><strong>›</strong></button>
             @if (sesionSeleccionada()) {
@@ -531,8 +652,7 @@
         (pointerdown)="iniciarArrastreAccionesRapidas($event)" (pointermove)="moverAccionesRapidas($event)"
         (pointerup)="terminarArrastreAccionesRapidas($event)" (pointercancel)="terminarArrastreAccionesRapidas($event)"
         (click)="alternarAccionesRapidas()">
-        <span class="quick-actions-grip" aria-hidden="true">⋮</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M13 2 4.8 13.2c-.5.7 0 1.8.9 1.8H11l-1 7 8.2-11.2c.5-.7 0-1.8-.9-1.8H12l1-7Z"/></svg>
+        <app-icon class="quick-settings-gear" name="settings" [size]="28" aria-hidden="true" />
       </button>
     </div>
   }
@@ -540,3 +660,16 @@
 
 <app-mesas-modal [isOpen]="seleccionMesaAbierta()" [mesas]="mesasDisponibles()" [loading]="cargandoMesas()"
   (mesaSelected)="asignarMesa($event)" (closed)="seleccionMesaAbierta.set(false)" />
+
+
+
+<app-modal [open]="avisoLlegada().length > 0" title="Revisa la llegada del cliente" size="small" panelClass="preorder-arrival-popup" [closeOnOverlay]="false" (closed)="cerrarAvisoLlegada()">
+  <div class="preorder-arrival-message"><span class="preorder-arrival-icon"><svg class="preorder-bell-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span><h3>Se cumplió la hora prevista</h3><p>Revisa si {{ avisoLlegada().length === 1 ? 'el cliente ya llegó' : 'estos clientes ya llegaron' }} y confirma desde {{ avisoLlegada().length === 1 ? 'su ficha' : 'sus fichas' }}.</p><div class="preorder-arrival-list">@for (ficha of avisoLlegada(); track ficha.id) { <div><strong>{{ ficha.cliente || 'Cliente no registrado' }}</strong><span>#{{ ficha.numero_orden }} · {{ ficha.fecha_programada | date:'dd/MM HH:mm' }}</span></div> }</div></div>
+  <div modal-actions class="preorder-arrival-footer"><button type="button" (click)="cerrarAvisoLlegada()">Entendido</button><button type="button" class="primary" (click)="revisarFichasPreorden()">Revisar fichas</button></div>
+</app-modal>
+
+<app-modal [open]="!!preordenConfirmar()" title="¿Ya llegó el cliente?" size="small" panelClass="preorder-arrival-popup" [busy]="!!procesando()" [closeOnOverlay]="false" (closed)="cancelarLlegadaPreorden()">
+  @if (preordenConfirmar(); as ficha) { <div class="preorder-confirm-arrival"><span class="preorder-confirm-label">PREORDEN #{{ ficha.numero_orden }}</span><h3>{{ ficha.cliente || 'Cliente no registrado' }}</h3><p>Hora prevista: <b>{{ ficha.fecha_programada | date:'dd/MM HH:mm' }}</b></p><p>Al confirmar se activará la ficha para <b>{{ ficha.mesero || 'un mesero disponible' }}</b>. Puede confirmarla cualquier mesero.</p></div> }
+  <div modal-actions class="preorder-arrival-footer"><button type="button" (click)="cancelarLlegadaPreorden()" [disabled]="!!procesando()">Todavía no</button><button type="button" class="primary" (click)="confirmarLlegadaPreorden()" [disabled]="!!procesando()">{{ procesando() ? 'Confirmando…' : 'Sí, ya llegó' }}</button></div>
+</app-modal>
+

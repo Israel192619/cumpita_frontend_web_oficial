@@ -4,6 +4,7 @@ import { catchError, throwError } from 'rxjs';
 import { inject } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
 import { Router } from '@angular/router';
+import { connectivityFailure } from '../services/connection-state';
 
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const toastr = inject(ToastrService);
@@ -22,7 +23,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
 
-      if (errorManejadoLocalmente) return throwError(() => err);
+      if (errorManejadoLocalmente || connectivityFailure(err)) return throwError(() => err);
 
       switch (err.status) {
 

@@ -24,7 +24,10 @@ export class ReverbService {
     try {
       const pusher = (this.echo as any).connector?.pusher;
       if (pusher) {
-        pusher.connection.bind('connected', () => console.log('WebSocket connected'));
+        pusher.connection.bind('connected', () => {
+          console.log('WebSocket connected');
+          window.dispatchEvent(new Event('tonito:websocket-connected'));
+        });
         pusher.connection.bind('error', (err: any) => console.warn('WebSocket error', err));
       }
     } catch (e) {

@@ -7,7 +7,7 @@ import { ConfirmDialogService } from '@app/shared/services/confirm-dialog-servic
 import { CategoriaService } from '@app/features/categorias/services/categoria-service';
 import { ProductoService } from '@app/features/productos/services/producto-service';
 import { ReverbService } from '@app/core/services/reverb-service';
-import { PosService, Order } from '../../services/pos-service';
+import { PosService, Order, Mesa } from '../../services/pos-service';
 import { PosHome, posErrorMessage } from './pos-home';
 import { Producto } from '@app/core/models/producto';
 import { OfflineSalesService } from '../../services/offline-sales-service';
@@ -46,8 +46,52 @@ describe('Mensajes al guardar una venta', () => {
   });
 });
 
+describe('Descuentos al editar una venta', () => {
+  it('mantiene los importes vendidos y aplica las reglas vigentes a las líneas nuevas y a los cambios explícitos', () => {
+    const component = crearComponente();
+    const producto: Producto = { id: 21, categoria_id: 1, nombre: 'Pescado', precio: 60, activo: true, maneja_stock: false };
+    const conDescuento = { id: 1, orden_detalle_id: 40, producto, cantidad: 1, precio_unitario: 60, subtotal: 60,
+      descuento_tipo: 'monto' as const, descuento_valor: 5, descuento_unitario: 5 };
+    const sinDescuento = { id: 2, orden_detalle_id: 41, producto, cantidad: 1, precio_unitario: 60, subtotal: 60 };
+    const nueva = { ...sinDescuento, id: 3, orden_detalle_id: undefined };
+    component.isEditingOrder.set(true);
+    component.editingOrder.set({ cliente_id: 1 } as Order);
+    component.originalCarrito.set([conDescuento, sinDescuento]);
+    component.carrito.set([{ ...conDescuento, nota: 'SIN SAL' }, sinDescuento, nueva]);
+    component.selectedCliente.set({ id: 1, nombre: 'CLIENTE' });
+    expect(component.descuentosUnitarios()).toEqual({ 1: 5, 2: 0, 3: 0 });
+    expect(component.total()).toBe(175);
+
+    component.selectedCliente.set({ id: 1, nombre: 'CLIENTE', descuentos: [{ producto_id: 21, tipo: 'monto', valor: 10, activo: true }] });
+    expect(component.descuentosUnitarios()).toEqual({ 1: 5, 2: 0, 3: 10 });
+    component.onItemDiscountChanged({ itemId: 1, tipo: 'monto', valor: 8 });
+    expect(component.descuentosUnitarios()).toEqual({ 1: 8, 2: 0, 3: 10 });
+    expect(component.total()).toBe(162);
+  });
+});
+
 describe('Reinicio del POS después de cobrar', () => {
   beforeEach(() => localStorage.clear());
+
+  it('reutiliza solo las unidades originales de una orden que ya descontó el stock', () => {
+    const component = crearComponente();
+    const producto: Producto = {
+      id: 21, categoria_id: 1, nombre: 'Pescado', precio: 60, activo: true, maneja_stock: true, stock_disponible: 0,
+    };
+    const item = { id: 1, orden_detalle_id: 40, producto, cantidad: 1, precio_unitario: 60, subtotal: 60 };
+    component.originalCarrito.set([item]);
+    component.carrito.set([{ ...item, nota: 'SIN SAL' }]);
+    component.isEditingOrder.set(true);
+    expect(component.productStockById()[21]).toBe(1);
+
+    component.baseStockByProductId.set({ 21: 2 });
+    expect(component.productStockById()[21]).toBe(3);
+    component.editingCustomerRequest.set(true);
+    expect(component.productStockById()[21]).toBe(2);
+    component.editingCustomerRequest.set(false);
+    component.isEditingOrder.set(false);
+    expect(component.productStockById()[21]).toBe(2);
+  });
 
   it('agrega inmediatamente el producto al confirmar su código SKU', () => {
     const component = crearComponente();
@@ -101,7 +145,7 @@ describe('Reinicio del POS después de cobrar', () => {
     ] as any);
 
     component.onOrderTypeChanged('delivery');
-    expect(component.carrito().every(item => item.destino_entrega === 'llevar')).toBe(true);
+    expect(component.carrito().every(item => item.destino_entrega === 'delivery')).toBe(true);
 
     component.onOrderTypeChanged('dine-in');
     expect(component.carrito().every(item => item.destino_entrega === 'mesa')).toBe(true);
@@ -130,7 +174,7 @@ describe('Reinicio del POS después de cobrar', () => {
 
     component.onOrderTypeChanged('delivery');
     expect(component.orderType()).toBe('delivery');
-    expect(component.carrito()[0].destino_entrega).toBe('llevar');
+    expect(component.carrito()[0].destino_entrega).toBe('delivery');
 
     component.onOrderTypeChanged('dine-in');
     expect(component.orderType()).toBe('dine-in');
@@ -298,4 +342,72 @@ describe('Reinicio del POS después de cobrar', () => {
     expect(synchronized).toBe(true);
     expect(accepted).toBe(true);
   });
+});
+
+describe('Sincronización del selector con destinos de producción', () => {
+  for (const [destino, tipo] of [['mesa', 'dine-in'], ['llevar', 'to-go'], ['delivery', 'delivery']] as const) {
+    it('selecciona ' + tipo + ' al cambiar el último producto sin exigir mesa', () => {
+      const component = crearComponente();
+      component.orderType.set('dine-in');
+      component.selectedMesa.set(null);
+      component.carrito.set([
+        { id: 1, orden_detalle_id: 101, producto: { id: 7 }, cantidad: 1, precio_unitario: 60, subtotal: 60, destino_entrega: destino },
+        { id: 2, orden_detalle_id: 102, producto: { id: 8 }, cantidad: 1, precio_unitario: 50, subtotal: 50, destino_entrega: 'mesa' },
+      ] as any);
+      component.onItemDestinationChanged({ itemId: 2, destino, cantidad: 1 });
+      expect(component.orderType()).toBe(tipo);
+      expect(component.selectedMesa()).toBeNull();
+      expect(component.carrito().map(item => item.orden_detalle_id)).toEqual([101, 102]);
+    });
+  }
+});
+
+describe('Mesa rápida en Órdenes de hoy', () => {
+  it('distingue llevar, delivery y mesa con o sin número', () => {
+    const c = crearComponente();
+    expect(c.etiquetaDestinoOrden({ tipo_orden: 'to-go' } as Order)).toBe('Para llevar');
+    expect(c.etiquetaDestinoOrden({ tipo_orden: 'delivery' } as Order)).toBe('Delivery');
+    expect(c.etiquetaDestinoOrden({ tipo_orden: 'dine-in' } as Order)).toBe('Mesa sin asignar');
+    expect(c.etiquetaDestinoOrden({ tipo_orden: 'dine-in', mesa: { numero: '7' } } as Order)).toBe('Mesa 7');
+  });
+  it('abre el plano y actualiza únicamente la mesa del pedido elegido', () => {
+    const c = crearComponente();
+    const order = { id: 21, tipo_orden: 'dine-in', estado: 'pendiente', mesa_id: null, total: 30 } as Order;
+    const mesa = { id: 7, numero: '7', capacidad: 4, estado: 'libre' } as Mesa;
+    let payload: unknown;
+    Object.assign(TestBed.inject(PosService), { obtenerMesas: () => of([mesa]), asignarMesaRapida: (...args: unknown[]) => { payload = args; return of({ orden_id: 21, mesa_id: 7, mesa }); } });
+    Object.assign(TestBed.inject(ToastrService), { success: () => undefined });
+    c.orders.set([order, { id: 22, total: 80 } as Order]);
+    c.abrirMesaRapida(order);
+    expect(c.ordenMesaRapida()?.id).toBe(21); expect(c.mesasRapidas()).toEqual([mesa]);
+    c.guardarMesaRapida(mesa);
+    expect(payload).toEqual([21, 7, null]);
+    expect(c.orders()[0].mesa?.numero).toBe('7'); expect(c.orders()[0].total).toBe(30); expect(c.orders()[1].total).toBe(80);
+    expect(c.selectedMesa()).toBeNull();
+  });
+});
+
+describe('Destino rápido en preórdenes del POS', () => {
+  it('actualiza el destino del listado y conserva la programación', () => {
+    const c = crearComponente();
+    const orden = { id: 81, tipo_orden: 'dine-in', estado: 'pendiente', tipo_flujo: 'preorden', estado_preorden: 'programada', fecha_programada: '2026-11-03T12:00:00-04:00', total: 56, mesa_id: 7, mesa: { id: 7, numero: '7' } } as Order;
+    let sent: unknown;
+    Object.assign(TestBed.inject(PosService), { cambiarDestinoRapido: (...args: unknown[]) => { sent = args; return of({ orden: { id: 81, tipo_orden: 'delivery', mesa_id: null }, mesa: null }); } });
+    Object.assign(TestBed.inject(ToastrService), { success: () => undefined });
+    c.preorders.set([orden]); c.orders.set([orden]);
+    c.abrirDestinoRapido(orden); c.tipoDestinoRapido.set('delivery'); c.guardarDestinoRapidoPos();
+    expect(sent).toEqual([81, 'delivery', 'dine-in']);
+    expect(c.preorders()[0].tipo_orden).toBe('delivery'); expect(c.preorders()[0].mesa).toBeUndefined();
+    expect(c.preorders()[0].fecha_programada).toBe(orden.fecha_programada); expect(c.preorders()[0].estado_preorden).toBe('programada');
+    expect(c.ordenDestinoRapido()).toBeNull();
+  });
+  it('envía al calculador del cobro los descuentos efectivos sin modificar el carrito', () => {
+    const component = crearComponente();
+    component.carrito.set([{ id: 1, cantidad: 2, precio_unitario: 50, subtotal: 106, producto: { id: 1, nombre: 'Pescado', activo: true }, modificadores: [{ modificador_id: 1, opcion_id: 1, opcion_nombre: 'Extra', precio_extra: 3 }] }] as any);
+    component.selectedCliente.set({ id: 1, nombre: 'CLIENTE', descuentos: [{ producto_id: 1, tipo: 'porcentaje', valor: 10, activo: true }] });
+    expect(component.checkoutItems()[0].descuento_unitario).toBe(5);
+    expect(component.total()).toBe(96);
+    expect(component.carrito()[0].descuento_unitario).toBeUndefined();
+  });
+
 });

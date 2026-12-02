@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import { Producto } from '../../../../core/models/producto';
-import { construirColaAsistenteServicio, seleccionarOfertaAsistenteMesero, ServicioHome } from './servicio-home';
+import { construirColaAsistenteServicio, seleccionarOfertaAsistenteMesero, ServicioHome, preordenLlegadaVencida } from './servicio-home';
 
 describe('Asistente de Servicio', () => {
   const ficha = (cambios: any = {}) => ({
@@ -18,6 +18,41 @@ describe('Asistente de Servicio', () => {
     cubiertos_entregados: false,
     created_at: '2026-09-25T12:00:00-04:00',
     ...cambios,
+  });
+
+  it('solo vuelve a agrupar los productos de la ficha modificada', () => {
+    const primera = ficha();
+    const otra = ficha({ id: 2, detalles: [{ ...primera.detalles[0], id: 21 }] });
+    const c = Object.assign(Object.create(ServicioHome.prototype), {
+      misFichas: signal([primera, otra]), todasFichas: signal([primera, otra]), disponibles: signal([]),
+    });
+    const gruposPrimera = c.agruparDetalles(primera);
+    const gruposOtra = c.agruparDetalles(otra);
+    c.actualizarDetallesLocales([{ id: 11, listo: true, servido: false }], primera.id);
+    const [actualizada, intacta] = c.misFichas();
+    expect(actualizada.todo_listo).toBe(true);
+    expect(c.agruparDetalles(actualizada)).not.toBe(gruposPrimera);
+    expect(intacta).toBe(otra);
+    expect(c.agruparDetalles(intacta)).toBe(gruposOtra);
+    const fichas = c.misFichas();
+    c.actualizarDetallesLocales([{ id: 11, listo: true, servido: false }], primera.id);
+    expect(c.misFichas()).toBe(fichas);
+  });
+
+  it('agrupa recargas simultáneas y espera una consulta en curso', () => {
+    vi.useFakeTimers();
+    try {
+      const c = Object.assign(Object.create(ServicioHome.prototype), { cargar: vi.fn(), cargaSub: { closed: false } });
+      c.programarRecargaTablero();
+      c.programarRecargaTablero();
+      vi.advanceTimersByTime(250);
+      expect(c.cargar).not.toHaveBeenCalled();
+      c.cargaSub.closed = true;
+      vi.advanceTimersByTime(250);
+      expect(c.cargar).toHaveBeenCalledExactlyOnceWith(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('prioriza una ficha propia completa antes de tomar otra ficha', () => {
@@ -169,10 +204,11 @@ describe('Asistente de Servicio', () => {
     expect(seleccionarOfertaAsistenteMesero([], [], [bebida], 7, { '7:pausa': 2000 }, 1000)?.tipo).toBe('salida_reservada');
   });
 
-  it('identifica delivery antes que el destino interno para llevar', () => {
+  it('identifica la ubicación por el destino individual de la ficha', () => {
     const component = Object.create(ServicioHome.prototype) as any;
 
-    expect(component.etiquetaUbicacion(ficha({ tipo_orden: 'delivery', destino_entrega: 'llevar' }))).toBe('Delivery');
+    expect(component.etiquetaUbicacion(ficha({ tipo_orden: 'dine-in', destino_entrega: 'delivery' }))).toBe('Delivery');
+    expect(component.etiquetaUbicacion(ficha({ tipo_orden: 'delivery', destino_entrega: 'llevar' }))).toBe('Para llevar');
     expect(component.etiquetaUbicacion(ficha({ tipo_orden: 'to-go', destino_entrega: 'llevar' }))).toBe('Para llevar');
     expect(component.etiquetaUbicacion(ficha({ tipo_orden: 'dine-in', destino_entrega: 'mesa', mesa: '8' }))).toBe('Mesa 8');
   });
@@ -217,6 +253,7 @@ describe('Stock compartido de adicionales', () => {
     component.todasFichas = signal([]);
     component.confirmDialog = { confirm: () => { confirmaciones++; return respuesta; } };
     component.desconfirmarDetalle = () => restauraciones++;
+    component.viendoAyuda = signal(false);
     component.confirmar(42, true);
     expect(confirmaciones).toBe(1);
     expect(restauraciones).toBe(0);
@@ -338,5 +375,92 @@ describe('Mesas de Servicio', () => {
     respuesta.next({ orden_id: 8, mesa: '4' });
     for (const nombre of ['misFichas', 'todasFichas', 'disponibles', 'preordenesProgramadas']) expect(component[nombre]()[0].mesa).toBe('4');
     expect(component.asignandoMesaId()).toBeNull();
+  });
+});
+
+describe('Presentación de guarniciones en Servicio', () => {
+  it('muestra el resumen con presas sin cambiar las opciones originales', () => {
+    const component = Object.create(ServicioHome.prototype) as ServicioHome;
+    const grupos = component.agruparDetalles({ detalles: [{ id: 1, cantidad: 1, producto: 'Pollo', categoria: 'Pollos', precio_unitario: 28, opciones: ['Papa', 'Arroz', 'Pierna'], opciones_resumen: ['Normal', 'Pierna'], listo: true }] } as any);
+    expect(grupos[0].opcionesEstilo.map(o => o.nombre)).toEqual(['Normal', 'Pierna']);
+    expect(grupos[0].opciones).toContain('Papa');
+  });
+  it('conserva la lista completa si el servidor no envía resumen', () => {
+    const component = Object.create(ServicioHome.prototype) as ServicioHome;
+    const grupos = component.agruparDetalles({ detalles: [{ id: 1, cantidad: 1, producto: 'Pescado', opciones: ['Yuca', 'Mote'], listo: true }] } as any);
+    expect(grupos[0].opcionesEstilo.map(o => o.nombre)).toEqual(['Mote', 'Yuca']);
+  });
+});
+
+
+describe('Llegada de preórdenes', () => {
+  const ficha = (extra: any = {}) => ({ id: 90, numero_orden: 34, cliente: 'ARIANA', tipo_orden: 'dine-in', estado_preorden: 'programada', fecha_programada: new Date(Date.now() - 1000).toISOString(), mesero_id: 7, ...extra }) as any;
+  const component = () => {
+    const c = Object.create(ServicioHome.prototype) as any;
+    c.sesionSeleccionada = signal({ user: { id: 7 }, token: 'test' }); c.procesando = signal(null); c.preordenConfirmar = signal(null);
+    c.preordenesProgramadas = signal([]); c.preordenesAsignadas = signal([]); c.avisoLlegada = signal([]); c.avisosLlegadaVistos = new Set();
+    c.toastr = { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }; c.cargar = vi.fn();
+    c.relojOfertas = signal(Date.now()); c.fechaHoy = '2026-11-04'; c.fechaTablero = () => '2026-11-04'; c.preordenesAbiertas = () => false; c.mostrarIngreso = () => false;
+    c.reproducirAvisoSolicitud = vi.fn(); c.misPreordenesPendientes = () => c.preordenesAsignadas();
+    return c;
+  };
+  it('cambia a vencida justo a la hora prevista sin afectar deliveries o preórdenes activadas', () => {
+    const time = Date.parse('2026-11-04T14:00:00-04:00'); const f = ficha({ fecha_programada: '2026-11-04T14:00:00-04:00' });
+    expect(preordenLlegadaVencida(f, time - 1)).toBe(false); expect(preordenLlegadaVencida(f, time)).toBe(true);
+    expect(preordenLlegadaVencida({ ...f, tipo_orden: 'delivery' }, time)).toBe(false);
+    expect(preordenLlegadaVencida({ ...f, estado_preorden: 'activada' }, time)).toBe(false);
+    expect(preordenLlegadaVencida({ ...f, fecha_programada: 'invalida' }, time)).toBe(false);
+  });
+  it('pide confirmación antes de llamar a activar y permite cancelarla', () => {
+    const c = component(); c.servicio = { activarPreorden: vi.fn(() => of({})) }; const f = ficha({ mesero_id: 8 });
+    c.activarPreorden(f); expect(c.preordenConfirmar()).toBe(f); expect(c.servicio.activarPreorden).not.toHaveBeenCalled();
+    c.cancelarLlegadaPreorden(); expect(c.preordenConfirmar()).toBeNull();
+    c.activarPreorden(f); c.confirmarLlegadaPreorden(); expect(c.servicio.activarPreorden).toHaveBeenCalledWith(90,'test'); expect(c.cargar).toHaveBeenCalledWith(false);
+  });
+  it('bloquea la doble confirmación mientras se procesa y retira la tarjeta después de activar', () => {
+    const c = component(), response = new Subject(); c.servicio = { activarPreorden: vi.fn(() => response) }; const f = ficha();
+    c.preordenesProgramadas.set([f]); c.preordenesAsignadas.set([f]); c.activarPreorden(f); c.confirmarLlegadaPreorden(); c.confirmarLlegadaPreorden();
+    expect(c.servicio.activarPreorden).toHaveBeenCalledOnce(); response.next({});
+    expect(c.preordenesAsignadas()).toEqual([]); expect(c.preordenConfirmar()).toBeNull(); expect(c.procesando()).toBeNull();
+  });
+  it('agrupa avisos vencidos una sola vez y conserva las tarjetas rojas después de aceptar el aviso', () => {
+    vi.spyOn(document,'visibilityState','get').mockReturnValue('visible');
+    const c = component(), one = ficha(), two = ficha({ id: 91 }), future = ficha({ id: 92, fecha_programada: new Date(Date.now()+60000).toISOString() });
+    c.preordenesAsignadas.set([one,two,future]); c.revisarAvisosLlegada();
+    expect(c.avisoLlegada()).toEqual([one,two]); expect(c.reproducirAvisoSolicitud).toHaveBeenCalledOnce();
+    c.cerrarAvisoLlegada(); c.revisarAvisosLlegada(); expect(c.avisoLlegada()).toEqual([]); expect(c.preordenesAsignadas()).toHaveLength(3);
+    expect(c.reproducirAvisoSolicitud).toHaveBeenCalledOnce(); vi.restoreAllMocks();
+  });
+  it('no interrumpe la pantalla oculta ni otro modal; avisa al quedar libre', () => {
+    const c = component(); c.preordenesAsignadas.set([ficha()]);
+    vi.spyOn(document,'visibilityState','get').mockReturnValue('hidden'); c.revisarAvisosLlegada(); expect(c.avisoLlegada()).toEqual([]);
+    vi.spyOn(document,'visibilityState','get').mockReturnValue('visible'); c.preordenesAbiertas = () => true; c.revisarAvisosLlegada(); expect(c.avisoLlegada()).toEqual([]);
+    c.preordenesAbiertas = () => false; c.revisarAvisosLlegada(); expect(c.avisoLlegada()).toHaveLength(1); vi.restoreAllMocks();
+  });
+});
+
+describe('Respaldo de sincronización de Servicio', () => {
+  const crear = () => {
+    const c = Object.create(ServicioHome.prototype) as any;
+    c.destruido = false; c.cerrandoSesion = false;
+    c.sesionSeleccionada = signal({ user: { id: 7 } }); c.procesando = signal(null);
+    c.confirmacionesPendientes = signal(new Set()); c.cargar = vi.fn();
+    return c;
+  };
+  it('reconcilia aunque no haya llegado un evento de ficha', () => {
+    const c = crear(); c.sincronizarTableroRespaldo();
+    expect(c.cargar).toHaveBeenCalledWith(false);
+  });
+  it('no interrumpe checks ni consultas que siguen pendientes', () => {
+    const c = crear(); c.confirmacionesPendientes.set(new Set([11]));
+    c.sincronizarTableroRespaldo();expect(c.cargar).not.toHaveBeenCalled();
+    c.confirmacionesPendientes.set(new Set()); c.cargaSub = { closed: false };
+    c.sincronizarTableroRespaldo();expect(c.cargar).not.toHaveBeenCalled();
+    c.cargaSub.closed = true; c.sincronizarTableroRespaldo();expect(c.cargar).toHaveBeenCalledTimes(1);
+  });
+  it('se detiene al cerrar sesión o destruir la pantalla', () => {
+    const c = crear(); c.sesionSeleccionada.set(null);c.sincronizarTableroRespaldo();
+    c.sesionSeleccionada.set({user:{id:7}});c.destruido=true;c.sincronizarTableroRespaldo();
+    expect(c.cargar).not.toHaveBeenCalled();
   });
 });

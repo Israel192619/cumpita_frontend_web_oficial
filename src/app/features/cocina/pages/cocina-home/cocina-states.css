@@ -55,8 +55,6 @@
 
 .grill-alert-backdrop { position: fixed; inset: 0; z-index: 5000; display: grid; place-items: center; padding: 1rem; background: rgb(0 0 0 / .78); backdrop-filter: blur(7px); }
 .grill-alert { position: relative; width: min(680px, 100%); overflow: hidden; box-sizing: border-box; border-radius: 24px; padding: 1.5rem; color: var(--color-text); background: var(--color-surface); box-shadow: 0 28px 90px rgb(0 0 0 / .5); text-align: center; }
-.grill-alert__countdown { position: absolute; inset: 0 0 auto; height: 7px; background: var(--color-hover); }
-.grill-alert__countdown span { display: block; height: 100%; background: var(--color-primary); transition: width .9s linear; }
 .grill-alert header > span { color: var(--color-primary); font-size: .76rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
 .grill-alert header h2 { margin: .35rem 0; font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1; }
 .grill-alert header small { color: var(--color-text-secondary); font-weight: 700; }
@@ -116,3 +114,7 @@
   .ticket-category:last-child { padding-bottom: .5rem; }
   .ticket-item { padding: .4rem 0; }
 }
+
+.grill-alert { max-height: 94dvh; overflow-y: auto; }
+.grill-alert__note, .grill-alert__modifiers { margin: .5rem 0 0; padding: .65rem .8rem; border-radius: 10px; background: var(--color-hover); color: var(--color-text); font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; text-align: left; }
+.grill-alert__note b, .grill-alert__modifiers b { font-weight: 750; }

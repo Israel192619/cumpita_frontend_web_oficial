@@ -1,0 +1,19 @@
+<header class="page-heading"><span>ADMINISTRACIÓN</span><h1>Logros de meseros</h1><p>Controla el modo de progreso y consulta las insignias de cada día.</p></header>
+<section class="achievement-control" aria-labelledby="mode-heading">
+ <div><h2 id="mode-heading">Modo de logros de Servicio</h2><p>El mesero ve su conteo, nivel y barra de progreso. Las insignias y su detalle se consultan aquí.</p></div>
+ <button type="button" role="switch" aria-label="Habilitar modo de logros de Servicio" [attr.aria-checked]="config.modoLogrosHabilitado()" [disabled]="loading() || saving() || !result()" (click)="cambiarModo(!config.modoLogrosHabilitado())"><span class="switch-track" [class.enabled]="config.modoLogrosHabilitado()"><span></span></span><strong>{{config.modoLogrosHabilitado()?'Habilitado':'Deshabilitado'}}</strong></button>
+</section>
+<p class="mode-hint">Desactivar el modo oculta el progreso en Servicio. El historial de entregas se conserva.</p>
+<p class="save-status" role="status">{{status()}}</p>
+@if(error()){<p class="error" role="alert">{{error()}}</p>}
+<section class="achievement-catalog" aria-labelledby="catalog-heading"><div class="section-heading"><div><span>METAS DIARIAS</span><h2 id="catalog-heading">Insignias de Servicio</h2></div><small>Basadas en el historial de entregas</small></div>
+ <div class="goal-grid">@for(meta of result()?.metas || [];track meta.cantidad){<article class="goal-card"><span class="goal-number">{{meta.cantidad}}</span><div><h3>{{meta.nombre}}</h3><p>{{meta.cantidad}} puntos</p>@if(meta.material){<small class="goal-material">{{meta.material}}</small>}</div></article>}</div>
+</section>
+<section class="waiter-progress" aria-labelledby="progress-heading"><div class="section-heading"><div><span>SEGUIMIENTO</span><h2 id="progress-heading">Progreso por mesero</h2>@if(result();as data){<p class="results-date">Resultados del {{fechaVisible(data.fecha)}}</p>}</div>
+ <div class="date-filter"><label for="achievement-date">Fecha</label><input id="achievement-date" type="date" [value]="fecha()" [max]="today" (change)="fecha.set($any($event.target).value)"><button type="button" [disabled]="loading() || saving() || !fecha()" (click)="cargar()">{{loading()?'Consultando…':'Consultar'}}</button></div></div>
+ <div class="progress-table"><table><thead><tr><th>Mesero</th><th>Entregas y puntos</th><th>Insignias conseguidas</th></tr></thead><tbody>
+ @for(mesero of result()?.meseros || [];track mesero.id){<tr><td class="waiter-name">{{mesero.nombre}}</td><td class="waiter-count">{{mesero.fichas_cerradas}} cerradas · {{mesero.fichas_ayudadas ?? 0}} ayudadas<br><strong>{{mesero.puntos ?? mesero.fichas_cerradas}} puntos</strong></td><td class="waiter-badges"><div>@for(insignia of mesero.insignias;track insignia.cantidad){<span class="earned-badge"><b>{{insignia.cantidad}}</b>{{insignia.nombre}}</span>}@empty{<span class="no-awards">Sin insignias en esta fecha</span>}</div></td></tr>}
+ @empty{<tr><td colspan="3">{{loading()?'Cargando meseros…':'No hay meseros para mostrar.'}}</td></tr>}
+ </tbody></table></div>
+ <p class="counting-note">Cada ficha y destino cuenta una sola vez, para quien registró su primer cierre. Las canceladas no suman. Cada ayuda registrada suma medio punto automáticamente, una vez por ayudante y ficha. Si el responsable la rechaza, ese medio punto se retira. El rango se calcula con los puntos totales.</p>
+</section>

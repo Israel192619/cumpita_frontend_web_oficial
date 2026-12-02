@@ -1,20 +1,26 @@
-<app-form-card [form]="form" title="Registrar ajuste de stock" [loading]="loading()" (submit)="guardar()" (cancelar)="cancelar()">
-  <p class="adjustment-intro">Elige un producto o una opción con stock, el tipo y la cantidad. El sistema guarda el cambio automáticamente.</p>
-  <div class="adjustment-field">
-    <label for="producto">Producto u opción de modificador</label>
-    <select id="producto" [formControl]="control('destino')" [disabled]="loadingProducts()">
-      <option [ngValue]="null">{{ loadingProducts() ? 'Cargando inventario…' : 'Selecciona un elemento' }}</option>
-      <optgroup label="Productos">@for (producto of productos(); track producto.id) { <option [value]="'producto:' + producto.id">{{ producto.nombre }} — Stock: {{ producto.stock }}</option> }</optgroup>
-      <optgroup label="Opciones de modificadores">@for (opcion of opciones(); track opcion.id) { <option [value]="'opcion:' + opcion.id">{{ opcion.grupo }} / {{ opcion.nombre }} — Stock: {{ opcion.stock }}</option> }</optgroup>
-    </select>
-  </div>
-  <div class="adjustment-field">
-    <label for="tipo">Tipo de ajuste</label>
-    <select id="tipo" [formControl]="control('tipo')">
-      <option value="ENTRADA">Entrada / reabastecimiento</option><option value="SALIDA">Salida / merma o daño</option><option value="CORRECCION">Corrección por conteo físico</option>
-    </select>
-  </div>
-  <div class="adjustment-field"><app-input-form [label]="labelCantidad()" type="number" [control]="control('cantidad')" [placeholder]="tipo() === 'CORRECCION' ? '0' : '1'"></app-input-form><small>{{ ayudaCantidad() }}</small></div>
-  <div class="adjustment-field"><app-input-form label="Motivo (opcional)" [control]="control('motivo')" placeholder="Ej.: llegada de proveedor o producto vencido"></app-input-form></div>
-</app-form-card>
-<app-error-message [message]="error()"></app-error-message>
+<section class="stock-workspace">
+<header class="stock-header"><span class="eyebrow">INVENTARIO</span><h1>Registrar ajuste de stock</h1><p>Actualiza tus existencias y deja registrado el motivo del cambio.</p></header>
+<form [formGroup]="form" (ngSubmit)="guardar()">
+<section class="stock-section"><div class="section-title"><span class="step-number">1</span><div><h2>Selecciona el inventario</h2><p>Consulta las cantidades actuales antes de ajustar.</p></div></div>
+<div class="field-grid">
+<div class="adjustment-field"><label id="producto-label">Producto u opción de modificador</label>
+<mat-select class="stock-select" aria-labelledby="producto-label" [formControl]="control('destino')" [disabled]="loadingProducts() || loading()" panelClass="stock-adjust-select-panel" placeholder="Selecciona un producto u opción" (openedChange)="abrirBusqueda($event)">
+<mat-select-trigger>{{ nombreSeleccionado() }}</mat-select-trigger>
+<div class="inventory-search" (click)="$event.stopPropagation()"><span aria-hidden="true">⌕</span><input #inventorySearch type="text" aria-label="Buscar producto u opción" placeholder="Buscar por nombre, código o grupo…" autocomplete="off" [value]="busqueda()" (input)="buscar($event)" (keydown)="teclaBusqueda($event)"></div>
+@if (seleccionFueraDelFiltro()) { <mat-option [value]="control('destino').value" disabled style="display:none">{{ nombreSeleccionado() }}</mat-option> }
+@if (!productosFiltrados().length && !opcionesFiltradas().length) { <div class="inventory-no-results" role="status">No hay coincidencias. Prueba con otro nombre.</div> }
+<mat-optgroup label="Productos" [hidden]="!productosFiltrados().length">@for (producto of productosFiltrados(); track producto.id) { <mat-option [value]="'producto:' + producto.id"><span class="inventory-option"><span class="option-name">{{ producto.nombre }}</span><span class="option-counts"><span>Stock <b>{{ producto.stock }}</b></span>@if (producto.maneja_stock_preparado) { <span class="cut-count">Cortados <b>{{ producto.stock_preparado ?? 0 }}</b></span> }</span></span></mat-option> }</mat-optgroup>
+<mat-optgroup label="Opciones de modificadores" [hidden]="!opcionesFiltradas().length">@for (opcion of opcionesFiltradas(); track opcion.id) { <mat-option [value]="'opcion:' + opcion.id"><span class="inventory-option"><span class="option-name">{{ opcion.grupo }} / {{ opcion.nombre }}</span><span class="option-counts"><span>Stock <b>{{ opcion.stock }}</b></span></span></span></mat-option> }</mat-optgroup>
+</mat-select>
+@if (control('destino').touched && control('destino').invalid) { <small class="field-error" role="alert">Selecciona un producto o una opción.</small> }
+</div>
+<div class="adjustment-field"><label id="tipo-label">Tipo de ajuste</label><mat-select class="stock-select" aria-labelledby="tipo-label" [formControl]="control('tipo')" panelClass="stock-adjust-select-panel" [disabled]="loading()"><mat-option value="ENTRADA">Entrada / reabastecimiento</mat-option><mat-option value="SALIDA">Salida / merma o daño</mat-option><mat-option value="CORRECCION">Corrección por conteo físico</mat-option></mat-select></div>
+</div></section>
+<section class="stock-section"><div class="section-title"><span class="step-number">2</span><div><h2>Indica las cantidades</h2><p>{{ preparado() ? 'El stock total y los cortados se guardan juntos.' : 'Elige cuánto sumar, descontar o corregir.' }}</p></div></div>
+<div class="field-grid"><div class="quantity-card"><span class="quantity-tag">STOCK TOTAL</span><app-input-form [label]="labelCantidad()" type="number" [control]="control('cantidad')" [placeholder]="tipo() === 'CORRECCION' ? '0' : '1'"></app-input-form><small>{{ ayudaCantidad() }}</small></div>
+@if (preparado()) { <div class="quantity-card cut-card"><span class="quantity-tag">PREPARACIÓN</span><app-input-form label="Pescados ya cortados: cantidad final contada" type="number" [control]="control('stock_preparado_final')" placeholder="0"></app-input-form><small>Cantidad cortada y disponible después del ajuste. No modifica los pendientes de preparar.</small></div> }
+</div></section>
+<section class="stock-section note-section"><div class="adjustment-field"><app-input-form label="Motivo del ajuste (opcional)" [control]="control('motivo')" placeholder="Ej.: ingreso de mercadería o conteo de inventario"></app-input-form><small>Una descripción breve te ayudará a reconocer este ajuste en el historial.</small></div></section>
+<footer class="stock-footer"><span>El cambio se registrará al guardar.</span><div><button type="button" class="cancel-button" (click)="cancelar()" [disabled]="loading()">Cancelar</button><button type="submit" class="save-button" [disabled]="loading()">{{ loading() ? 'Guardando…' : 'Guardar ajuste' }} <span aria-hidden="true">→</span></button></div></footer>
+</form></section><app-error-message [message]="error()"></app-error-message>
+

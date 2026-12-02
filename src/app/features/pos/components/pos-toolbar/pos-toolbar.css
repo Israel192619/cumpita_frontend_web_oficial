@@ -90,3 +90,10 @@
   background:linear-gradient(135deg,color-mix(in srgb,var(--color-primary) 9%,var(--color-bg)),var(--color-bg));
   box-shadow:0 0 0 3px color-mix(in srgb,var(--color-primary) 24%,transparent),0 0 18px color-mix(in srgb,#ffb000 18%,transparent);
 }
+
+/* Misma X cómoda y naranja que el buscador de Productos. */
+.pos-search-clear{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;padding:0;border:0;border-radius:8px;background:color-mix(in srgb,#ff510b 12%,transparent);color:#ff510b;cursor:pointer;}
+.pos-search-clear svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.7;fill:none;stroke-linecap:round;}
+.pos-search-clear:hover:not(:disabled){background:color-mix(in srgb,#ff510b 22%,transparent);}.pos-search-clear:focus-visible{outline:2px solid #ff510b;outline-offset:2px;}.pos-search-clear:disabled{opacity:.5;cursor:default;}
+@media(pointer:coarse){.pos-search-clear{flex-basis:44px;width:44px;height:44px;}}
+.toolbar-search:has(.pos-search-clear){padding-block:3px;padding-right:3px;}.toolbar-search input::-webkit-search-cancel-button{display:none;-webkit-appearance:none;}.toolbar-search .pos-search-clear svg{color:inherit;}

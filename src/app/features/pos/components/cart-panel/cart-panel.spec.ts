@@ -22,7 +22,57 @@ function crearComponente() {
   return TestBed.createComponent(CartPanelComponent);
 }
 
+describe('Stock de productos al editar una orden', () => {
+  it('permite conservar la unidad ya vendida y cuenta las líneas de todos los destinos al aumentar', () => {
+    const fixture = crearComponente();
+    const component = fixture.componentInstance;
+    const item: CartItem = {
+      id: 1, orden_detalle_id: 40, cantidad: 1, precio_unitario: 60, subtotal: 60, destino_entrega: 'mesa',
+      producto: { id: 7, categoria_id: 1, nombre: 'Pescado desespinado', precio: 60, activo: true, maneja_stock: true, stock_disponible: 0 },
+    };
+    fixture.componentRef.setInput('items', [item]);
+    fixture.componentRef.setInput('stockByProductId', { 7: 1 });
+    expect(component.getStockShortage(item)).toBeNull();
+    expect(component.canIncreaseQuantity(item)).toBe(false);
+
+    fixture.componentRef.setInput('stockByProductId', { 7: 2 });
+    expect(component.canIncreaseQuantity(item)).toBe(true);
+    fixture.componentRef.setInput('items', [item, { ...item, id: 2, orden_detalle_id: undefined, destino_entrega: 'llevar' }]);
+    expect(component.getStockShortage(item)).toBeNull();
+    expect(component.canIncreaseQuantity(item)).toBe(false);
+
+    fixture.componentRef.setInput('stockByProductId', { 7: 1 });
+    expect(component.getStockShortage(item)).toContain('necesita 2, hay 1');
+  });
+});
+
 describe('Editor de modificadores del carrito agrupado', () => {
+  it('recorre Mesa, Para llevar y Delivery por producto', () => {
+    const fixture = crearComponente();
+    const component = fixture.componentInstance;
+    const item: CartItem = {
+      id: 1,
+      cantidad: 1,
+      precio_unitario: 45,
+      subtotal: 45,
+      destino_entrega: 'llevar',
+      producto: { id: 7, categoria_id: 1, nombre: 'Pescado', precio: 45, activo: true, maneja_stock: false },
+    };
+    component.orderType.set('dine-in');
+    const cambios: Array<{ itemId: number; destino: 'mesa' | 'llevar' | 'delivery'; cantidad: number }> = [];
+    component.itemDestinationChanged.subscribe(event => cambios.push(event));
+
+    expect(component.itemDestinationStateLabel(item)).toContain('LLEVAR');
+    component.toggleItemDestination(item);
+    component.toggleItemDestination({ ...item, destino_entrega: 'delivery' });
+    component.toggleItemDestination({ ...item, destino_entrega: 'mesa' });
+
+    expect(cambios.map(cambio => cambio.destino)).toEqual(['delivery', 'mesa', 'llevar']);
+    expect(component.itemDestinationStateLabel({ ...item, destino_entrega: 'delivery' })).toContain('DELIVERY');
+    expect(component.itemDestinationActionTitle({ ...item, destino_entrega: 'mesa' })).toContain('Para llevar');
+    fixture.destroy();
+  });
+
   it('al copiar guarniciones usa la combinación del producto destino', () => {
     const fixture = crearComponente();
     const component = fixture.componentInstance;
@@ -561,6 +611,74 @@ describe('Editor de modificadores del carrito agrupado', () => {
 
     expect(component.draftModifiers().map(mod => mod.opcion_id)).toEqual([1, 2, 3, 4]);
     expect(component.modifierSelectionError()).toContain('Quita una opción para seleccionar otra');
+    fixture.destroy();
+  });
+
+  it('acepta descuento cero y limita el monto al precio del producto', () => {
+    const fixture = crearComponente();
+    const component = fixture.componentInstance;
+    const item: CartItem = {
+      id: 40, cantidad: 1, precio_unitario: 9, subtotal: 9,
+      producto: { id: 33, categoria_id: 1, nombre: 'Coca pop', precio: 9, activo: true, maneja_stock: false },
+    };
+    const emitted: number[] = [];
+    component.itemDiscountChanged.subscribe(event => emitted.push(event.valor));
+    const input = document.createElement('input');
+    input.value = '25';
+
+    component.changeItemDiscount(item, 'porcentaje', '0');
+    component.changeItemDiscount(item, 'monto', '25', input);
+
+    expect(emitted).toEqual([0, 9]);
+    expect(input.value).toBe('9');
+    fixture.destroy();
+  });
+});
+
+describe('Texto en mayúsculas del carrito', () => {
+  it('convierte texto pegado, acentos y ñ manteniendo el cursor', () => {
+    const fixture = crearComponente();
+    const input = document.createElement('input');
+    input.value = 'raúl muñoz'; input.setSelectionRange(3, 3);
+    expect(fixture.componentInstance.uppercaseCartInput({ target: input } as unknown as Event)).toBe('RAÚL MUÑOZ');
+    expect(input.value).toBe('RAÚL MUÑOZ');
+    expect(input.selectionStart).toBe(3);
+    fixture.destroy();
+  });
+
+  it('guarda las notas y busca clientes en mayúsculas', () => {
+    const fixture = crearComponente();
+    const component = fixture.componentInstance;
+    let query = '';
+    (component as any).posService.buscarClientes = (value: string) => { query = value; return of([]); };
+    component.onSearchCliente('raúl');
+    expect(query).toBe('RAÚL');
+    expect(component.searchQuery()).toBe('RAÚL');
+    component.setItemNote(1, 'sin ají');
+    expect(component.getItemNote(1)).toBe('SIN AJÍ');
+    fixture.destroy();
+  });
+
+  it('convierte comentario general y permite borrarlo', () => {
+    const fixture = crearComponente();
+    const field = document.createElement('textarea');
+    field.value = 'entregar en puerta';
+    expect(fixture.componentInstance.uppercaseCartInput({ target: field } as unknown as Event)).toBe('ENTREGAR EN PUERTA');
+    field.value = '';
+    expect(fixture.componentInstance.uppercaseCartInput({ target: field } as unknown as Event)).toBe('');
+    fixture.destroy();
+  });
+});
+
+describe('Cambios generales del pedido en edición', () => {
+  it('permite guardar un comentario detectado por la pantalla principal sin cambiar el total', () => {
+    const fixture = crearComponente();
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('isEditing', true);
+    fixture.componentRef.setInput('hasChanges', true);
+    (component as any).initialSnapshot.set({ total: 72 });
+    expect(component.hasEdits()).toBe(true);
+    expect(component.shouldShowPrimaryAction()).toBe(true);
     fixture.destroy();
   });
 });

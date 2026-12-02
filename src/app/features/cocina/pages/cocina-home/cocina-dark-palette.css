@@ -1,0 +1,59 @@
+/* Mismos tonos base del tema oscuro de Servicio. */
+:host-context([data-theme='dark']) {
+  --color-bg:#101d30;
+  --color-surface:#173448;
+  --color-hover:#254e62;
+  --color-border:#356277;
+  --color-text:#edf8fb;
+  --color-text-secondary:#bed7e0;
+  --color-text-muted:#aac8d3;
+  --color-primary:#79d8df;
+  --color-primary-hover:#a8e8ed;
+  --color-secondary:#356277;
+  --color-info:#8ac7ff;
+  --color-focus:#79d8df4d;
+  --color-disabled:#3d6578;
+  background:#101d30;
+}
+:host-context([data-theme='dark']) .kds-header {
+  background:linear-gradient(125deg,#12546b,#164c63 55%,#123b57);
+  --color-text:#f2fbff;
+  --color-text-secondary:#d7f0f5;
+  --color-primary:#d7f0f5;
+}
+:host-context([data-theme='dark']) .kds-ticket {
+  background:linear-gradient(135deg,#1d4055,#142e40 80%);
+}
+:host-context([data-theme='dark']) .ticket-meta,
+:host-context([data-theme='dark']) .ticket-service-owner {
+  background:#142e40;
+}
+:host-context([data-theme='dark']) .ticket-service-owner span {
+  color:#b8e8ed;
+}
+:host-context([data-theme='dark']) .ticket-item {
+  background:#264f6159;
+}
+:host-context([data-theme='dark']) .ticket-item--locked {
+  background:#142e40;
+}
+:host-context([data-theme='dark']) .ticket-item--ready-attention {
+  background:#214b65;
+}
+:host-context([data-theme='dark']) .ticket-state {
+  color:#c3dfff;
+}
+:host-context([data-theme='dark']) .ticket-time {
+  color:#d7f0f5;
+}
+:host-context([data-theme='dark']) .ticket-time--urgent {
+  color:#ffb8bc;
+}
+:host-context([data-theme='dark']) .kds-ticket--preorden .ticket-header {
+  background:#164c63;
+}
+:host-context([data-theme='dark']) .kds-filters input::placeholder {
+  color:#bed7e0;
+}
+:host-context([data-theme='dark']) .kds-served-toggle b { background:#14647a; color:#fff; }
+:host-context([data-theme='dark']) .ticket-item:not(.ticket-item--locked) .ticket-item__product strong span { color:#073442; }

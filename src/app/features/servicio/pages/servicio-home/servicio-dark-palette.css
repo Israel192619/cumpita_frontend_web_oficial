@@ -1,0 +1,192 @@
+/* Paleta nocturna de Servicio: azul petróleo y turquesa sobre superficies azul marino.
+   Solo afecta al tema oscuro; mantiene los colores de destino y las alertas. */
+:host-context([data-theme='dark']) {
+  background: #101d30;
+  --service-accent: #79d8df;
+  --service-muted: #b4d2dc;
+}
+:host-context([data-theme='dark']) .service-page {
+  --color-bg: #122b3c;
+  --color-surface: #173448;
+  --color-hover: #254e62;
+  --color-border: #356277;
+  --color-text: #edf8fb;
+  --color-text-secondary: #bed7e0;
+  --color-text-muted: #aac8d3;
+  --color-focus: #79d8df4d;
+  --color-primary: #79d8df;
+  --color-success: #79d8df;
+  --color-warning: #79d8df;
+  --brand-mustard: #79d8df;
+  background: radial-gradient(ellipse at 85% 0%, #164c6380, transparent 48%), #101d30;
+}
+:host-context([data-theme='dark']) .service-page .service-header.service-header--waiter {
+  --color-text: #f2fbff;
+  --color-text-secondary: #d7f0f5;
+  --service-muted: #d7f0f5;
+  --color-surface: #164c63;
+  --color-bg: #123b57;
+  --color-border: #a4dce730;
+  --color-hover: #28667a;
+  --service-accent: #b8e8ed;
+  background: linear-gradient(125deg, #12546b 0%, #164c63 55%, #123b57 100%);
+  border-color: #a4dce74d;
+  box-shadow: inset 0 1px 0 #dcf7fa4d, 0 16px 42px #03091b3d;
+}
+:host-context([data-theme='dark']) .service-header--waiter .brand h1 { color: #f2fbff; }
+:host-context([data-theme='dark']) .service-page .service-header--waiter .waiter-availability {
+  background: #28667a; border-color: #a4dce730; color: #f2fbff;
+}
+:host-context([data-theme='dark']) .service-page .service-header--waiter .waiter-availability.is-occupied {
+  background: #fff0c8; color: #61440b;
+}
+:host-context([data-theme='dark']) .service-page .service-header--waiter .waiter-header-controls {
+  background: #28667a; box-shadow: inset 0 1px 0 #dcf7fa21;
+}
+:host-context([data-theme='dark']) .service-page .service-header--waiter .waiter-primary-action {
+  background: #28667a; border-color: #acdfe830;
+}
+:host-context([data-theme='dark']) .service-page .service-header--waiter .waiter-primary-action:last-child {
+  background: #1565c0; border-color: #1565c0; color: #ffffff;
+}
+:host-context([data-theme='dark']) .service-page .service-header--waiter .waiter-primary-action:last-child:hover {
+  background: #0d539f;
+}
+:host-context([data-theme='dark']) .service-page .work-ticket {
+  --color-surface: #173448;
+  --color-bg: #142e40;
+  --color-hover: #285166;
+  --color-border: #356277;
+  --brand-mustard: #79d8df;
+  --color-warning: #79d8df;
+  --color-success: #79d8df;
+  background: linear-gradient(135deg, #1d4055, #142e40 80%);
+  box-shadow: inset 0 1px 0 #d8f3fa0a, 0 12px 28px #02081a30;
+}
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-detail-meta,
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-footer-actions {
+  background: #102b3b5e; border-color: #356277;
+}
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-cutlery-quick,
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-cutlery-quick.checked {
+  background: #204a5d6b;
+}
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-cutlery-quick.checked { color: #c9eff2; }
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-cutlery-quick.checked b {
+  background: #14647a; border-color: #14647a; color: #ffffff;
+}
+:host-context([data-theme='dark']) .service-page .work-ticket .item {
+  background: #264f6159; border-color: #43758a80;
+}
+:host-context([data-theme='dark']) .service-page .work-ticket .item.ready {
+  background: #27546a66; border-color: #79cfd959;
+}
+:host-context([data-theme='dark']) .service-page .work-ticket .item.item--immediate {
+  background: #2453655c; border-color: #79d8dfa6;
+}
+:host-context([data-theme='dark']) .service-page .work-ticket .item.ready .check {
+  background: #79d8df1a; border-color: #79d8df8c; color: #d8f3f5;
+}
+:host-context([data-theme='dark']) .service-page .work-ticket .state,
+:host-context([data-theme='dark']) .service-page .work-ticket .item.ready .state {
+  background: #79d8df17; color: #d8f3f5 !important;
+}
+:host-context([data-theme='dark']) .service-page .work-ticket .service-assistant-badge,
+:host-context([data-theme='dark']) .service-page .available-ticket .service-assistant-badge {
+  background: #21495d; border-bottom-color: #79d8df2b; color: #c9eff2;
+}
+:host-context([data-theme='dark']) .service-page .ticket-footer-actions .deliver {
+  background: #1565c0; border-color: #1565c0; color: #ffffff;
+}
+:host-context([data-theme='dark']) .service-page .ticket-footer-actions .deliver:not(:disabled):hover {
+  background: #0c5369; border-color: #0c5369;
+}
+:host-context([data-theme='dark']) .service-page .ticket-footer-actions .deliver:disabled {
+  background: #2c4a5e; border-color: #4f7386; color: #bfd5df;
+}
+:host-context([data-theme='dark']) .service-page .available-ticket {
+  --brand-mustard: #79d8df;
+  background: linear-gradient(125deg, #1b3d51, #173448);
+  border-color: #79d8df59; box-shadow: 0 10px 28px #02081a26;
+}
+:host-context([data-theme='dark']) .service-page .available-ticket.available-ticket--urgent-support {
+  border-color: #fb7185;
+}
+:host-context([data-theme='dark']) .service-page .service-view-switch {
+  background: #173448; border-color: #356277;
+}
+:host-context([data-theme='dark']) .service-page .service-view-switch button.active {
+  background: #79d8df1f; color: #c9eff2;
+}
+:host-context([data-theme='dark']) .service-page .empty-card {
+  background: #16344859; border-color: #356277; color: #bed7e0;
+}
+:host-context([data-theme='dark']) .quick-actions-trigger,
+:host-context([data-theme='dark']) .quick-actions-trigger.is-open {
+  background: #14647a; color: #ffffff;
+}
+:host-context([data-theme='dark']) .quick-actions-trigger:hover { background: #0c5369; }
+:host-context([data-theme='dark']) ::ng-deep .available-ticket-actions app-button button.button-wrapper {
+  background: #14647a !important; border-color: #14647a !important; color: #ffffff !important;
+}
+:host-context([data-theme='dark']) ::ng-deep .available-ticket-actions app-button button.button-wrapper:not(:disabled):hover {
+  background: #0c5369 !important; border-color: #0c5369 !important;
+}
+:host-context([data-theme='dark']) ::ng-deep .available-ticket-actions app-button button.button-wrapper:disabled {
+  background: #2c4a5e !important; border-color: #4f7386 !important; color: #bfd5df !important;
+}
+:host-context([data-theme='dark']) .preorder-watch {
+  --preorder-surface: #173448;
+  --preorder-border: #356277;
+  --preorder-text: #edf8fb;
+  --preorder-muted: #b4d2dc;
+  --preorder-accent: #79d8df;
+}
+:host-context([data-theme='dark']) .preorder-watch-top > b { background: #255164; color: #d3eaf2; }
+:host-context([data-theme='dark']) .preorder-watch-actions > button { color: #ffffff; }
+:host-context([data-theme='dark']) .preorder-watch-card.is-overdue {
+  --preorder-surface: #361e32;
+  --preorder-border: #ba607a;
+  --preorder-text: #ffe6ef;
+  --preorder-muted: #f2b2c3;
+}
+:host-context([data-theme='dark']) .preorder-watch-card.is-overdue .preorder-watch-top > b {
+  background: #be3345; color: #fff;
+}
+:host-context([data-theme='dark']) .activate-preorder,
+:host-context([data-theme='dark']) .quick-destination .save-destination,
+:host-context([data-theme='dark']) .preorder-arrival-footer .primary {
+  background: #14647a; border-color: #14647a; color: #ffffff;
+}
+:host-context([data-theme='dark']) .preorder-number b { color: #c9eff2; }
+:host-context([data-theme='dark']) .destination-choices button.selected {
+  background: #79d8df1f; border-color: #14647a; color: #d8f3f5;
+}
+
+/* Contraste de estados y textos pequeños sobre la paleta oscura. */
+:host-context([data-theme='dark']) .service-page .service-header--waiter .waiter-availability.is-occupied {
+  --service-muted: #61440b;
+  --color-text-secondary: #61440b;
+}
+:host-context([data-theme='dark']) .service-page .service-header--waiter .waiter-primary-action:first-child small { color: #fff; }
+:host-context([data-theme='dark']) .service-page .service-header--waiter .waiter-primary-action:last-child small,
+:host-context([data-theme='dark']) .service-page .service-header--waiter .waiter-primary-action:last-child app-icon { color: #fff; }
+:host-context([data-theme='dark']) .service-page .service-header--waiter .service-inbox-count { background: #14647a; color: #fff; }
+:host-context([data-theme='dark']) .service-page .service-header--waiter .waiter-availability:not(.is-occupied) .availability-dot { background: #72e3b0; }
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-number > span,
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-head-customer small,
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-head-actions .progress small { color: #fff !important; }
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-head-actions .progress { background: #00000020 !important; }
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-more-button,
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-kitchen-tap { background: #00000018; }
+:host-context([data-theme='dark']) .service-page .work-ticket .ticket-cutlery-quick.checked b { background: #14647a; }
+:host-context([data-theme='dark']) .service-page .collaboration-order-number,
+:host-context([data-theme='dark']) .service-page .quick-actions-panel > header small { color: #c3edf1; }
+:host-context([data-theme='dark']) .service-page .collaboration-order-status { background: #392b19; color: #ffda9b; }
+:host-context([data-theme='dark']) .service-page .collaboration-order-status.is-partial { background: #19334e; color: #b4d8ff; }
+:host-context([data-theme='dark']) .service-page .collaboration-order-status.is-complete { background: #173b2d; color: #b0ebcb; }
+
+:host-context([data-theme='dark']) .service-page .available-customer strong { color: #ffbd91; }
+:host-context([data-theme='dark']) .service-page .urgent-unassigned-state { background: #b52f46; color: #fff; }
+:host-context([data-theme='dark']) .service-page input::placeholder,
+:host-context([data-theme='dark']) .service-page textarea::placeholder { color: #bed7e0; opacity: 1; }

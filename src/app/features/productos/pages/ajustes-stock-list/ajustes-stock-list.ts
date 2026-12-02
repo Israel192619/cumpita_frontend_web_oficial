@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { DataTable } from '../../../../shared/components';
 import { AjusteStock, ProductoService } from '../../services/producto-service';
 import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog-service';
@@ -7,7 +8,7 @@ import { ToastrService } from 'ngx-toastr';
 
 @Component({
   selector: 'app-ajustes-stock-list',
-  imports: [CommonModule, DataTable],
+  imports: [CommonModule, DataTable, RouterLink],
   templateUrl: './ajustes-stock-list.html',
   styleUrl: './ajustes-stock-list.css',
 })
@@ -27,7 +28,7 @@ export class AjustesStockList {
     { key: 'usuario.name', label: 'Registrado por' },
   ];
   readonly rowActions = [
-    { type: 'revert', label: 'Revertir', icon: 'arrow-up-right-circle', class: 'action-btn--delete', visible: (item: AjusteStock) => !item.revertido_por_ajuste_id },
+    { type: 'revert', label: 'Revertir', icon: 'arrow-up-right-circle', class: 'action-btn--delete', visible: (item: AjusteStock) => !item.revertido_por_ajuste_id && !item.es_compra_costeada },
   ];
 
   constructor(private service: ProductoService, private confirmDialog: ConfirmDialogService, private toastr: ToastrService) {}

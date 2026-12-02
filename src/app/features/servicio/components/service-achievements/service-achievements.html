@@ -1,0 +1,170 @@
+@if(summary(); as data) {
+ @if(available()) {
+ <section class="service-achievements" [attr.data-level]="visualLevel()" aria-label="Logros personales de Servicio">
+  @if(level()>0){<app-service-fortress-frame [level]="visualLevel()" />}
+  <div class="achievement-heading"><span>PROGRESO DEL DÍA · {{dayLabel()}}</span><span class="achievement-level">Nivel {{level()}}</span></div>
+  <div class="achievement-main">
+   <span class="achievement-medal" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="18" stroke="currentColor" stroke-width="2"/><path d="m13 29 8-8 6 5 8-10m-7 0h7v7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+   <div class="achievement-copy"><h2>Tu progreso</h2><p><strong>{{closed()}}</strong> ficha{{closed()===1?'':'s'}} cerrada{{closed()===1?'':'s'}}</p><p>{{helped()}} ficha{{helped()===1?'':'s'}} ayudada{{helped()===1?'':'s'}} · 0,5 puntos cada una</p><p><b>{{total()}} puntos totales</b></p></div>
+   @if(level()>0) {
+    <div class="achievement-material" aria-label="Material conseguido">
+     <span class="material-emblem" aria-hidden="true">
+      @if (visualLevel() === 14) {
+        <img class="space-emblem" src="/images/logros/voyager-1.svg" width="360" height="240" alt="" decoding="async">
+      } @else if (visualLevel() === 13) {
+        <img class="space-emblem" src="/images/logros/estacion-espacial.svg" width="360" height="240" alt="" decoding="async">
+      } @else if (visualLevel() === 1) {
+        <img class="compass-emblem" src="/images/logros/brujula-jack-sparrow-transparente.png" width="320" height="240" alt="" decoding="async">
+      } @else if (visualLevel() === 2) {
+        <img class="lightsaber-emblem" src="/images/logros/sable-luz-azul.png" width="320" height="213" alt="" decoding="async">
+      } @else if (visualLevel() === 3) {
+        <img class="ring-emblem" src="/images/logros/anillo-unico.png" width="320" height="213" alt="" decoding="async">
+      } @else if (visualLevel() === 4) {
+        <img class="delorean-emblem" src="/images/logros/delorean.png" width="320" height="160" alt="" decoding="async">
+      } @else if (visualLevel() === 5) {
+        <img class="stormbreaker-emblem" src="/images/logros/stormbreaker.png" width="320" height="213" alt="" decoding="async">
+      } @else if (visualLevel() === 6) {
+        <img class="guantelete-emblem" src="/images/logros/guantelete.png" width="320" height="480" alt="" decoding="async">
+      } @else if (visualLevel() === 7) {
+        <img class="tempad-emblem" src="/images/logros/tempad-muneca.png" width="320" height="213" alt="" decoding="async">
+      } @else if (visualLevel() === 8) {
+        <img class="yggdrasil-emblem" src="/images/logros/yggdrasil.png" width="320" height="350" alt="" decoding="async">
+      } @else if (visualLevel() === 9) {
+        <img class="doom-emblem" src="/images/logros/doctor-doom.png" width="320" height="180" alt="" decoding="async">
+      } @else if (visualLevel() === 10) {
+        <img class="matrix-emblem" src="/images/logros/matrix.png" width="320" height="213" alt="" decoding="async">
+      } @else if (visualLevel() === 11) {
+        <img class="edison-emblem" src="/images/logros/edison.png" width="320" height="427" alt="" decoding="async">
+      } @else if (visualLevel() === 12) {
+        <img class="luna-emblem" src="/images/logros/luna.png" width="320" height="350" alt="" decoding="async">
+      } @else {
+      <svg viewBox="0 0 80 72" fill="none">
+       <ellipse cx="40" cy="64" rx="25" ry="4" class="gem-shadow"/>
+       @if (visualLevel() === 6) {
+        <defs>
+         <radialGradient id="power-gem-aura">
+          <stop stop-color="#f8a5ff" stop-opacity=".93"/>
+          <stop offset=".44" stop-color="#d948ff" stop-opacity=".7"/>
+          <stop offset=".7" stop-color="#a123ef" stop-opacity=".52"/>
+          <stop offset="1" stop-color="#7110d4" stop-opacity="0"/>
+         </radialGradient>
+         <radialGradient id="power-gem-stone" cx="44%" cy="48%" r="65%">
+          <stop stop-color="#ffdcff"/>
+          <stop offset=".28" stop-color="#e075ff"/>
+          <stop offset=".65" stop-color="#8e2bc6"/>
+          <stop offset="1" stop-color="#2b0b57"/>
+         </radialGradient>
+        </defs>
+        <circle cx="40" cy="35" r="43" fill="url(#power-gem-aura)"/>
+        <path d="M13 20C27-2 62 2 72 28 83 56 43 76 17 57 1 45 8 23 27 15 52 5 70 27 61 44 51 66 22 56 21 37" class="power-gem-orbit"/>
+        <path d="M15 49C2 26 27 8 51 10 74 12 77 41 61 56 43 72 15 62 15 42 15 24 41 16 54 27" class="power-gem-orbit power-gem-orbit-inner"/>
+        <path d="M42 11C53 12 60 24 58 36 56 49 48 60 37 59 26 58 20 47 22 34 23 21 31 10 42 11Z" class="power-gem-stone" fill="url(#power-gem-stone)"/>
+        <path d="m42 12 7 12-9-2-13 7 5-13zm-1 11 12 7-7 5-14-5zm-9 14 7 10-11-2-5-10z" fill="#eaa9ff" opacity=".72"/>
+        <path d="m53 30-2 15-10-1 5-9zm-15 17 4 11-11-3-4-9z" fill="#420973" opacity=".8"/>
+        <path d="m40 23 3 9 8 3-9 3-3 10-2-9-9-4 9-3z" class="power-gem-spark"/>
+       } @else if (visualLevel() === 5) {
+        <defs>
+         <radialGradient id="time-gem-aura">
+          <stop stop-color="#b2ff99" stop-opacity=".91"/>
+          <stop offset=".45" stop-color="#63ff76" stop-opacity=".63"/>
+          <stop offset=".74" stop-color="#1bec5a" stop-opacity=".30"/>
+          <stop offset="1" stop-color="#00bb63" stop-opacity="0"/>
+         </radialGradient>
+         <linearGradient id="time-gem-stone" x1="0%" y1="0%" x2="90%" y2="100%">
+          <stop stop-color="#aaff83"/>
+          <stop offset=".42" stop-color="#25cf61"/>
+          <stop offset=".76" stop-color="#087340"/>
+          <stop offset="1" stop-color="#08432c"/>
+         </linearGradient>
+        </defs>
+        <circle cx="40" cy="35" r="43" fill="url(#time-gem-aura)"/>
+        <circle cx="40" cy="35" r="30" class="time-gem-ring"/>
+        <circle cx="40" cy="35" r="26" class="time-gem-runes"/>
+        <ellipse cx="40" cy="35" rx="33" ry="15" transform="rotate(-28 40 35)" class="time-gem-orbit"/>
+        <ellipse cx="40" cy="35" rx="31" ry="17" transform="rotate(31 40 35)" class="time-gem-orbit"/>
+        <path d="M42 10 51 16 56 29 53 44 44 58 34 55 26 46 24 33 30 20Z" class="time-gem-stone" fill="url(#time-gem-stone)"/>
+        <path d="m42 10 3 13-14 8-1-11zm3 13 11 6-8 8-7-3zm-14 8 10 3-8 11-9-12z" fill="#b9ff9d" opacity=".66"/>
+        <path d="m48 37 5 7-9 14-4-10zm-15 8 7 3 4 10-10-3-8-9z" fill="#06482d" opacity=".83"/>
+        <path d="m42 24 2 8 8 2-8 2-3 9-2-8-8-2 8-2z" class="time-gem-spark"/>
+       } @else if (level() < 3) {
+        <path d="M13 47 24 24 53 20 68 42 58 57 27 60Z" class="gem-base"/>
+        <path d="m24 24 29-4 15 22-31 5Z" class="gem-light"/>
+        <path d="m13 47 24 0 31-5-10 15-31 3Z" class="gem-mid"/>
+        <path d="m24 24 13 23-24 0Z" class="gem-deep"/>
+        <path d="m30 28 18-3 9 12-18 3Z" class="gem-glint"/>
+       } @else {
+        <path d="M11 29 26 12 53 12 69 29 40 62Z" class="gem-base"/>
+        <path d="m11 29 15-17 6 17Z" class="gem-light"/>
+        <path d="m26 12 27 0-6 17H32Z" class="gem-glint"/>
+        <path d="m53 12 16 17H47Z" class="gem-mid"/>
+        <path d="M11 29h21l8 33Z" class="gem-deep"/>
+        <path d="M32 29h15l-7 33Z" class="gem-light"/>
+        <path d="M47 29h22L40 62Z" class="gem-mid"/>
+        @if(level()>3) {<path d="m8 46 4-11 8 17-2 8Zm53 7 7-18 5 12-9 13Z" class="gem-light"/>}
+       }
+       @if (level() < 5) { <path d="m60 9 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" class="gem-spark"/> }
+      </svg>
+      }
+     </span>
+     <span class="material-name">{{material()}}</span>
+    </div>
+   }
+  </div>
+  @if(isHistory()) {
+   @if(goals().length) {
+    <p class="achievement-next"><strong>Logros alcanzados ese día</strong></p>
+    <ul class="achievement-next">@for(goal of goals(); track goal.cantidad) { <li>{{goal.nombre}}</li> }</ul>
+   } @else { <p class="achievement-next">Sin logros alcanzados ese día.</p> }
+  } @else {
+  @if(next(); as goal) { <p class="achievement-next">Te faltan <b>{{goal.cantidad-total()}}</b> para tu próxima meta · <strong>{{goal.cantidad}} puntos</strong></p> }
+  @else { <p class="achievement-next"><strong>¡Completaste las metas del día!</strong></p> }
+  <div class="achievement-progress" role="progressbar" aria-label="Puntos para la próxima meta" [attr.aria-valuemin]="0" [attr.aria-valuemax]="next()?.cantidad || total()" [attr.aria-valuenow]="total()"><span [style.width.%]="progress()"></span></div>
+  }
+  @for(award of celebration() ? [celebration()!] : [];track award.key) { <aside class="achievement-celebration" role="status" aria-live="polite" [class.achievement-celebration--guantelete]="award.guantelete" [class.achievement-celebration--compass]="award.compass" [class.achievement-celebration--lightsaber]="award.lightsaber" [class.achievement-celebration--ring]="award.ring" [class.achievement-celebration--delorean]="award.delorean" [class.achievement-celebration--stormbreaker]="award.stormbreaker" [class.achievement-celebration--tempad]="award.tempad" [class.achievement-celebration--yggdrasil]="award.yggdrasil" [class.achievement-celebration--doom]="award.doom" [class.achievement-celebration--matrix]="award.matrix" [class.achievement-celebration--edison]="award.edison" [class.achievement-celebration--luna]="award.luna" [class.achievement-celebration--iss]="award.iss" [class.achievement-celebration--voyager]="award.voyager">
+    @if (award.compass || award.lightsaber || award.ring || award.delorean || award.stormbreaker || award.guantelete || award.tempad || award.yggdrasil || award.doom || award.matrix || award.edison || award.luna || award.iss || award.voyager) {
+     <div class="compass-reveal" aria-hidden="true">
+      <span class="compass-reveal__light"></span>
+      @if (award.voyager) {
+        <img class="space-reveal__object" src="/images/logros/voyager-1.svg" width="360" height="240" alt="">
+      } @else if (award.iss) {
+        <img class="space-reveal__object" src="/images/logros/estacion-espacial.svg" width="360" height="240" alt="">
+      } @else if (award.luna) {
+        <img class="luna-reveal__object" src="/images/logros/luna.png" width="320" height="350" alt="">
+      } @else if (award.edison) {
+        <img class="edison-reveal__object" src="/images/logros/edison.png" width="320" height="427" alt="">
+      } @else if (award.matrix) {
+        <img class="matrix-reveal__object" src="/images/logros/matrix.png" width="320" height="213" alt="">
+      } @else if (award.doom) {
+        <img class="doom-reveal__object" src="/images/logros/doctor-doom.png" width="320" height="180" alt="">
+      } @else if (award.yggdrasil) {
+        <img class="yggdrasil-reveal__object" src="/images/logros/yggdrasil.png" width="320" height="350" alt="">
+      } @else if (award.tempad) {
+        <img class="tempad-reveal__object" src="/images/logros/tempad-muneca.png" width="320" height="213" alt="">
+      } @else if (award.guantelete) {
+        <img class="guantelete-reveal__object" src="/images/logros/guantelete.png" width="320" height="480" alt="">
+      } @else if (award.stormbreaker) {
+        <img class="stormbreaker-reveal__object" src="/images/logros/stormbreaker.png" width="320" height="213" alt="">
+      } @else if (award.delorean) {
+        <img class="delorean-reveal__object" src="/images/logros/delorean.png" width="320" height="160" alt="">
+      } @else if (award.ring) {
+        <img class="ring-reveal__object" src="/images/logros/anillo-unico.png" width="320" height="213" alt="">
+      } @else if (award.lightsaber) {
+        <img class="lightsaber-reveal__object" src="/images/logros/sable-luz-azul.png" width="320" height="213" alt="">
+      } @else {
+        <img class="compass-reveal__object" src="/images/logros/brujula-jack-sparrow-transparente.png" width="320" height="240" alt="">
+      }
+      <span class="compass-reveal__cover compass-reveal__cover--left"></span>
+      <span class="compass-reveal__cover compass-reveal__cover--right"></span>
+     </div>
+     <strong class="compass-reveal__message">{{award.message}}</strong>
+     @if (award.matrix) { <small class="matrix-reveal__caption">Despertar fuera de la realidad y trascender toda simulación.</small> }
+    } @else {
+    <span class="celebration-number" aria-hidden="true">{{award.cantidad}}</span>
+    <span class="celebration-copy"><strong>¡Meta de {{award.cantidad}} puntos alcanzada!</strong><small>Buen trabajo. Tu progreso quedó registrado.</small></span>
+    }
+    <button type="button" aria-label="Cerrar aviso de logro" (click)="dismissCelebration()">×</button>
+   </aside> }
+ </section>
+}
+
+ }

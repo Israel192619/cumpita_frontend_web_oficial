@@ -32,7 +32,7 @@
   </app-input-form>
 
   @if (permitePin()) {
-    <app-input-form [label]="esRolMesero() ? 'Nuevo PIN de Servicio' : 'Nuevo PIN de autorización'" [digitsOnly]="true" [maxlength]="6" inputmode="numeric" [helpText]="esRolMesero() ? 'Déjalo vacío para conservar el PIN actual.' : 'Se solicitará al autorizar cancelaciones. Déjalo vacío para conservarlo.'" type="password" [control]="getControl('pin')"
+    <app-input-form [label]="esRolMesero() ? 'Nuevo PIN de Servicio' : esRolKds() ? 'Nuevo PIN para TV' : 'Nuevo PIN de autorización'" [digitsOnly]="true" [maxlength]="6" inputmode="numeric" [helpText]="esRolMesero() ? 'Déjalo vacío para conservar el PIN actual.' : esRolKds() ? 'Para entrar desde la TV. Déjalo vacío para conservarlo.' : 'Se solicitará al autorizar cancelaciones. Déjalo vacío para conservarlo.'" type="password" [control]="getControl('pin')"
       placeholder="Déjalo vacío para conservarlo">
     </app-input-form>
   }
@@ -40,3 +40,14 @@
 </app-form-card>
 
 <app-error-message [message]="error()"></app-error-message>
+
+<section class="tv-devices" aria-labelledby="tv-devices-title">
+  <h2 id="tv-devices-title">TVs recordadas</h2>
+  <p>Retira el acceso de un televisor para que vuelva a solicitar el inicio de sesión.</p>
+  @if (cargandoTv()) { <p>Cargando televisores…</p> }
+  @else if (errorTv()) { <p role="alert">{{ errorTv() }}</p> }
+  @else if (!televisores().length) { <p>No hay TVs con acceso recordado para este usuario.</p> }
+  @for (tv of televisores(); track tv.id) {
+    <article><div><strong>{{ tv.name }}</strong><small>Último acceso: {{ tv.last_used_at | date:'dd/MM/yyyy HH:mm' }} · Hasta {{ tv.expires_at | date:'dd/MM/yyyy' }}</small></div><button type="button" [disabled]="!!retirandoTv()" (click)="retirarTelevisor(tv.id)">{{ retirandoTv() === tv.id ? 'Retirando…' : 'Retirar acceso' }}</button></article>
+  }
+</section>

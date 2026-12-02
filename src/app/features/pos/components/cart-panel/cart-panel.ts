@@ -1,3 +1,6 @@
+import { AnimatedCount } from '@app/shared/directives/animated-count';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { agruparCarrito } from '../../services/cart-groups';
 import { Component, computed, untracked, DestroyRef, effect, ElementRef, inject, input, output, signal } from '@angular/core';
 import { ConfiguracionService } from '@app/core/services/configuracion-service';
@@ -21,9 +24,9 @@ import { modifierColorStyle } from '@app/core/utils/modifier-color';
 @Component({
   selector: 'app-cart-panel',
   standalone: true,
-  imports: [CommonModule, MesasModalComponent, DatePicker, Button, Modal, Icon],
+  imports: [CommonModule, MesasModalComponent, DatePicker, Button, Modal, Icon, AnimatedCount, CdkTrapFocus, CdkDrag, CdkDragHandle, CdkDropList],
   templateUrl: './cart-panel.html',
-  styleUrls: ['./cart-panel.css', './cart-panel-items.css', './cart-panel-modifiers.css', './cart-panel-actions.css'],
+  styleUrls: ['./cart-panel.css', './cart-panel-items.css', './cart-panel-modifiers.css', './cart-panel-actions.css', './cart-panel-preorder-summary.css'],
 })
 export class CartPanelComponent {
   private readonly productoService = inject(ProductoService);
@@ -83,7 +86,12 @@ export class CartPanelComponent {
   private readonly toastr = inject(ToastrService);
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   items = input<CartItem[]>([]);
-  itemsVisuales = computed(() => agruparCarrito(this.items()));
+  unitDiscountByItemId = input<Record<number, number>>({});
+  itemsVisuales = computed(() => agruparCarrito(this.items(), this.unitDiscountByItemId()));
+  private readonly cantidadPorProducto = computed(() => this.items().reduce((cantidades, item) => {
+    cantidades[item.producto.id] = (cantidades[item.producto.id] ?? 0) + item.cantidad;
+    return cantidades;
+  }, {} as Record<number, number>));
   private modifierGroupIds: number[] = [];
 
   private lineasDelGrupo(item: CartItem): CartItem[] {
@@ -94,10 +102,8 @@ export class CartPanelComponent {
       nombre === item.producto.nombre || (item.modificadores || []).some(modificador => modificador.opcion_nombre === nombre)
     );
     if (forzado) return `Stock insuficiente de ${forzado}. Cambia la opción, el producto o la cantidad.`;
-    const cantidadProducto = this.itemsVisuales().filter(linea => linea.producto.id === item.producto.id).reduce((total, linea) => total + linea.cantidad, 0);
-    if (item.producto.maneja_stock && item.producto.stock_disponible != null && cantidadProducto > Number(item.producto.stock_disponible)) {
-      return `Stock insuficiente: necesita ${cantidadProducto}, hay ${item.producto.stock_disponible}.`;
-    }
+    const problemaProducto = this.getProductStockProblem(item);
+    if (problemaProducto) return problemaProducto;
     for (const modificador of item.modificadores || []) {
       const opcion = (item.producto.modificadores || []).flatMap(grupo => grupo.opciones || []).find(valor => valor.id === modificador.opcion_id);
       if (!opcion?.maneja_stock || opcion.stock_disponible == null) continue;
@@ -108,6 +114,7 @@ export class CartPanelComponent {
     return null;
   }
   subtotal = input<number>(0);
+  discount = input<number>(0);
   total = input<number>(0);
   isProcessing = input<boolean>(false);
   orderTypeInput = input<'dine-in' | 'to-go' | 'delivery'>('dine-in');
@@ -164,7 +171,8 @@ export class CartPanelComponent {
     reject: (message: string) => void;
   }>();
   itemNoteChanged = output<{ itemId: number; nota: string }>();
-  itemDestinationChanged = output<{ itemId: number; destino: 'mesa' | 'llevar'; cantidad: number }>();
+  itemDestinationChanged = output<{ itemId: number; destino: 'mesa' | 'llevar' | 'delivery'; cantidad: number }>();
+  itemDiscountChanged = output<{ itemId: number; tipo: 'porcentaje' | 'monto'; valor: number }>();
 
   // Estados locales para el carrito
   orderType = signal<'dine-in' | 'to-go' | 'delivery'>('dine-in');
@@ -175,7 +183,7 @@ export class CartPanelComponent {
   reservationDate = signal<string | null>(null);
   reservationTime = signal<string | null>(null);
   showReservationControls = signal<boolean>(false);
-  showDesktopReservationEditor = signal<boolean>(false);
+  reservationEditorOpen = signal(false);
   showMobileDetails = signal<boolean>(false);
   showMobileActions = signal<boolean>(false);
   itemNotes = signal<Map<number, string>>(new Map());
@@ -337,6 +345,8 @@ export class CartPanelComponent {
   hasEdits = computed<boolean>(() => {
     const snap = this.initialSnapshot();
     if (!this.isEditing() || !snap) return false;
+    // La pantalla principal también detecta cambios del comentario general.
+    if (this.hasChanges()) return true;
     // compare totals
     if (Number(this.total()) !== Number(snap.total)) return true;
     // compare items
@@ -401,6 +411,7 @@ export class CartPanelComponent {
       this.panelResetVersion();
       this.showMobileDetails.set(false);
       this.showMobileActions.set(false);
+      this.reservationEditorOpen.set(false);
     });
 
     effect(() => {
@@ -451,6 +462,7 @@ export class CartPanelComponent {
       } else if (incomingReservation === null) {
         // Hide controls when the parent explicitly clears reservation data.
         this.showReservationControls.set(false);
+        if (previousReservationInput !== null) this.reservationEditorOpen.set(false);
       }
 
       previousReservationInput = incomingReservation;
@@ -467,7 +479,7 @@ export class CartPanelComponent {
       // Leer el destino sin suscribir este efecto a sus propias escrituras.
       const modalItem = untracked(this.modifierModalItem);
       if (modalItem) {
-        const refreshedModalItem = agruparCarrito(this.items().filter(item => this.modifierGroupIds.includes(item.id)))[0];
+        const refreshedModalItem = agruparCarrito(this.items().filter(item => this.modifierGroupIds.includes(item.id)), this.unitDiscountByItemId())[0];
         if (refreshedModalItem && JSON.stringify(refreshedModalItem) !== JSON.stringify(modalItem)) {
           this.modifierModalItem.set(refreshedModalItem);
         }
@@ -549,18 +561,24 @@ export class CartPanelComponent {
   }
 
   toggleItemDestination(item: CartItem): void {
-    if (this.isProcessing() || this.orderType() !== 'dine-in') return;
+    if (this.isProcessing()) return;
     const lineas = this.lineasDelGrupo(item);
     const origen = lineas.find(linea => !linea.orden_detalle_id) ?? lineas[0];
     if (!origen) return;
+    const destinoActual = item.destino_entrega ?? (this.orderType() === 'dine-in' ? 'mesa' : this.orderType() === 'delivery' ? 'delivery' : 'llevar');
+    const destinoSiguiente = destinoActual === 'mesa' ? 'llevar' : destinoActual === 'llevar' ? 'delivery' : 'mesa';
     this.itemDestinationChanged.emit({
       itemId: origen.id,
-      destino: (item.destino_entrega ?? 'mesa') === 'mesa' ? 'llevar' : 'mesa',
+      destino: destinoSiguiente,
       cantidad: 1,
     });
   }
 
   itemDestinationStateLabel(item: CartItem): string {
+    const destino = item.destino_entrega ?? (this.orderType() === 'dine-in' ? 'mesa' : this.orderType() === 'delivery' ? 'delivery' : 'llevar');
+    if (destino === 'delivery') return '\u{1F69A} DELIVERY';
+    if (destino === 'llevar') return '\u{1F6CD} PARA LLEVAR';
+    if (destino === 'mesa') return '🍽 MESA';
     if (this.orderType() === 'delivery') return '🚚 DELIVERY';
     if (this.orderType() === 'to-go') return '🛍 PARA LLEVAR';
     return (item.destino_entrega ?? 'mesa') === 'mesa' ? '🍽 MESA' : '🛍 PARA LLEVAR';
@@ -568,13 +586,25 @@ export class CartPanelComponent {
 
   itemDestinationActionLabel(item: CartItem): string {
     const varias = item.cantidad > 1;
-    return (item.destino_entrega ?? 'mesa') === 'mesa'
+    const destino = item.destino_entrega ?? (this.orderType() === 'dine-in' ? 'mesa' : this.orderType() === 'delivery' ? 'delivery' : 'llevar');
+    if (destino === 'mesa') return `→ Llevar${varias ? ' 1' : ''}`;
+    if (destino === 'llevar') return `→ Delivery${varias ? ' 1' : ''}`;
+    if (destino === 'delivery') return `→ Mesa${varias ? ' 1' : ''}`;
+    if (destino === 'mesa' && this.orderType() === 'delivery') return `→ Delivery${varias ? ' 1' : ''}`;
+    return destino === 'mesa'
       ? `→ Llevar${varias ? ' 1' : ''}`
       : `→ Mesa${varias ? ' 1' : ''}`;
   }
 
   itemDestinationActionTitle(item: CartItem): string {
-    return (item.destino_entrega ?? 'mesa') === 'mesa'
+    const destino = item.destino_entrega ?? (this.orderType() === 'dine-in' ? 'mesa' : this.orderType() === 'delivery' ? 'delivery' : 'llevar');
+    if (destino === 'mesa') return 'Mover una unidad de este producto a Para llevar';
+    if (destino === 'llevar') return 'Mover una unidad de este producto a Delivery';
+    if (destino === 'delivery') return 'Mover una unidad de este producto a Mesa';
+    if (destino === 'mesa' && this.orderType() === 'delivery') {
+      return 'Mover una unidad de este producto a Delivery';
+    }
+    return destino === 'mesa'
       ? 'Mover una unidad de este producto a Para llevar'
       : 'Mover una unidad de este producto a Mesa';
   }
@@ -808,16 +838,57 @@ export class CartPanelComponent {
     return (item.precio_unitario + modificadoresExtra) * item.cantidad;
   }
 
-  canIncreaseQuantity(item: CartItem): boolean {
-    if (this.isProcessing()) {
-      return false;
-    }
+  getDiscountConfig(item: CartItem) {
+    return this.selectedCliente()?.descuentos?.find(descuento =>
+      descuento.activo !== false && Number(descuento.producto_id) === Number(item.producto.id));
+  }
 
-    if (item.producto?.maneja_stock) {
-      const availableStock = this.stockByProductId()[item.producto.id];
-      if (typeof availableStock !== 'number' || availableStock <= 0 || item.cantidad >= availableStock) return false;
-    }
-    return !this.getModifierStockProblem(item, item.cantidad + 1);
+  getItemDiscount(item: CartItem): number {
+    const descuentoUnitario = this.unitDiscountByItemId()[item.id];
+    if (descuentoUnitario != null) return descuentoUnitario * item.cantidad;
+    const regla = this.getDiscountConfig(item);
+    if (!regla) return 0;
+    const tipo = item.descuento_tipo ?? regla.tipo;
+    const valor = Number(item.descuento_valor ?? regla.valor);
+    const precio = Number(item.precio_unitario);
+    return Math.min(precio, tipo === 'porcentaje' ? Math.round(precio * Math.min(valor, 100)) / 100 : valor) * item.cantidad;
+  }
+
+  getItemUnitDiscount(item: CartItem): number {
+    return item.cantidad > 0 ? this.getItemDiscount(item) / item.cantidad : 0;
+  }
+
+  getDiscountedUnitPrice(item: CartItem): number {
+    return Math.max(0, Number(item.precio_unitario) - this.getItemUnitDiscount(item));
+  }
+
+  getItemTotalAfterDiscount(item: CartItem): number {
+    return Math.max(0, this.getItemSubtotal(item) - this.getItemDiscount(item));
+  }
+
+  getDiscountValue(item: CartItem): number {
+    return Number(item.descuento_valor ?? (this.unitDiscountByItemId()[item.id] === 0 ? 0 : this.getDiscountConfig(item)?.valor) ?? 0);
+  }
+
+  changeItemDiscount(item: CartItem, tipo: 'porcentaje' | 'monto', rawValue: string, input?: HTMLInputElement): void {
+    const parsed = Number(rawValue);
+    const valor = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+    const limite = tipo === 'porcentaje' ? 100 : Number(item.precio_unitario);
+    const valorLimitado = Math.min(limite, valor);
+    if (input && valorLimitado !== parsed) input.value = valorLimitado.toString();
+    this.itemDiscountChanged.emit({ itemId: item.id, tipo, valor: valorLimitado });
+  }
+
+  canIncreaseQuantity(item: CartItem): boolean {
+    return !this.isProcessing() && !this.getIncreaseStockProblem(item);
+  }
+
+  private getProductStockProblem(item: CartItem, adicionales = 0): string | null {
+    if (!item.producto.maneja_stock) return null;
+    const disponibles = this.stockByProductId()[item.producto.id] ?? item.producto.stock_disponible ?? item.producto.stock;
+    if (disponibles == null) return adicionales ? `No se pudo verificar el stock de ${item.producto.nombre}.` : null;
+    const necesarias = (this.cantidadPorProducto()[item.producto.id] ?? item.cantidad) + adicionales;
+    return necesarias > disponibles ? `Stock insuficiente: necesita ${necesarias}, hay ${disponibles}.` : null;
   }
 
   private productModifierOptions(producto: Producto): ModificadorOpcion[] {
@@ -888,8 +959,7 @@ export class CartPanelComponent {
   }
 
   private getIncreaseStockProblem(item: CartItem): string | null {
-    if (item.producto?.maneja_stock && item.cantidad >= (this.stockByProductId()[item.producto.id] ?? 0)) return `No hay más stock de ${item.producto.nombre}.`;
-    return this.getModifierStockProblem(item, item.cantidad + 1);
+    return this.getProductStockProblem(item, 1) ?? this.getModifierStockProblem(item, item.cantidad + 1);
   }
 
   hasProductModifiers(item: CartItem): boolean {
@@ -953,25 +1023,19 @@ export class CartPanelComponent {
     this.reservationTime.set(nextTime);
     this.reservationDate.set(dateValue);
     this.emitReservationDateTime();
-    this.showDesktopReservationEditor.set(false);
+    this.reservationEditorOpen.set(false);
   }
 
-  toggleReservationControls(): void {
-    if (this.showReservationControls()) {
-      return;
+  openReservationEditor(): void {
+    if (!this.showReservationControls()) {
+      this.showReservationControls.set(true);
+      if (!this.hasReservationSummary()) {
+        this.addMinutesToReservationDate(20);
+      } else {
+        this.emitReservationDateTime();
+      }
     }
-
-    this.showReservationControls.set(true);
-    this.showDesktopReservationEditor.set(true);
-    if (!this.reservationDate() || !this.reservationTime()) {
-      this.addMinutesToReservationDate(20);
-      return;
-    }
-    this.emitReservationDateTime();
-  }
-
-  toggleDesktopReservationEditor(): void {
-    this.showDesktopReservationEditor.update(open => !open);
+    this.reservationEditorOpen.set(true);
   }
 
   confirmClearReservation(): void {
@@ -983,7 +1047,7 @@ export class CartPanelComponent {
     }).subscribe(confirmed => {
       if (!confirmed) return;
       this.showReservationControls.set(false);
-      this.showDesktopReservationEditor.set(false);
+      this.reservationEditorOpen.set(false);
       this.reservationDate.set(null);
       this.reservationTime.set(null);
       this.emitReservationDateTime();
@@ -994,6 +1058,16 @@ export class CartPanelComponent {
     return Boolean(this.reservationDate() && this.reservationTime());
   }
 
+  reservationArrivalTimeLabel(): string {
+    const value=this.reservationTime();if(!value)return '';
+    const [hours,minutes]=value.split(':');const hour=Number(hours);
+    return (hour%12 || 12)+':'+minutes+' '+(hour<12 ? 'a. m.' : 'p. m.');
+  }
+  reservationArrivalDateLabel(): string {
+    const value=this.reservationDate();if(!value)return '';
+    const date=new Date(value+'T12:00:00');
+    return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('es-BO',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).format(date) : value;
+  }
   getReservationSummaryText(): string {
     const dateValue = this.reservationDate();
     const timeValue = this.reservationTime();
@@ -1259,6 +1333,7 @@ export class CartPanelComponent {
 
   // ================= CLIENTE =================
   onSearchCliente(query: string): void {
+    query = query.toLocaleUpperCase('es');
     this.searchQuery.set(query.trim());
     this.selectedSearchResultIndex.set(-1);
     if (!query.trim()) {
@@ -1418,6 +1493,8 @@ export class CartPanelComponent {
     item = grupo ?? item;
     this.modifierGroupIds = (grupo?.lineas ?? [item]).map(linea => linea.id);
     this.modifierModalItem.set(item);
+    this.reorderingModifierGroups.set(false);
+    this.loadModifierGroupOrder(item.producto.id);
     this.selectedCombinationId.set(item.combinacion_id ?? this.findMatchingCombination(item.producto, item.modificadores || [])?.id ?? null);
     this.confirmedDraftModifiers = (item.modificadores || []).map(mod => ({ ...mod }));
     this.queuedDraftModifiers = null;
@@ -1471,10 +1548,9 @@ export class CartPanelComponent {
     if (itemId != null) this.modifierModalClosed.emit({ itemId, completed });
   }
 
-  // getModifierGroups(producto: Producto): ModificadorEstructurado[] {
-  //   console.log('Producto:', producto);
-  //   return producto?.modificadores || [];
-  // }
+  readonly reorderingModifierGroups = signal(false);
+  private readonly modifierGroupOrder = signal<number[]>([]);
+
   modifierGroups = computed<ModificadorEstructurado[]>(() => {
     const item = this.modifierModalItem();
     const groups = ((item?.producto as any)?.modificadores || (item?.producto as any)?.modificadores_estructurados || []) as ModificadorEstructurado[];
@@ -1486,6 +1562,36 @@ export class CartPanelComponent {
       }))
       .filter((group) => (group.opciones || []).length > 0 || !!group.cantidad_requerida || group.requerido);
   });
+
+  readonly displayedModifierGroups = computed(() => {
+    const groups = this.modifierGroups();
+    const order = this.modifierGroupOrder();
+    if (!order.length) return groups;
+    const rank = new Map(order.map((id, index) => [id, index]));
+    return [...groups].sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length));
+  });
+
+  private loadModifierGroupOrder(productId: number): void {
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(`tonito-pos-modifier-order-v1:${productId}`) ?? 'null');
+      this.modifierGroupOrder.set(Array.isArray(stored) ? stored.filter(id => Number.isSafeInteger(id)) : []);
+    } catch {
+      this.modifierGroupOrder.set([]);
+    }
+  }
+
+  moveModifierGroup(from: number, to: number): void {
+    const product = this.modifierModalItem()?.producto;
+    const ids = this.displayedModifierGroups().map(group => group.id);
+    if (!product || from === to || from < 0 || to < 0 || from >= ids.length || to >= ids.length) return;
+    moveItemInArray(ids, from, to);
+    this.modifierGroupOrder.set(ids);
+    try {
+      localStorage.setItem(`tonito-pos-modifier-order-v1:${product.id}`, JSON.stringify(ids));
+    } catch {
+      this.toastr.warning('No se pudo guardar el orden para las próximas ventas.');
+    }
+  }
 
   modifierCombinations = computed<ProductoCombinacion[]>(() =>
     (this.modifierModalItem()?.producto.combinaciones ?? []).filter(combinacion => combinacion.activo)
@@ -1838,6 +1944,7 @@ export class CartPanelComponent {
   }
 
   setItemNote(itemId: number, note: string): void {
+    note = note.toLocaleUpperCase('es');
     const newNotes = new Map(this.itemNotes());
     if (note.trim()) {
       newNotes.set(itemId, note);
@@ -1847,6 +1954,25 @@ export class CartPanelComponent {
     this.itemNotes.set(newNotes);
     const grupo = this.itemsVisuales().find(item => item.id === itemId);
     for (const linea of grupo?.lineas ?? []) this.itemNoteChanged.emit({ itemId: linea.id, nota: note.trim() });
+  }
+
+  uppercaseCartInput(event: Event): string {
+    const field = event.target as HTMLInputElement | HTMLTextAreaElement;
+    // Esperar a que termine la composición para no interrumpir teclados con acentos.
+    if ((event as InputEvent).isComposing) return field.value;
+    const original = field.value;
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+    const direction = field.selectionDirection ?? undefined;
+    const uppercase = original.toLocaleUpperCase('es');
+    if (uppercase !== original) {
+      field.value = uppercase;
+      if (start !== null && end !== null) {
+        field.setSelectionRange(original.slice(0, start).toLocaleUpperCase('es').length,
+          original.slice(0, end).toLocaleUpperCase('es').length, direction);
+      }
+    }
+    return uppercase;
   }
 
   onOrderDateChange(value: string): void {
@@ -1884,7 +2010,7 @@ export class CartPanelComponent {
     this.reservationTime.set(timeValue);
     this.emitReservationDateTime();
     if (this.reservationDate() && timeValue) {
-      this.showDesktopReservationEditor.set(false);
+      this.reservationEditorOpen.set(false);
     }
   }
 

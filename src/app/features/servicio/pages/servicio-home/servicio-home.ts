@@ -1,3 +1,11 @@
+import { ServiceStationQueue } from '../../components/service-station-queue/service-station-queue';
+import type { ServicioColaEstacion } from '../../services/servicio-service';
+import { ServiceFortressFrame } from '../../components/service-fortress-frame/service-fortress-frame';
+import { nivelVisualLogro } from '../../components/service-achievements/service-achievement-appearance';
+import { ServiceAchievements } from '../../components/service-achievements/service-achievements';
+import type { ServicioLogrosResumen } from '../../services/servicio-service';
+import { ServiceProductImage } from '../../components/service-product-image/service-product-image';
+import { connectivityFailure } from '../../../../core/services/connection-state';
 import { MesasModalComponent } from '../../../pos/components/mesas-modal/mesas-modal';
 import { Mesa } from '../../../pos/services/pos-service';
 import { CommonModule } from '@angular/common';
@@ -8,7 +16,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { AuthService } from '../../../../core/services/auth-service';
 import { ReverbService } from '../../../../core/services/reverb-service';
-import { AutorizadorCancelacion, OrdenServicioDetalle, OrdenServicioResumen, ServicioDetalle, ServicioFicha, ServicioService, ServicioSesion, ServicioTablero, SolicitudPreorden } from '../../services/servicio-service';
+import { ServicioAyuda, AutorizadorCancelacion, OrdenServicioDetalle, OrdenServicioResumen, ServicioDetalle, ServicioFicha, ServicioService, ServicioSesion, ServicioTablero, SolicitudPreorden } from '../../services/servicio-service';
 import { Button } from '../../../../shared/components/button/button';
 import { InputForm } from '../../../../shared/components/input-form/input-form';
 import { Modal } from '../../../../shared/components/modal/modal';
@@ -23,8 +31,14 @@ import { modifierColorStyle } from '../../../../core/utils/modifier-color';
 import { SwPush } from '@angular/service-worker';
 import { esProductoSalidaInmediata } from '../../../../core/utils/assistant-priority';
 
+export function preordenLlegadaVencida(ficha: ServicioFicha, ahora: number): boolean {
+  const hora = new Date(ficha.fecha_programada || '').getTime();
+  return ficha.tipo_orden !== 'delivery' && ficha.estado_preorden === 'programada' && ficha.estado !== 'cancelado' && Number.isFinite(hora) && hora <= ahora;
+}
+
 interface Mesero { id: number; name: string; }
 interface GrupoDetalleServicio {
+  imagenUrl?: string | null;
   clave: string;
   categoria: string;
   inicioCategoria?: boolean;
@@ -151,9 +165,9 @@ export function seleccionarOfertaAsistenteMesero(
 
 @Component({
   selector: 'app-servicio-home',
-  imports: [RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
+  imports: [ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
   templateUrl: './servicio-home.html',
-  styleUrls: ['./servicio-home.css', './servicio-theme.css', './servicio-assistant.css', './servicio-tickets-redesign.css']
+  styleUrls: ['./servicio-home.css', './servicio-theme.css', './servicio-assistant.css', './servicio-tickets-redesign.css', './servicio-minimal.css', './servicio-header-modern.css', './servicio-ticket-modern.css', './servicio-preordenes.css', './servicio-dark-palette.css', './servicio-actions-modern.css', './servicio-text-size.css', './servicio-product-images.css', './servicio-fortress.css', './servicio-station-queue.css', './servicio-performance.css', './servicio-ayudar.css']
 })
 export class ServicioHome implements OnInit, OnDestroy {
   readonly modifierColorStyle = modifierColorStyle;
@@ -198,6 +212,34 @@ export class ServicioHome implements OnInit, OnDestroy {
   sesiones = signal<ServicioSesion[]>([]);
   sesionSeleccionada = signal<ServicioSesion | null>(null);
   disponibles = signal<ServicioFicha[]>([]);
+  colasEstaciones = signal<ServicioColaEstacion[]>([]);
+  fichaColaSeleccionada = signal<string | null>(null);
+  estacionColaSeleccionada = signal<number | null>(null);
+  readonly posicionesCola = computed(() => {
+    const map = new Map<string, { estacion: ServicioColaEstacion; posicion: number | null; bloqueada: boolean }[]>();
+    for(const estacion of this.colasEstaciones()) for(const fila of [...estacion.pendientes,...estacion.terminadas]) {
+      const filas=map.get(fila.ficha_clave) ?? [];
+      filas.push({estacion,posicion:fila.posicion,bloqueada:fila.espera_otra_estacion});map.set(fila.ficha_clave,filas);
+    }
+    return map;
+  });
+  cerrarColaEstacion(): void {
+    this.estacionColaSeleccionada.set(null);
+    this.fichaColaSeleccionada.set(null);
+  }
+  abrirColaEstacion(id: number, ficha?: ServicioFicha): void {
+    if(ficha) this.fichaColaSeleccionada.set(this.claveFicha(ficha));
+    if(this.estacionColaSeleccionada()===null) this.cargar(false);
+    this.estacionColaSeleccionada.set(id);
+  }
+  private retirarFichaDeColas(ordenId: number, destino?: string | null): void {
+    const conservar = (fila: {orden_id:number;destino_entrega:string}) => fila.orden_id!==ordenId || (!!destino && fila.destino_entrega!==destino);
+    this.colasEstaciones.update(colas=>colas.map(cola=>({...cola,
+      pendientes:cola.pendientes.filter(conservar).map((fila,i)=>({...fila,posicion:i+1})),
+      terminadas:cola.terminadas.filter(conservar)
+    })));
+  }
+  posicionesFicha(ficha: ServicioFicha) { return this.posicionesCola().get(this.claveFicha(ficha)) ?? []; }
   misFichas = signal<ServicioFicha[]>([]);
   salidaInmediataFichaId = signal<number | null>(null);
   colaAsistenteServicio = computed(() => this.sesionSeleccionada()
@@ -219,7 +261,7 @@ export class ServicioHome implements OnInit, OnDestroy {
       || this.buscarOrdenAbierto() || this.buscadorColaboracionAbierto() || this.selectorProductoAbierto() || this.confirmarCierre()
       || !!this.fichaALiberar() || !!this.fichaUbicacion() || !!this.fichaAcciones() || this.seleccionMesaAbierta()
       || !!this.fichaACancelar()
-      || this.salidaInmediataFichaId() !== null || this.accionesRapidasAbiertas();
+      || this.salidaInmediataFichaId() !== null || this.accionesRapidasAbiertas() || this.estacionColaSeleccionada() !== null;
     if (!this.confirmacionesAsistenteActivas || !this.esMesero() || !sesion
       || this.fechaTablero() !== this.fechaHoy || this.loading() || interfazOcupada) return null;
     return seleccionarOfertaAsistenteMesero(
@@ -298,7 +340,29 @@ export class ServicioHome implements OnInit, OnDestroy {
   misEntregadas = signal<ServicioFicha[]>([]);
   viendoEntregadas = signal(false);
   viendoTodas = signal(false);
+  viendoAyuda = signal(false);
   todasFichas = signal<ServicioFicha[]>([]);
+  readonly fichasParaAyudar = computed(() => {
+    const usuarioId = this.sesionSeleccionada()?.user.id;
+    if (!usuarioId) return [];
+    return this.todasFichas().filter(ficha => !!ficha.mesero_id && ficha.mesero_id !== usuarioId && ficha.estado !== 'entregado' && ficha.estado !== 'cancelado' && !ficha.bloqueada);
+  });
+
+  abrirAyuda(): void {
+    this.viendoTodas.set(false);
+    this.viendoEntregadas.set(false);
+    this.viendoAyuda.set(true);
+    this.cargar(false);
+  }
+
+  puedeMarcarAyuda(ficha: ServicioFicha, detalle: ServicioDetalle): boolean {
+    const usuarioId = this.sesionSeleccionada()?.user.id;
+    if (!usuarioId || ficha.mesero_id === usuarioId || ficha.estado === 'entregado' || ficha.estado === 'cancelado') return false;
+    if (detalle.servido) return detalle.entregado_por_id === usuarioId;
+    if (detalle.llevando_por_id && detalle.llevando_por_id !== usuarioId) return false;
+    return true;
+  }
+
   filtroTodas = signal('');
   filtroTipoTodas = signal<'todos' | 'delivery'>('todos');
   filtroEstadoDelivery = signal<'todos' | 'pendientes' | 'entregados'>('todos');
@@ -311,13 +375,50 @@ export class ServicioHome implements OnInit, OnDestroy {
       if (this.filtroEstadoDelivery() === 'pendientes' && ficha.estado === 'entregado') return false;
       if (this.filtroEstadoDelivery() === 'entregados' && ficha.estado !== 'entregado') return false;
       if (this.filtroEntregador() === 'mios' && (!usuarioId || !(ficha.entregado_por_ids ?? []).includes(usuarioId))) return false;
+      if (!consulta) return true;
       const texto = [ficha.numero_orden, ficha.mesa, ficha.cliente, ficha.mesero, ...(ficha.entregado_por_nombres ?? [])]
         .join(' ').toLocaleLowerCase();
-      return !consulta || texto.includes(consulta);
+      return texto.includes(consulta);
     });
+  });
+  private readonly paginaHistorial = signal(1);
+  readonly historialVisible = computed(() => {
+    const fichas = this.viendoTodas() ? this.todasFiltradas() : this.misEntregadas();
+    const porPagina = 12;
+    const paginas = Math.max(1, Math.ceil(fichas.length / porPagina));
+    const pagina = Math.min(this.paginaHistorial(), paginas);
+    const inicio = (pagina - 1) * porPagina;
+    const fin = Math.min(inicio + porPagina, fichas.length);
+    return { pagina, paginas, desde: inicio + 1, hasta: fin, total: fichas.length, fichas: fichas.slice(inicio, fin) };
   });
   preordenesProgramadas = signal<ServicioFicha[]>([]);
   preordenesAbiertas = signal(false);
+  readonly preordenesAsignadas = signal<ServicioFicha[]>([]);
+  readonly misPreordenesPendientes = computed(() => {
+    const id = this.sesionSeleccionada()?.user.id;
+    return this.preordenesAsignadas().filter(f => f.mesero_id === id && f.estado_preorden === 'programada' && this.fechaLocal(new Date(f.fecha_programada || '')) === this.fechaHoy)
+      .sort((a,b) => new Date(a.fecha_programada || '').getTime() - new Date(b.fecha_programada || '').getTime());
+  });
+  readonly preordenesDesplegadas = signal<Set<number>>(new Set());
+  readonly preordenConfirmar = signal<ServicioFicha | null>(null);
+  readonly avisoLlegada = signal<ServicioFicha[]>([]);
+  private readonly avisosLlegadaVistos = this.leerAvisosLlegada();
+  private readonly revisarLlegadasAlVolver = () => {
+    this.revisarAvisosLlegada();
+    this.sincronizarTableroRespaldo();
+  };
+  private readonly recuperarWebsocket = () => this.sincronizarTableroRespaldo();
+
+  private sincronizarTableroRespaldo(): void {
+    if (this.destruido || this.cerrandoSesion || document.visibilityState !== 'visible'
+      || !navigator.onLine || !this.sesionSeleccionada() || this.procesando()
+      || this.confirmacionesPendientes().size || (this.cargaSub && !this.cargaSub.closed)) return;
+    this.cargar(false);
+  }
+  private readonly cambiosLlegadas = effect(() => {
+    this.relojOfertas(); this.preordenesAsignadas(); this.sesionSeleccionada(); this.fechaTablero();
+    untracked(() => this.revisarAvisosLlegada());
+  });
   solicitudes = signal<SolicitudPreorden[]>([]);
   solicitudesVencidas = signal<SolicitudPreorden[]>([]);
   solicitudesAbiertas = signal(false);
@@ -398,6 +499,10 @@ export class ServicioHome implements OnInit, OnDestroy {
   private reservaTimer?: ReturnType<typeof setInterval>;
   private ofertaTimer?: ReturnType<typeof setInterval>;
   private actividadTimer?: ReturnType<typeof setInterval>;
+  private conciliacionTimer?: ReturnType<typeof setInterval>;
+  private recargaTableroTimer?: ReturnType<typeof setTimeout>;
+  private static readonly gruposPorDetalles = new WeakMap<ServicioFicha['detalles'], GrupoDetalleServicio[]>();
+  readonly modoLigero = signal(this.leerModoLigero());
   private catalogoSecuencia = 0;
   private destruido = false;
   readonly fechaHoy = this.fechaLocal(new Date());
@@ -419,14 +524,15 @@ export class ServicioHome implements OnInit, OnDestroy {
     );
   });
   preordenesEsperandoCliente = computed(() => this.preordenesProgramadas()
-    .filter(ficha => ficha.tipo_orden !== 'delivery' && ficha.preorden_proxima));
+    .filter(ficha => ficha.tipo_orden !== 'delivery' && this.esPreordenProxima(ficha)));
   hayPreordenSinLlegar = computed(() => this.preordenesEsperandoCliente()
-    .some(ficha => ficha.preorden_cliente_no_llego));
+    .some(ficha => this.estaVencidaPreorden(ficha)));
   pin = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/^\d{4,6}$/)] });
   private subs: Subscription[] = [];
   private cargaSub?: Subscription;
   private sesionPrincipal?: ServicioSesion;
   private cerrandoSesion = false;
+  private salidaSoloDispositivo = false;
   private sesiones401Notificadas = new Set<string>();
   private actualizacionesLocales = new Map<number, { cantidad: number; fecha: number }>();
   private readonly consultaOrdenCambios = new Subject<string>();
@@ -441,6 +547,16 @@ export class ServicioHome implements OnInit, OnDestroy {
   meseroDisponible = signal(true);
   ocupadoHasta = signal<number | null>(null);
   cambiandoDisponibilidad = signal(false);
+  notificacionesAbiertas = signal(false);
+  ayudasPendientes = signal<ServicioAyuda[]>([]);
+  logros = signal<ServicioLogrosResumen | null>(null);
+  readonly nivelLogros = computed(() => {
+    const logros=this.logros();
+    if(!this.configuracion.modoLogrosHabilitado() || !logros || logros.usuario_id!==this.sesionSeleccionada()?.user.id || logros.fecha!==this.fechaTablero())return 0;
+    if (logros.fecha < (logros.habilitado_desde ?? '2026-11-18')) return 0;
+    return nivelVisualLogro(logros.metas.filter(meta=>(logros.puntos ?? logros.fichas_cerradas)>=meta.cantidad).at(-1));
+  });
+  tamanoTexto = signal<'normal' | 'large' | 'largest'>(this.leerTamanoTexto());
   accionesRapidasAbiertas = signal(false);
   accionesRapidasY = signal(this.leerPosicionAccionesRapidas());
   private inicioArrastreAccionesRapidasY: number | null = null;
@@ -466,6 +582,7 @@ export class ServicioHome implements OnInit, OnDestroy {
       void contexto.resume().then(() => {
         this.contextoAvisos = contexto;
         this.avisosSonorosHabilitados = contexto.state === 'running';
+        if (this.avisoLlegada().length) this.reproducirAvisoSolicitud();
       }).catch(() => void contexto.close());
     } catch { /* El toaster continúa visible si el dispositivo no admite audio. */ }
   };
@@ -498,6 +615,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   private encolarReserva(demanda: NonNullable<ServicioHome['reservaPendiente']>): void {
+    if (this.salidaSoloDispositivo) return;
     this.reservaPendiente = demanda;
     if (this.reservando()) return;
     this.enviarReserva();
@@ -525,7 +643,12 @@ export class ServicioHome implements OnInit, OnDestroy {
     });
   }
 
+  private readonly reconnectBoard = () => { this.cargar(false); this.cargarSolicitudes(); };
+
   ngOnInit(): void {
+    window.addEventListener('tonito:reconnected', this.reconnectBoard);
+    window.addEventListener('tonito:websocket-connected', this.recuperarWebsocket);
+    this.conciliacionTimer = setInterval(() => this.sincronizarTableroRespaldo(), 15000);
     const fichaNotificada = Number(this.route.snapshot.queryParamMap.get('ficha'));
     this.fichaDesdeNotificacion = Number.isFinite(fichaNotificada) && fichaNotificada > 0 ? fichaNotificada : null;
     this.ofertaTimer = setInterval(() => {
@@ -543,6 +666,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.actividadTimer = setInterval(() => this.registrarActividadServicio(), 30000);
     this.themeService.initialize();
     this.configuracion.cargar().subscribe({ error: () => undefined });
+    document.addEventListener('visibilitychange', this.revisarLlegadasAlVolver);
     document.addEventListener('pointerdown', this.habilitarAvisosSonoros, { once: true });
     document.addEventListener('keydown', this.habilitarAvisosSonoros, { once: true });
     if (this.swPush.isEnabled) {
@@ -597,6 +721,9 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    window.removeEventListener('tonito:reconnected', this.reconnectBoard);
+    window.removeEventListener('tonito:websocket-connected', this.recuperarWebsocket);
+    if (this.conciliacionTimer) clearInterval(this.conciliacionTimer);
     this.destruido = true;
     if (this.reservaTimer) clearInterval(this.reservaTimer);
     if (this.ofertaTimer) clearInterval(this.ofertaTimer);
@@ -607,6 +734,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.consultaOrdenSub?.unsubscribe();
     this.pushSubscriptionListener?.unsubscribe();
     this.detenerActividadAutomatica();
+    document.removeEventListener('visibilitychange', this.revisarLlegadasAlVolver);
     document.removeEventListener('pointerdown', this.habilitarAvisosSonoros);
     document.removeEventListener('keydown', this.habilitarAvisosSonoros);
     void this.contextoAvisos?.close();
@@ -745,6 +873,19 @@ export class ServicioHome implements OnInit, OnDestroy {
   tomarPedidoLlamada(): void {
     this.accionesRapidasAbiertas.set(false);
     this.router.navigate(['/preordenes/nueva'], { queryParams: { origen: 'llamada' } });
+  }
+
+  salirSoloDeEsteDispositivo(): void {
+    if (this.procesando()) return;
+    this.salidaSoloDispositivo = true;
+    this.cerrandoSesion = true;
+    this.detenerActividadAutomatica();
+    this.menuUsuarioAbierto.set(false);
+    this.confirmarCierre.set(false);
+    this.sesiones.set([]);
+    this.sesionSeleccionada.set(null);
+    this.limpiarTablero();
+    this.auth.salirSoloDeEsteDispositivo();
   }
 
   cerrarSesionAplicacion(): void {
@@ -940,20 +1081,67 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   activarPreorden(ficha: ServicioFicha): void {
     if (!this.sesionSeleccionada()) { this.toastr.warning('Selecciona una sesión de Mesero.'); return; }
-    this.procesando.set(`activar-preorden-${ficha.id}`);
+    if (this.procesando()) return;
+    if (ficha.tipo_orden === 'delivery') { this.toastr.info('El delivery se activa automáticamente tres minutos antes.'); return; }
+    this.preordenConfirmar.set(ficha);
+  }
+
+  cancelarLlegadaPreorden(): void { if (!this.procesando()) this.preordenConfirmar.set(null); }
+
+  confirmarLlegadaPreorden(): void {
+    const ficha = this.preordenConfirmar();
+    if (!ficha || !this.sesionSeleccionada() || this.procesando()) return;
+    this.procesando.set('activar-preorden-' + ficha.id);
     this.servicio.activarPreorden(ficha.id, this.sesionSeleccionada()?.token).subscribe({
       next: () => {
-        this.preordenesProgramadas.update(preordenes => preordenes.filter(item => item.id !== ficha.id));
-        this.procesando.set(null);
-        this.toastr.success(`Llegada confirmada para la preorden #${ficha.numero_orden}.`);
+        this.preordenesProgramadas.update(items => items.filter(item => item.id !== ficha.id));
+        this.preordenesAsignadas.update(items => items.filter(item => item.id !== ficha.id));
+        this.avisoLlegada.update(items => items.filter(item => item.id !== ficha.id));
+        this.preordenConfirmar.set(null); this.procesando.set(null);
+        this.toastr.success('Llegada confirmada para la preorden #' + ficha.numero_orden + '.');
         this.cargar(false);
       },
       error: error => {
-        this.procesando.set(null);
-        this.toastr.error(error?.error?.message || 'No se pudo activar la preorden.');
+        this.preordenConfirmar.set(null); this.procesando.set(null);
+        if (error?.status === 409) this.toastr.info('Otro mesero ya confirmó la llegada. Se actualizará la ficha.');
+        else this.toastr.error(error?.error?.message || 'No se pudo activar la preorden.');
         this.cargar(false);
       },
     });
+  }
+
+  estaVencidaPreorden(ficha: ServicioFicha): boolean { return preordenLlegadaVencida(ficha, this.relojOfertas()); }
+  esPreordenProxima(ficha: ServicioFicha): boolean {
+    const date = new Date(ficha.fecha_programada || '').getTime();
+    return ficha.tipo_orden !== 'delivery' && Number.isFinite(date) && date <= this.relojOfertas() + 5 * 60_000;
+  }
+  alternarPreorden(ficha: ServicioFicha): void {
+    this.preordenesDesplegadas.update(current => { const next = new Set(current); if (next.has(ficha.id)) next.delete(ficha.id); else next.add(ficha.id); return next; });
+  }
+  cerrarAvisoLlegada(): void { this.avisoLlegada.set([]); }
+  revisarFichasPreorden(): void {
+    const fichas = this.avisoLlegada();
+    this.preordenesDesplegadas.update(ids => new Set([...ids, ...fichas.map(f => f.id)]));
+    this.avisoLlegada.set([]);
+    this.viendoAyuda.set(false); this.viendoTodas.set(false); this.viendoEntregadas.set(false);
+    requestAnimationFrame(() => document.getElementById('mis-preordenes-pendientes')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+  private claveAvisoLlegada(ficha: ServicioFicha): string { return this.sesionSeleccionada()?.user.id + ':' + ficha.id + ':' + new Date(ficha.fecha_programada || '').getTime(); }
+  private leerAvisosLlegada(): Set<string> {
+    try { const saved = JSON.parse(localStorage.getItem('servicio_preorden_llegada_avisos_v1') || '[]'); return new Set(Array.isArray(saved) ? saved.filter(v => typeof v === 'string') : []); }
+    catch { return new Set(); }
+  }
+  private revisarAvisosLlegada(): void {
+    const vencidas = this.misPreordenesPendientes().filter(f => preordenLlegadaVencida(f, Date.now()));
+    this.avisoLlegada.update(items => items.filter(f => vencidas.some(v => v.id === f.id && v.fecha_programada === f.fecha_programada)));
+    if (document.visibilityState !== 'visible' || !this.sesionSeleccionada() || this.fechaTablero() !== this.fechaHoy
+      || this.avisoLlegada().length || this.preordenConfirmar() || this.procesando() || this.preordenesAbiertas() || this.mostrarIngreso() || document.querySelector('.modal-overlay,.cdk-overlay-pane')) return;
+    const nuevas = vencidas.filter(f => !this.avisosLlegadaVistos.has(this.claveAvisoLlegada(f)));
+    if (!nuevas.length) return;
+    for (const ficha of nuevas) this.avisosLlegadaVistos.add(this.claveAvisoLlegada(ficha));
+    try { localStorage.setItem('servicio_preorden_llegada_avisos_v1', JSON.stringify([...this.avisosLlegadaVistos].slice(-300))); } catch { /* El aviso sigue disponible en memoria. */ }
+    this.avisoLlegada.set(nuevas);
+    this.reproducirAvisoSolicitud();
   }
 
   buscarOrdenes(): void {
@@ -1203,6 +1391,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   cargar(mostrarCarga = true): void {
+    this.cancelarRecargaTablero();
     if (this.cerrandoSesion || (!this.sesionSeleccionada() && this.esAccesoPrincipal())) return;
     if (mostrarCarga) this.loading.set(true);
     const sesion = this.sesionSeleccionada();
@@ -1210,21 +1399,30 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.cargaSub = this.servicio.listar(sesion?.token, this.fechaTablero()).subscribe({
       next: tablero => {
         // Una lectura iniciada antes del guardado no debe deshacer el check optimista.
-        const pendientes = new Map([...this.misFichas(), ...this.todasFichas()].flatMap(ficha => ficha.detalles)
-          .filter(detalle => this.confirmacionesPendientes().has(detalle.id)).map(detalle => [detalle.id, detalle]));
-        for (const fichas of [tablero.todas_fichas, tablero.disponibles, tablero.mis_fichas]) {
-          for (const ficha of fichas ?? []) {
-            ficha.detalles = ficha.detalles.map(detalle => pendientes.has(detalle.id)
-              ? { ...detalle, listo: pendientes.get(detalle.id)!.listo, servido: pendientes.get(detalle.id)!.servido } : detalle);
-            ficha.listos = ficha.detalles.filter(detalle => detalle.listo).length;
-            ficha.todo_listo = ficha.detalles.length > 0 && ficha.detalles.every(detalle => detalle.listo);
+        const confirmaciones = this.confirmacionesPendientes();
+        if (confirmaciones.size) {
+          const pendientes = new Map([...this.misFichas(), ...this.todasFichas()].flatMap(ficha => ficha.detalles)
+            .filter(detalle => confirmaciones.has(detalle.id)).map(detalle => [detalle.id, detalle]));
+          for (const fichas of [tablero.todas_fichas, tablero.disponibles, tablero.mis_fichas]) {
+            for (const ficha of fichas ?? []) {
+              if (!ficha.detalles.some(detalle => pendientes.has(detalle.id))) continue;
+              ficha.detalles = ficha.detalles.map(detalle => pendientes.has(detalle.id)
+                ? { ...detalle, listo: pendientes.get(detalle.id)!.listo, servido: pendientes.get(detalle.id)!.servido } : detalle);
+              ficha.listos = ficha.detalles.filter(detalle => detalle.listo).length;
+              ficha.todo_listo = ficha.listos === ficha.detalles.length;
+            }
           }
         }
+        if (typeof tablero.modo_logros_habilitado === 'boolean') this.configuracion.modoLogrosHabilitado.set(tablero.modo_logros_habilitado);
+        this.ayudasPendientes.set((tablero.ayudas_pendientes ?? []).filter(ayuda => ayuda.fecha === this.fechaLocal(new Date())));
+        this.logros.set(tablero.logros ?? null);
+        this.colasEstaciones.set(tablero.cola_estaciones ?? []);
         this.todasFichas.set(this.ordenarPorLlegada(tablero.todas_fichas ?? []));
         this.disponibles.set(this.ordenarPorLlegada(tablero.disponibles ?? []));
         this.misFichas.set(this.ordenarPorLlegada(tablero.mis_fichas ?? []));
         this.misEntregadas.set(tablero.mis_entregadas ?? []);
-        this.preordenesProgramadas.set(tablero.preordenes_programadas ?? []);
+        this.preordenesProgramadas.set((tablero.preordenes_programadas ?? []).filter(f => this.fechaLocal(new Date(f.fecha_programada || '')) === this.fechaHoy));
+        this.preordenesAsignadas.set(tablero.mis_preordenes_programadas ?? (tablero.preordenes_programadas ?? []).filter(f => f.mesero_id === this.sesionSeleccionada()?.user.id));
         if (tablero.disponibilidad) this.aplicarDisponibilidad(tablero.disponibilidad);
         const fichaSalida = this.fichaSalidaInmediataActual();
         if (this.salidaInmediataFichaId() !== null && (!fichaSalida || !this.tieneSalidaInmediataServicio(fichaSalida))) {
@@ -1252,7 +1450,7 @@ export class ServicioHome implements OnInit, OnDestroy {
           }
           return;
         }
-        this.toastr.error(error?.error?.message || 'No se pudo actualizar Servicio.');
+        if (!connectivityFailure(error)) this.toastr.error(error?.error?.message || 'No se pudo actualizar Servicio.');
       }
     });
   }
@@ -1263,6 +1461,13 @@ export class ServicioHome implements OnInit, OnDestroy {
     if (anterior) this.guardarTableroSesion(anterior);
     this.sesiones401Notificadas.delete(sesion.session_id);
     this.sesionSeleccionada.set(sesion);
+    this.reiniciarPaginaHistorial();
+    this.viendoAyuda.set(false);
+    this.notificacionesAbiertas.set(false);
+    this.ayudasPendientes.set([]);
+    this.logros.set(null);
+    this.colasEstaciones.set([]);
+    this.estacionColaSeleccionada.set(null);
     this.meseroDisponible.set(true);
     this.ocupadoHasta.set(null);
     this.avisoFinOcupadoMostrado = false;
@@ -1273,8 +1478,16 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.cargar(false);
   }
 
+  abrirCalendario(input: HTMLInputElement): void {
+    input.focus();
+    try { input.showPicker?.(); } catch { /* El campo sigue disponible para edición por teclado. */ }
+  }
+
   cambiarFechaTablero(value: string): void {
     if (!value) return;
+    this.reiniciarPaginaHistorial();
+    this.colasEstaciones.set([]);
+    this.estacionColaSeleccionada.set(null);
     this.fechaTablero.set(value);
     this.cargar();
   }
@@ -1282,8 +1495,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   volverAHoy(): void {
     const hoy = this.fechaHoy;
     if (this.fechaTablero() === hoy) return;
-    this.fechaTablero.set(hoy);
-    this.cargar();
+    this.cambiarFechaTablero(hoy);
   }
 
   abrirIngreso(): void {
@@ -1494,6 +1706,10 @@ export class ServicioHome implements OnInit, OnDestroy {
     const ficha = [...this.misFichas(), ...this.todasFichas()].find(item => item.detalles.some(detalle => detalle.id === detalleId));
     const detalle = ficha?.detalles.find(item => item.id === detalleId);
     if (!ficha || !detalle || ficha.estado === 'entregado') return;
+    if (this.viendoAyuda() && detalle.servido && !this.puedeMarcarAyuda(ficha, detalle)) {
+      this.toastr.warning('Este producto fue entregado por ' + (detalle.entregado_por || 'otro mesero') + '. En Ayudar solo puedes desmarcar tus propias entregas. El mesero responsable puede corregirlo desde Mis fichas.', 'No puedes desmarcar esta entrega');
+      return;
+    }
     if (servidoMostrado ?? detalle.servido) {
       this.confirmDialog.confirm({
         title: 'Desmarcar producto servido',
@@ -1511,13 +1727,14 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.registrarActualizacionLocal(ficha.id);
     this.actualizarDetalleLocal(detalleId, true, true);
     this.marcarConfirmacionPendiente(detalleId, true);
-    this.servicio.confirmar(detalleId, sesion.token).subscribe({
+    this.servicio.confirmar(detalleId, sesion.token, this.viendoAyuda()).subscribe({
       next: () => {
         this.cargaSub?.unsubscribe();
         this.actualizarDetalleLocal(detalleId, true, true);
         this.marcarConfirmacionPendiente(detalleId, false);
         const sesionActual = this.sesionSeleccionada();
         if (sesionActual) this.guardarTableroSesion(sesionActual);
+        if (this.viendoAyuda()) this.cargar(false);
       },
       error: error => {
         this.descartarActualizacionLocal(ficha.id);
@@ -1648,7 +1865,11 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   agruparDetalles(ficha: ServicioFicha): GrupoDetalleServicio[] {
-    return this.agruparListaDetalles(ficha.detalles, true);
+    const guardados = ServicioHome.gruposPorDetalles.get(ficha.detalles);
+    if (guardados) return guardados;
+    const grupos = this.agruparListaDetalles(ficha.detalles, true);
+    ServicioHome.gruposPorDetalles.set(ficha.detalles, grupos);
+    return grupos;
   }
 
   agruparDetallesOrden(detalles: ServicioFicha['detalles']): GrupoDetalleServicio[] {
@@ -1662,15 +1883,16 @@ export class ServicioHome implements OnInit, OnDestroy {
       const nota = detalle.nota?.trim() || null;
       const precioUnitario = Number(detalle.precio_unitario ?? 0);
       const categoria = detalle.categoria?.trim() || 'Sin categoría';
-      const clave = JSON.stringify([categoria, detalle.producto.trim().toLocaleLowerCase(), precioUnitario.toFixed(2), opciones.map(opcion => opcion.toLocaleLowerCase()), nota?.toLocaleLowerCase() || '', separarPorEstado ? detalle.listo : null, separarPorEstado ? detalle.llevando_por_id : null, separarPorEstado ? detalle.servido : null, separarPorEstado ? detalle.entregado_por : null]);
+      const clave = JSON.stringify([detalle.producto_id ?? null, categoria, detalle.producto.trim().toLocaleLowerCase(), precioUnitario.toFixed(2), opciones.map(opcion => opcion.toLocaleLowerCase()), detalle.opciones_resumen ?? null, nota?.toLocaleLowerCase() || '', separarPorEstado ? detalle.listo : null, separarPorEstado ? detalle.llevando_por_id : null, separarPorEstado ? detalle.servido : null, separarPorEstado ? detalle.entregado_por : null]);
       const grupo: GrupoDetalleServicio = grupos.get(clave) || {
         clave,
         categoria,
         cantidad: 0,
         producto: detalle.producto,
+        imagenUrl: detalle.imagen_url,
         precioUnitario,
         opciones,
-        opcionesEstilo: detalle.opciones_estilo || opciones.map(nombre => ({ nombre })),
+        opcionesEstilo: detalle.opciones_resumen?.map(nombre => ({ nombre })) ?? detalle.opciones_estilo ?? opciones.map(nombre => ({ nombre })),
         nota,
         listo: detalle.listo,
         detalles: [],
@@ -1684,8 +1906,37 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   abrirTodas(): void {
+    if (!this.viendoTodas()) this.reiniciarPaginaHistorial();
+    this.viendoAyuda.set(false);
     this.viendoTodas.set(true);
     this.cargar(false);
+  }
+
+  abrirEntregadas(): void {
+    if (this.viendoTodas() || !this.viendoEntregadas()) this.reiniciarPaginaHistorial();
+    this.viendoTodas.set(false);
+    this.viendoAyuda.set(false);
+    this.viendoEntregadas.set(true);
+  }
+
+  reiniciarPaginaHistorial(): void {
+    this.paginaHistorial.set(1);
+  }
+
+  moverPaginaHistorial(paso: -1 | 1, inicio: HTMLElement): void {
+    const { pagina, paginas } = this.historialVisible();
+    this.paginaHistorial.set(Math.max(1, Math.min(pagina + paso, paginas)));
+    inicio.scrollIntoView({ block: 'start' });
+  }
+
+  resolverAyuda(ayuda: ServicioAyuda, confirmada: boolean): void {
+    const sesion = this.requerirSesion();
+    if (!sesion || this.procesando()) return;
+    this.procesando.set('ayuda-' + ayuda.orden_id);
+    this.servicio.resolverAyuda(ayuda, confirmada, sesion.token).subscribe({
+      next: () => { this.procesando.set(null); this.cargar(false); },
+      error: error => { this.procesando.set(null); this.toastr.warning(error?.error?.message || 'No se pudo resolver la ayuda.'); this.cargar(false); },
+    });
   }
 
   colaborar(detalleId: number, accion: 'llevar' | 'cancelar' | 'entregar'): void {
@@ -1756,7 +2007,24 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   solicitarLiberacion(ficha: ServicioFicha): void { this.fichaALiberar.set(ficha); }
 
-  abrirAccionesFicha(ficha: ServicioFicha): void { this.fichaAcciones.set(ficha); }
+  readonly destinoRapidoAbierto = signal(false);
+  readonly destinoRapido = signal<'mesa' | 'llevar' | 'delivery'>('mesa');
+  abrirAccionesFicha(ficha: ServicioFicha): void {
+    this.destinoRapidoAbierto.set(false);
+    this.destinoRapido.set(ficha.destino_entrega ?? (ficha.tipo_orden === 'delivery' ? 'delivery' : ficha.tipo_orden === 'to-go' ? 'llevar' : 'mesa'));
+    this.fichaAcciones.set(ficha);
+  }
+  guardarDestinoRapido(ficha: ServicioFicha): void {
+    const sesion = this.requerirSesion();
+    if (!sesion || this.procesando()) return;
+    const actual = ficha.destino_entrega ?? (ficha.tipo_orden === 'delivery' ? 'delivery' : ficha.tipo_orden === 'to-go' ? 'llevar' : 'mesa');
+    if (actual === this.destinoRapido()) { this.destinoRapidoAbierto.set(false); return; }
+    this.procesando.set('destino-' + ficha.id);
+    this.servicio.actualizarDestino(ficha.id, this.destinoRapido(), actual, sesion.token).subscribe({
+      next: () => { this.procesando.set(null); this.cerrarAccionesFicha(); this.toastr.success('Destino del pedido actualizado.'); this.cargar(false); },
+      error: error => { this.procesando.set(null); this.toastr.error(error?.error?.message || 'No se pudo cambiar el destino.'); },
+    });
+  }
 
   cerrarAccionesFicha(): void { this.fichaAcciones.set(null); }
 
@@ -1817,7 +2085,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   etiquetaUbicacion(ficha: ServicioFicha): string {
-    if (ficha.tipo_orden === 'delivery') return 'Delivery';
+    if (ficha.destino_entrega === 'delivery') return 'Delivery';
     if (ficha.destino_entrega === 'llevar') return 'Para llevar';
     return ficha.mesa ? `Mesa ${ficha.mesa}` : this.etiquetaTipo(ficha);
   }
@@ -1832,14 +2100,20 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.confirmDialog.confirm({
       title: `¿Entregar toda la ficha ${this.numeroVisualFicha(ficha)}?`,
       message: ficha.todo_listo
-        ? `Se entregarán únicamente los productos de ${ficha.destino_entrega === 'llevar' ? 'Para llevar' : 'Mesa'}${ficha.destino_entrega === 'llevar' ? '.' : ' junto con los cubiertos.'}`
-        : `También se marcarán como terminados en Cocina y Parrilla únicamente los productos de ${ficha.destino_entrega === 'llevar' ? 'Para llevar' : 'Mesa'}. Luego se confirmará su entrega${ficha.destino_entrega === 'llevar' ? '.' : ' con los cubiertos.'}`,
+        ? `Se entregarán únicamente los productos de ${this.etiquetaDestinoFicha(ficha)}${ficha.destino_entrega === 'mesa' ? ' junto con los cubiertos.' : '.'}`
+        : `También se marcarán como terminados en Cocina y Parrilla únicamente los productos de ${this.etiquetaDestinoFicha(ficha)}. Luego se confirmará su entrega${ficha.destino_entrega === 'mesa' ? ' con los cubiertos.' : '.'}`,
       confirmText: 'Sí, entregar todo',
       cancelText: 'Cancelar',
       confirmColor: 'success',
     }).subscribe(confirmado => {
       if (confirmado) this.entregarCompleta(ficha, sesion.token);
     });
+  }
+
+  private etiquetaDestinoFicha(ficha: ServicioFicha): string {
+    return ficha.destino_entrega === 'delivery'
+      ? 'Delivery'
+      : ficha.destino_entrega === 'llevar' ? 'Para llevar' : 'Mesa';
   }
 
   private entregarCompleta(ficha: ServicioFicha, token?: string): void {
@@ -1987,6 +2261,30 @@ export class ServicioHome implements OnInit, OnDestroy {
     if (estado.disponible) this.avisoFinOcupadoMostrado = false;
   }
 
+  cambiarTamanoTexto(tamano: 'normal' | 'large' | 'largest'): void {
+    this.tamanoTexto.set(tamano);
+    try { localStorage.setItem('tonito_service_text_size_v1', tamano); }
+    catch { /* La preferencia funciona durante esta sesión si no hay almacenamiento. */ }
+  }
+
+  alternarModoLigero(): void {
+    this.modoLigero.update(activo => !activo);
+    try { localStorage.setItem('tonito_service_lightweight', this.modoLigero() ? '1' : '0'); }
+    catch { /* La opción también funciona sin almacenamiento local. */ }
+  }
+
+  private leerModoLigero(): boolean {
+    try { return localStorage.getItem('tonito_service_lightweight') === '1'; }
+    catch { return false; }
+  }
+
+  private leerTamanoTexto(): 'normal' | 'large' | 'largest' {
+    try {
+      const guardado = localStorage.getItem('tonito_service_text_size_v1');
+      return guardado === 'large' || guardado === 'largest' ? guardado : 'normal';
+    } catch { return 'normal'; }
+  }
+
   alternarAccionesRapidas(): void {
     if (this.ignorarSiguienteClickAccionesRapidas) {
       this.ignorarSiguienteClickAccionesRapidas = false;
@@ -2103,6 +2401,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   private activarTiempoReal(): void {
     if (this.subs.length) return;
     this.subs.push(
+      this.reverb.escucharCanal('canal-configuracion', '.ConfiguracionActualizada').subscribe(() => this.cargar(false)),
       this.reverb.escucharCanal('canal-inventario', '.ProductoActualizado').subscribe((evento: { producto?: Partial<Producto> & Pick<Producto, 'id' | 'precio' | 'activo'> }) => {
         const producto = evento.producto;
         if (!producto) return;
@@ -2124,8 +2423,8 @@ export class ServicioHome implements OnInit, OnDestroy {
       this.reverb.escucharCanal('canal-inventario', '.ReservaStockActualizada').subscribe(() => {
         if (this.selectorProductoAbierto()) this.actualizarCatalogoSelector();
       }),
-      this.reverb.escucharCanal('canal-ordenes', '.OrdenCreada').subscribe(() => this.cargar(false)),
-      this.reverb.escucharCanal('canal-ordenes', '.ServicioFichaActualizada').subscribe((evento: { orden_id?: number; accion?: string; mesero_id?: number | null; destino_entrega?: 'mesa' | 'llevar' | null; ficha?: ServicioFicha | null; actividad?: { user_id: number; mensaje: string } | null }) => {
+      this.reverb.escucharCanal('canal-ordenes', '.OrdenCreada').subscribe(() => this.programarRecargaTablero()),
+      this.reverb.escucharCanal('canal-ordenes', '.ServicioFichaActualizada').subscribe((evento: { orden_id?: number; accion?: string; mesero_id?: number | null; destino_entrega?: 'mesa' | 'llevar' | 'delivery' | null; ficha?: ServicioFicha | null; actividad?: { user_id: number; mensaje: string } | null }) => {
         const ordenId = Number(evento.orden_id || 0);
         if (!ordenId) return;
         const claveEvento = evento.ficha
@@ -2136,6 +2435,7 @@ export class ServicioHome implements OnInit, OnDestroy {
           : ficha.id === ordenId;
         // La respuesta HTTP controla la animación de nuestra propia entrega.
         if (evento.accion === 'entregada' && this.entregasPendientes.has(claveEvento)) return;
+        if (evento.accion === 'entregada') this.retirarFichaDeColas(ordenId, evento.destino_entrega || evento.ficha?.destino_entrega);
         const sesion = this.sesionSeleccionada();
         if (evento.actividad && sesion && sesion.user.id === evento.mesero_id && evento.actividad.user_id !== sesion.user.id) {
           this.toastr.info(evento.actividad.mensaje);
@@ -2145,9 +2445,26 @@ export class ServicioHome implements OnInit, OnDestroy {
           this.consumirActualizacionLocal(ordenId);
           return;
         }
+        if (evento.accion === 'preorden_programada') {
+          const quitarOrden = (fichas: ServicioFicha[]) => fichas.filter(ficha => ficha.id !== ordenId);
+          this.disponibles.update(quitarOrden);
+          this.misFichas.update(quitarOrden);
+          this.todasFichas.update(quitarOrden);
+          this.misEntregadas.update(quitarOrden);
+          this.cargar(false);
+          return;
+        }
         if (this.consumirActualizacionLocal(ordenId)) return;
-        if (this.viendoTodas() || evento.accion === 'colaboracion' || evento.accion === 'adicional') { this.cargar(false); return; }
+        if (this.viendoTodas() || this.viendoAyuda() || evento.accion === 'colaboracion' || evento.accion === 'adicional') { this.cargar(false); return; }
 
+        if (['tomada','liberada'].includes(evento.accion ?? '')) {
+          if(evento.ficha) {
+            const ficha=evento.ficha;
+            const actualizar=(fila: import('../../services/servicio-service').ServicioColaFila) => corresponde({id:fila.orden_id,ficha_clave:fila.ficha_clave} as ServicioFicha)
+              ? {...fila,mesero_id:ficha.mesero_id,mesero:ficha.mesero} : fila;
+            this.colasEstaciones.update(colas=>colas.map(cola=>({...cola,pendientes:cola.pendientes.map(actualizar),terminadas:cola.terminadas.map(actualizar)})));
+          } else if(this.estacionColaSeleccionada()!==null && Number(evento.mesero_id)!==sesion?.user.id) this.cargar(false);
+        }
         if (evento.accion === 'tomada') {
           this.disponibles.update(fichas => fichas.filter(ficha => !corresponde(ficha)));
           if (sesion && Number(evento.mesero_id) === sesion.user.id) this.cargar(false);
@@ -2177,13 +2494,17 @@ export class ServicioHome implements OnInit, OnDestroy {
         // Los cambios de Servicio llegan por el evento liviano anterior. Evita una
         // segunda descarga completa del tablero en cada toma de ficha.
         if (evento.origen === 'servicio') return;
-        for (const detalle of evento.detalles ?? []) {
-          this.actualizarDetalleLocal(detalle.id, detalle.listo, detalle.servido);
-        }
-        this.cargar(false);
+        const pendientes = this.confirmacionesPendientes();
+        const detalles = (evento.detalles ?? []).filter(detalle => !pendientes.has(detalle.id));
+        this.actualizarDetallesLocales(detalles, evento.orden_id);
+        // La cola y los cambios que no trae el evento aún se concilian con el tablero.
+        this.programarRecargaTablero();
       }),
       this.reverb.escucharCanal('canal-ordenes', '.PreordenActualizada').subscribe((evento: { tipo?: string }) => {
-        this.cargar(false);
+        // Al editar una ficha como preorden, el evento específico de Servicio la
+        // retira inmediatamente y hace una sola recarga. Los demás cambios de
+        // preorden (creación, activación o cancelación) siguen usando este canal.
+        if (evento.tipo !== 'preorden_actualizada') this.cargar(false);
         if (evento.tipo?.startsWith('solicitud_')) {
           this.cargarSolicitudes();
           if (evento.tipo === 'solicitud_creada') {
@@ -2225,19 +2546,31 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   private actualizarDetalleLocal(detalleId: number, listo: boolean, servido?: boolean): void {
-    const actualizarFichas = (fichas: ServicioFicha[]): ServicioFicha[] => fichas.map(ficha => {
-      if (!ficha.detalles.some(detalle => detalle.id === detalleId)) return ficha;
-      const detalles = ficha.detalles.map(detalle => detalle.id === detalleId
-        ? { ...detalle, listo, servido }
-        : detalle);
-      const listos = detalles.filter(detalle => detalle.listo).length;
-      return {
-        ...ficha,
-        detalles,
-        listos,
-        todo_listo: detalles.length > 0 && detalles.every(detalle => detalle.listo),
-      };
-    });
+    this.actualizarDetallesLocales([{ id: detalleId, listo, servido }]);
+  }
+
+  private actualizarDetallesLocales(cambios: { id: number; listo: boolean; servido?: boolean }[], ordenId?: number): void {
+    if (!cambios.length) return;
+    const porId = new Map(cambios.map(cambio => [cambio.id, cambio]));
+    const actualizarFichas = (fichas: ServicioFicha[]): ServicioFicha[] => {
+      let actualizadas: ServicioFicha[] | undefined;
+      fichas.forEach((ficha, indice) => {
+        if (ordenId != null && ficha.id !== ordenId) return;
+        if (!ficha.detalles.some(detalle => porId.has(detalle.id))) return;
+        let cambioFicha = false;
+        const detalles = ficha.detalles.map(detalle => {
+          const cambio = porId.get(detalle.id);
+          if (!cambio || (detalle.listo === cambio.listo && detalle.servido === cambio.servido)) return detalle;
+          cambioFicha = true;
+          return { ...detalle, listo: cambio.listo, servido: cambio.servido };
+        });
+        if (!cambioFicha) return;
+        const listos = detalles.filter(detalle => detalle.listo).length;
+        actualizadas ??= [...fichas];
+        actualizadas[indice] = { ...ficha, detalles, listos, todo_listo: listos === detalles.length };
+      });
+      return actualizadas ?? fichas;
+    };
     this.misFichas.update(actualizarFichas);
     this.todasFichas.update(actualizarFichas);
     this.disponibles.update(actualizarFichas);
@@ -2274,7 +2607,7 @@ export class ServicioHome implements OnInit, OnDestroy {
         return siguientes;
       });
       this.temporizadoresSalida.delete(temporizador);
-    }, 680);
+    }, 440);
     this.temporizadoresSalida.add(temporizador);
   }
 
@@ -2319,18 +2652,40 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   private detenerActividadAutomatica(): void {
+    this.cancelarRecargaTablero();
     this.cargaSub?.unsubscribe();
     this.cargaSub = undefined;
     this.subs.forEach(sub => sub.unsubscribe());
     this.subs = [];
   }
 
+  private programarRecargaTablero(): void {
+    if (this.recargaTableroTimer !== undefined) return;
+    this.recargaTableroTimer = setTimeout(() => {
+      this.recargaTableroTimer = undefined;
+      if (this.cargaSub && !this.cargaSub.closed) this.programarRecargaTablero();
+      else this.cargar(false);
+    }, 250);
+  }
+
+  private cancelarRecargaTablero(): void {
+    clearTimeout(this.recargaTableroTimer);
+    this.recargaTableroTimer = undefined;
+  }
+
   private limpiarTablero(): void {
+    this.colasEstaciones.set([]);
+    this.estacionColaSeleccionada.set(null);
+    this.viendoAyuda.set(false);
+    this.notificacionesAbiertas.set(false);
+    this.ayudasPendientes.set([]);
+    this.logros.set(null);
     this.todasFichas.set([]);
     this.disponibles.set([]);
     this.misFichas.set([]);
     this.misEntregadas.set([]);
     this.preordenesProgramadas.set([]);
+    this.preordenesAsignadas.set([]); this.avisoLlegada.set([]); this.preordenConfirmar.set(null);
     this.loading.set(false);
     this.confirmarCierre.set(false);
     this.fichaALiberar.set(null);
@@ -2356,3 +2711,5 @@ export class ServicioHome implements OnInit, OnDestroy {
     return `${año}-${mes}-${día}`;
   }
 }
+
+

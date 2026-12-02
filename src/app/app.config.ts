@@ -11,7 +11,9 @@ import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideToastr } from 'ngx-toastr';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
+import { continuityInterceptor } from './core/interceptors/continuity-interceptor';
 import { errorInterceptor } from './core/interceptors/error-interceptor';
+import { tvSessionInterceptor } from './core/interceptors/tv-session-interceptor';
 import { provideServiceWorker } from '@angular/service-worker';
 
 registerLocaleData(localeEsBo);
@@ -22,17 +24,17 @@ export const appConfig: ApplicationConfig = {
     { provide: LOCALE_ID, useValue: 'es-BO' },
     provideRouter(routes),
     provideHttpClient(
-      withInterceptors([jwtInterceptor, authInterceptor, errorInterceptor])
+      withInterceptors([jwtInterceptor, authInterceptor, errorInterceptor, tvSessionInterceptor, continuityInterceptor])
     ),
     provideAnimations(),
-    provideToastr(),
+    provideToastr({ preventDuplicates: true, maxOpened: 3, autoDismiss: true, closeButton: true, easeTime: 180 }),
     importProvidersFrom(
       MatDialogModule,
       MatButtonModule
     ),
     provideServiceWorker('tonito-sw.js', {
       enabled: !isDevMode(),
-      registrationStrategy: 'registerWhenStable:30000'
+      registrationStrategy: 'registerImmediately'
     })
   ]
 };

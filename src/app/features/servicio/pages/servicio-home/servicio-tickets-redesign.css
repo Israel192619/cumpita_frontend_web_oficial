@@ -222,6 +222,34 @@
   .waiter-primary-action { grid-template-columns: 24px minmax(0,1fr) auto; min-height: 54px; padding: .45rem .6rem; font-size: .8rem; }
 }
 
+/* Algunos navegadores móviles reservan más ancho interno para el selector
+   nativo de fecha. En pantallas angostas separamos la fecha de los iconos para
+   que nunca invada la campana, incluso con texto ampliado. */
+@media (max-width: 420px) {
+  .service-header--waiter { padding-inline: 13px; }
+  .waiter-header-controls,
+  .waiter-header-controls:has(.waiter-today) {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+  }
+  .waiter-date-filter {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .waiter-date-filter input { max-width: 100%; box-sizing: border-box; }
+  .waiter-header-icon,
+  .waiter-header-icon.service-notification-toggle {
+    width: 100%;
+    min-width: 0;
+  }
+  .waiter-header-controls:has(.waiter-today) .waiter-today {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+
 
 @media (max-width: 560px) {
   .service-view-heading > div:first-child { display: none; }
@@ -257,4 +285,56 @@
   .collaboration-order-status { grid-column: 3; grid-row: 1 / span 2; }
   .collaboration-workspace-head { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .collaboration-workspace-head > button { grid-column: 1 / -1; }
+}
+
+/* Servicio: encabezado adaptable a escritorio, tablet y teléfono. */
+.service-page .service-header.service-header--waiter {
+  grid-template-columns: minmax(0, 1fr);
+}
+.service-page .service-header--waiter > .waiter-header-top,
+.service-page .service-header--waiter > .waiter-availability,
+.service-page .service-header--waiter > .waiter-header-controls,
+.service-page .service-header--waiter > .waiter-header-actions {
+  min-width: 0;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+.service-page .service-header--waiter > .waiter-header-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.service-page .my-grid > .empty-card:only-child,
+.service-page .available-grid > .empty-card:only-child {
+  grid-column: 1 / -1;
+  min-height: 100px;
+  display: grid;
+  place-items: center;
+}
+@media (min-width: 1100px) {
+  .service-page .service-header.service-header--waiter {
+    grid-template-columns: minmax(320px, .85fr) minmax(0, 1.15fr);
+    column-gap: clamp(24px, 3vw, 56px);
+    row-gap: 16px;
+    padding: 24px;
+    align-items: center;
+  }
+  .service-page .service-header--waiter > .waiter-header-top {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .service-page .service-header--waiter > .waiter-availability {
+    grid-column: 1;
+    grid-row: 2;
+    margin: 0;
+  }
+  .service-page .service-header--waiter > .waiter-header-controls {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: stretch;
+    align-content: center;
+  }
+  .service-page .service-header--waiter > .waiter-header-actions {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }

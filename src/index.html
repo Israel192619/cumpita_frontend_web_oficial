@@ -35,7 +35,9 @@
 </head>
   <body>
     <script>document.body.dataset.pcTheme = document.documentElement.dataset.theme;</script>
-    <app-root></app-root>
+    <app-root><div style="max-width:420px;margin:18vh auto;padding:24px;font:16px/1.5 system-ui;color:#168b82;text-align:center">
+<strong>Toñito</strong><p id="startup-message">Cargando el sistema…</p><button id="startup-retry" hidden onclick="location.reload()" style="border:0;border-radius:10px;padding:12px 20px;background:#087f78;color:white;cursor:pointer">Volver a intentar</button></div></app-root>
+<script>setTimeout(function(){var m=document.getElementById('startup-message');if(m){m.textContent='No se pudo iniciar el sistema. Comprueba la conexión y vuelve a intentar.';document.getElementById('startup-retry').hidden=false;}},12000);</script>
     <noscript>Activa JavaScript para utilizar Restaurante Toñito.</noscript>
 </body>
 </html>

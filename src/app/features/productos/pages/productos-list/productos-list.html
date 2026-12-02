@@ -1,5 +1,7 @@
+<app-productos-excel (imported)="obtenerProductos()" />
 <app-data-table
   title="Productos"
+  [stateKey]="auth.usuarioActual()?.id ? 'productos:'+auth.usuarioActual()!.id : null"
   [data]="productos().map(p => ({ ...p, estado_activo: p.activo ? 'Activo' : 'Inactivo' }))"
   [columns]="[
     { key: 'imagen_url', label: 'Imagen', type: 'image' },

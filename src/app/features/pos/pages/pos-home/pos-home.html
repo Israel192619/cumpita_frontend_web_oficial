@@ -46,7 +46,10 @@
     <button *ngIf="cajaActual()" type="button" class="btn-caja btn-caja--close" (click)="abrirModalCaja('cerrar')">Cerrar caja</button>
   </section>
 
+  <ng-template #arrivalRibbon>@if(operationMode==='pos'){<app-preorder-arrival-ribbon [orders]="preorders()" [busy]="preorderArrivalProcessingId()" [fresh]="!orderListsLoadError()" (arrive)="onActivatePreorder($event)" (refresh)="refreshPreorderArrivals()" />}</ng-template>
   <div class="pos-layout">
+
+ 
     <div class="pos-left-column">
       <div class="pos-header-section">
         <app-pos-toolbar
@@ -79,6 +82,7 @@
           (cajaActionRequested)="abrirModalCaja($event)"
           (backRequested)="onBackRequested()"
         />
+
         <app-category-bar
           [categorias]="categorias()"
           [selectedCategoryId]="selectedCategoryId()"
@@ -87,6 +91,7 @@
           (categorySelected)="onCategorySelected($event)"
           (subcategorySelected)="onSubcategorySelected($event)"
         />
+        @if(!arrivalRibbonMobile()){<ng-container [ngTemplateOutlet]="arrivalRibbon" />}
       </div>
 
       <!-- Productos -->
@@ -120,10 +125,11 @@
     </div>
 
     <div class="mobile-product-tools">
-      <label class="mobile-product-search">
+      <div class="mobile-product-search">
         <app-icon name="search" [size]="18" />
-        <input data-pos-search="product" type="search" placeholder="Nombre o código SKU" [value]="productSearchQuery()" (input)="onProductSearchChanged($any($event.target).value)" (keydown.enter)="onProductSearchSubmitted()">
-      </label>
+        <input #mobileProductSearch aria-label="Buscar productos" data-pos-search="product" type="search" placeholder="Nombre o código SKU" [value]="productSearchQuery()" (input)="onProductSearchChanged($any($event.target).value)" (keydown.enter)="onProductSearchSubmitted()">
+      @if(productSearchQuery()){<button type="button" class="pos-search-clear" aria-label="Limpiar búsqueda de productos" (click)="onProductSearchChanged(''); mobileProductSearch.focus()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>}
+      </div>
       <app-button text="+" size="small" ariaLabel="Agregar producto" (buttonClick)="openProductSelector()" />
       <div *ngIf="productSearchQuery().trim() && globalSearchResults().length > 1" class="mobile-search-results" role="listbox" aria-label="Coincidencias de productos">
         <button *ngFor="let producto of globalSearchResults()" type="button" role="option"
@@ -136,6 +142,7 @@
       </div>
     </div>
 
+    @if(arrivalRibbonMobile()){<ng-container [ngTemplateOutlet]="arrivalRibbon" />}
     <div class="pos-section cart-section">
       <app-cart-panel
         (stockAdjusted)="onStockAdjusted()"
@@ -144,6 +151,7 @@
         [allowReservationControls]="!isPhoneOrderMode"
         [items]="carrito()"
         [subtotal]="subtotal()"
+        [discount]="descuento()"
         [total]="total()"
         [isProcessing]="isProcessingCheckout()"
         [orderTypeInput]="orderType()"
@@ -153,6 +161,7 @@
         [reservationDateInput]="preorderDate()"
         [orderCommentInput]="orderComment()"
         [stockByProductId]="productStockById()"
+        [unitDiscountByItemId]="descuentosUnitarios()"
           [modifierStockCredits]="originalModifierStockCredits()"
           [forcedStockShortages]="customerRequestShortages()"
         [orders]="orders()"
@@ -167,8 +176,7 @@
         [deletedItems]="deletedItems()"
         [hasChanges]="hasChanges()"
         (quantityChanged)="onQuantityChanged($event)"
-        (itemRemoved)="onItemRemoved($event)"  
-        (checkoutRequested)="onCheckoutRequested()"
+        (itemRemoved)="onItemRemoved($event)"         (checkoutRequested)="onCheckoutRequested()"
         (payLaterRequested)="onPayLaterRequested()"
         (refundRequested)="onRefundActionRequested()"
         (cartCleared)="onCartCleared()"
@@ -179,6 +187,7 @@
         (modifierReservationRequested)="onModifierReservationRequested($event)"
         (itemNoteChanged)="onItemNoteChanged($event)"
         (itemDestinationChanged)="onItemDestinationChanged($event)"
+        (itemDiscountChanged)="onItemDiscountChanged($event)"
         (orderTypeChanged)="onOrderTypeChanged($event)"
         (orderDateChanged)="onOrderDateChanged($event)"
         (reservationDateChanged)="onReservationDateChanged($event)"
@@ -236,7 +245,7 @@
 
   <!-- Checkout Modal -->
   <app-checkout-modal
-    [items]="carrito()"
+    [items]="checkoutItems()"
     [total]="total()"
     [remainingAmount]="remainingAmount()"
     [refundAmount]="refundAmount()"
@@ -329,12 +338,51 @@
                 <span class="value"><span class="value-amount">{{ formatAbsolutePrice(pago.cambio_devuelto != null ? pago.cambio_devuelto : 0) }}</span></span>
               </div>
             </div>
+            <div *ngIf="(pago.correcciones?.length ?? 0) > 0" class="payment-correction-audit">
+              <div *ngFor="let correccion of pago.correcciones">
+                Corregido de {{ correccion.metodo_anterior === 'qr' ? 'QR / Yape' : 'efectivo' }}
+                a {{ correccion.metodo_nuevo === 'qr' ? 'QR / Yape' : 'efectivo' }}
+                · {{ correccion.created_at | date:'dd/MM/yyyy · HH:mm' }}
+                <span *ngIf="correccion.usuario?.name"> · {{ correccion.usuario?.name }}</span>
+                <small>Motivo: {{ correccion.motivo }}</small>
+              </div>
+            </div>
+            <div *ngIf="isCajero() && pago.tipo_pago === 'pago'" class="payment-history-item-actions">
+              <button type="button" (click)="openPaymentMethodCorrection(pago)">Corregir método</button>
+            </div>
           </div>
         </div>
       </div>
       <div modal-actions class="payment-history-actions">
         <app-button text="Cerrar" color="secondary" size="medium" (buttonClick)="closeHistoryModal()" />
       </div>
+  </app-modal>
+
+  <app-modal [open]="!!paymentToCorrect()" title="Corregir método de pago" size="small" panelClass="payment-correction-modal" [busy]="isCorrectingPayment()" (closed)="closePaymentMethodCorrection()">
+    <div class="payment-correction-form" *ngIf="paymentToCorrect() as pago">
+      <div class="payment-correction-summary">
+        <span>Método registrado</span>
+        <strong>{{ pago.metodo_pago === 'qr' ? 'QR / Yape' : 'Efectivo' }}</strong>
+        <span>Monto aplicado</span>
+        <strong>{{ formatAbsolutePrice(pago.monto_pagado) }}</strong>
+      </div>
+      <label>
+        Método correcto
+        <select [value]="correctedPaymentMethod()" (change)="correctedPaymentMethod.set($any($event.target).value)">
+          <option value="efectivo">Efectivo</option>
+          <option value="qr">QR / Yape</option>
+        </select>
+      </label>
+      <label>
+        Motivo de la corrección
+        <textarea rows="3" maxlength="500" [value]="paymentCorrectionReason()" (input)="paymentCorrectionReason.set($any($event.target).value)" placeholder="Ej. Se registró QR, pero el cliente pagó en efectivo"></textarea>
+      </label>
+      <p class="payment-correction-help">No se elimina el pago ni cambia el monto. La corrección quedará registrada con tu usuario y fecha.</p>
+    </div>
+    <div modal-actions class="payment-history-actions payment-correction-actions">
+      <app-button text="Volver" color="secondary" [disabled]="isCorrectingPayment()" (buttonClick)="closePaymentMethodCorrection()" />
+      <app-button text="Guardar corrección" [loading]="isCorrectingPayment()" [disabled]="paymentCorrectionReason().trim().length < 4 || correctedPaymentMethod() === paymentToCorrect()?.metodo_pago" (buttonClick)="confirmPaymentMethodCorrection()" />
+    </div>
   </app-modal>
 
   <app-modal [open]="isPendingOrdersModalOpen()" title="Órdenes pendientes" size="large" panelClass="pos-dashboard-modal" (closed)="closePendingOrdersModal()">
@@ -382,7 +430,13 @@
           </div>
         </div>
 
-        <div *ngIf="filteredPendingOrders().length === 0" class="empty-state">
+        <div *ngIf="isLoadingOrderLists() && filteredPendingOrders().length === 0" class="empty-state loading-state">
+          <p class="empty-title">Cargando órdenes…</p>
+        </div>
+        <div *ngIf="!isLoadingOrderLists() && orderListsLoadError() && filteredPendingOrders().length === 0" class="empty-state error-state">
+          <p class="empty-title">No se pudieron cargar las órdenes. Intenta nuevamente.</p>
+        </div>
+        <div *ngIf="!isLoadingOrderLists() && !orderListsLoadError() && filteredPendingOrders().length === 0" class="empty-state">
           <p class="empty-title">No se encontraron órdenes pendientes o parciales.</p>
         </div>
       </div>
@@ -424,7 +478,11 @@
             }
           </div>
         </article>
-      } @empty { <div class="empty-state"><p class="empty-title">No hay deliveries de hoy que coincidan.</p></div> }
+      } @empty {
+        <div class="empty-state" [class.loading-state]="isLoadingOrderLists()" [class.error-state]="orderListsLoadError()">
+          <p class="empty-title">{{ isLoadingOrderLists() ? 'Cargando deliveries…' : (orderListsLoadError() ? 'No se pudieron cargar los deliveries.' : 'No hay deliveries de hoy que coincidan.') }}</p>
+        </div>
+      }
     </div>
   </app-modal>
 
@@ -440,15 +498,19 @@
             <div class="pending-order-heading"><strong>Orden #{{ orden.numero_orden || orden.id }}</strong></div>
             <div class="pending-order-client-row">
               <span class="pending-order-client">{{ orden.cliente_nombre || 'Sin cliente' }}</span>
-              <span *ngIf="orden.mesa?.numero" class="pending-order-table"><small>Mesa</small><strong>{{ orden.mesa?.numero }}</strong></span>
+              <span class="today-order-destination" [attr.data-destination]="orden.tipo_orden">{{ etiquetaDestinoOrden(orden) }}</span>
             </div>
             <p class="pending-order-meta">{{ (orden.fecha_orden || orden.created_at) | date:'HH:mm' }} · {{ orden.estado_solicitud === 'rechazada' ? 'Solicitud rechazada' : (orden.estado_pago | titlecase) }}</p>
+            @if (tiempoEsperaOrden(orden); as espera) { <span class="order-wait-time" [class.order-wait-time--finished]="orden.estado === 'entregado'">{{ espera }}</span> }
           </div>
           <span class="pending-order-amount">{{ formatPrice(orden.total) }}</span>
         </div>
         <div class="pending-order-row">
           <div class="pending-order-summary">{{ orden.estado_solicitud === 'rechazada' ? 'Solicitud rechazada' : (orden.estado | titlecase) }}</div>
           <div class="pending-order-actions">
+            <app-button *ngIf="orden.tipo_flujo==='preorden' && orden.estado_preorden==='activada' && orden.tipo_orden!=='delivery' && orden.estado!=='cancelado' && orden.estado!=='entregado'" text="Cliente no llegó" color="secondary" size="small" [disabled]="preorderArrivalProcessingId()!==null" (buttonClick)="onCorrectPreorderArrival(orden)" />
+            <app-button *ngIf="orden.tipo_orden === 'dine-in' && orden.estado !== 'cancelado' && orden.estado !== 'entregado' && orden.estado_solicitud !== 'rechazada'" [text]="guardandoMesaOrdenId() === orden.id ? 'Guardando…' : orden.mesa_id ? 'Cambiar mesa' : 'Asignar mesa'" color="secondary" size="small" [disabled]="guardandoMesaOrdenId() !== null" (buttonClick)="abrirMesaRapida(orden)" />
+            <app-button *ngIf="orden.estado !== 'cancelado' && orden.estado !== 'entregado' && orden.estado_solicitud !== 'rechazada'" text="Cambiar destino" color="secondary" size="small" (buttonClick)="abrirDestinoRapido(orden)" />
             <app-button text="Ver" color="secondary" size="small" (buttonClick)="openTodayOrderDetail(orden)" />
             <app-button *ngIf="orden.estado !== 'cancelado'" text="Editar" color="secondary" size="small" (buttonClick)="onEditTodayOrder(orden.id)" />
             <app-button *ngIf="orden.estado !== 'cancelado' && orden.estado_pago !== 'completado'" text="Cobrar" size="small" (buttonClick)="onPayTodayOrder(orden.id)" />
@@ -456,7 +518,9 @@
           </div>
         </div>
       </div>
-      <div *ngIf="filteredTodayOrders().length === 0" class="empty-state"><p class="empty-title">No hay órdenes para hoy.</p></div>
+      <div *ngIf="filteredTodayOrders().length === 0" class="empty-state" [class.loading-state]="isLoadingOrderLists()" [class.error-state]="orderListsLoadError()">
+        <p class="empty-title">{{ isLoadingOrderLists() ? 'Cargando órdenes de hoy…' : (orderListsLoadError() ? 'No se pudieron cargar las órdenes.' : 'No hay órdenes para hoy.') }}</p>
+      </div>
     </div>
   </app-modal>
 
@@ -562,13 +626,10 @@
             </div>
             <div class="pending-order-client-row">
               <span class="pending-order-client">{{ orden.cliente_nombre || 'Cliente desconocido' }}</span>
-              <span *ngIf="orden.mesa?.numero" class="pending-order-table">
-                <small>Mesa</small>
-                <strong>{{ orden.mesa?.numero }}</strong>
-              </span>
+              <span class="today-order-destination" [attr.data-destination]="orden.tipo_orden">{{ etiquetaDestinoOrden(orden) }}</span>
             </div>
             <p class="pending-order-meta">
-              {{ orden.tipo_orden | titlecase }}
+              {{ orden.estado_pago | titlecase }}
             </p>
           </div>
           <span class="preorder-scheduled-date">
@@ -579,12 +640,37 @@
         <div class="pending-order-row">
           <div class="pending-order-summary">Total: {{ formatPrice(orden.total) }}</div>
           <div class="pending-order-actions">
+            <app-button *ngIf="orden.tipo_orden === 'dine-in' && orden.estado !== 'cancelado' && orden.estado !== 'entregado'" [text]="orden.mesa_id ? 'Cambiar mesa' : 'Asignar mesa'" color="secondary" size="small" [disabled]="guardandoMesaOrdenId() !== null" (buttonClick)="abrirMesaRapida(orden)" />
+            <app-button *ngIf="orden.estado !== 'cancelado' && orden.estado !== 'entregado'" text="Cambiar destino" color="secondary" size="small" (buttonClick)="abrirDestinoRapido(orden)" />
             <app-button text="Editar" color="secondary" size="small" (buttonClick)="onEditPreorder(orden.id)" />
             <app-button *ngIf="orden.tipo_orden !== 'delivery'" text="¡YA LLEGÓ!" color="success" size="small" (buttonClick)="onActivatePreorder(orden)" />
           </div>
         </div>
       </div>
-      <div *ngIf="filteredPreorders().length === 0" class="empty-state"><p class="empty-title">No se encontraron preórdenes programadas.</p></div>
+      <div *ngIf="filteredPreorders().length === 0" class="empty-state" [class.loading-state]="isLoadingOrderLists()" [class.error-state]="orderListsLoadError()">
+        <p class="empty-title">{{ isLoadingOrderLists() ? 'Cargando preórdenes…' : (orderListsLoadError() ? 'No se pudieron cargar las preórdenes.' : 'No se encontraron preórdenes programadas.') }}</p>
+      </div>
     </div>
   </app-modal>
 </div>
+<app-mesas-modal [isOpen]="!!ordenMesaRapida()" [mesas]="mesasRapidas()" [loading]="cargandoMesasRapidas()" (mesaSelected)="guardarMesaRapida($event)" (closed)="ordenMesaRapida.set(null)" />
+
+<app-modal [open]="!!ordenDestinoRapido()" title="Cambiar destino del pedido" size="small" panelClass="pos-dashboard-modal" [busy]="guardandoDestinoRapido()" (closed)="ordenDestinoRapido.set(null)">
+  @if (ordenDestinoRapido(); as orden) {
+    <div class="pos-destination-modal">
+      <span class="pos-destination-order">Orden #{{ orden.numero_orden || orden.id }} · {{ orden.cliente_nombre || 'Sin cliente' }}</span>
+      <p>Actual: <strong>{{ etiquetaDestinoOrden(orden) }}</strong>. El cambio se aplica a todos los productos.</p>
+      <div class="pos-destination-choices" role="group" aria-label="Nuevo destino">
+        <button type="button" [class.active]="tipoDestinoRapido() === 'dine-in'" [attr.aria-pressed]="tipoDestinoRapido() === 'dine-in'" [disabled]="guardandoDestinoRapido()" (click)="tipoDestinoRapido.set('dine-in')"><app-icon name="restaurant" [size]="23" /><strong>Mesa</strong></button>
+        <button type="button" [class.active]="tipoDestinoRapido() === 'to-go'" [attr.aria-pressed]="tipoDestinoRapido() === 'to-go'" [disabled]="guardandoDestinoRapido()" (click)="tipoDestinoRapido.set('to-go')"><app-icon name="shopping-cart" [size]="23" /><strong>Llevar</strong></button>
+        <button type="button" [class.active]="tipoDestinoRapido() === 'delivery'" [attr.aria-pressed]="tipoDestinoRapido() === 'delivery'" [disabled]="guardandoDestinoRapido()" (click)="tipoDestinoRapido.set('delivery')"><app-icon name="map-pin" [size]="23" /><strong>Delivery</strong></button>
+      </div>
+      <p class="pos-destination-note">{{ tipoDestinoRapido() === 'dine-in' ? 'La mesa es opcional. Puedes asignarla desde el listado después de guardar.' : tipoDestinoRapido() === 'delivery' ? 'Se quitará la mesa asignada. Revisa la dirección y el cambio para el cobro del delivery.' : 'Se quitará la mesa asignada. Los productos y sus cantidades se conservan.' }}</p>
+      @if (orden.tipo_flujo === 'preorden') { <p>Se conserva la fecha y hora programada. Los deliveries siguen la activación automática habitual.</p> }
+      <div class="pos-destination-footer"><app-button text="Cancelar" color="secondary" [disabled]="guardandoDestinoRapido()" (buttonClick)="ordenDestinoRapido.set(null)" /><app-button text="Guardar destino" [loading]="guardandoDestinoRapido()" [disabled]="tipoDestinoRapido() === orden.tipo_orden" (buttonClick)="guardarDestinoRapidoPos()" /></div>
+    </div>
+  }
+</app-modal>
+
+
+

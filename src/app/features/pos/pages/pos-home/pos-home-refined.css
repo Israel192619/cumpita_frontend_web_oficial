@@ -1,0 +1,39 @@
+
+/* Ajuste del diseño existente: misma distribución, controles y colores. */
+.pos-container {font-family:"Segoe UI Variable Text","Segoe UI",Arial,sans-serif;font-optical-sizing:auto;-webkit-font-smoothing:antialiased;}
+:host ::ng-deep .pos-container :where(button,input,select,textarea) {font-family:inherit;}
+.pos-left-column,.pos-section.products-section,.pos-section.cart-section {min-width:0;}
+@media(min-width:701px){
+ .pos-layout {grid-template-columns:minmax(0,1fr) clamp(350px,35vw,430px);}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) {padding:18px 20px;min-width:0;}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) .product-grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));column-gap:14px;row-gap:44px;padding:30px 5px 10px 0;align-content:start;}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) .product-card {min-height:204px;padding:78px 12px 16px;border-radius:15px;}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) .product-image-wrapper {width:100px;height:100px;top:-26px;}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) .product-image {box-shadow:0 6px 15px #0000001c;}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) .stock-badge {width:30px;height:30px;right:-4px;bottom:-4px;font-size:11px;}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) .product-name {font-size:14px;line-height:1.4;font-weight:600;letter-spacing:0;margin-bottom:6px;overflow-wrap:anywhere;}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) .product-price {font-size:16px;font-weight:650;line-height:1.4;font-variant-numeric:tabular-nums;}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) .product-availability,:host ::ng-deep .pos-container .product-grid-container:not(.compact) .product-unavailable {font-size:12px;line-height:1.4;}
+}
+@media(min-width:701px) and (max-width:950px){
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) {padding:16px 12px;}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) .product-grid {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;row-gap:36px;}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) .product-card {min-height:190px;padding:65px 9px 13px;}
+ :host ::ng-deep .pos-container .product-grid-container:not(.compact) .product-image-wrapper {width:86px;height:86px;top:-24px;}
+}
+:host ::ng-deep .pos-container .cart-header h2 {font-weight:650;letter-spacing:-.2px;}
+:host ::ng-deep .pos-container .item-name {font-weight:600;line-height:1.4;}
+:host ::ng-deep .pos-container .cart-item-block {border-radius:12px;}
+@media(max-width:700px){
+ :host ::ng-deep .pos-container .product-grid-container.compact .product-card {min-height:176px;padding:12px 9px;}
+ :host ::ng-deep .pos-container .product-grid-container.compact .product-name {font-size:13px;line-height:1.4;font-weight:600;}
+ .mobile-product-search input,.mobile-modal-search input {font-size:16px;}
+}
+@media(prefers-reduced-motion:reduce){:host ::ng-deep .pos-container .product-card {transition:none;}}
+
+/* Misma X cómoda y naranja que el buscador de Productos. */
+.pos-search-clear{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;padding:0;border:0;border-radius:8px;background:color-mix(in srgb,#ff510b 12%,transparent);color:#ff510b;cursor:pointer;}
+.pos-search-clear svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.7;fill:none;stroke-linecap:round;}
+.pos-search-clear:hover:not(:disabled){background:color-mix(in srgb,#ff510b 22%,transparent);}.pos-search-clear:focus-visible{outline:2px solid #ff510b;outline-offset:2px;}.pos-search-clear:disabled{opacity:.5;cursor:default;}
+@media(pointer:coarse){.pos-search-clear{flex-basis:44px;width:44px;height:44px;}}
+.mobile-product-search:has(.pos-search-clear){padding-block:3px;padding-right:3px;}.mobile-product-search input::-webkit-search-cancel-button{display:none;-webkit-appearance:none;}.mobile-product-search .pos-search-clear svg{width:22px;flex-basis:22px;}.mobile-product-search .pos-search-clear svg{color:inherit;}

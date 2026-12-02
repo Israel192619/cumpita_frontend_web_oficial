@@ -9,8 +9,9 @@ import { DateRangePicker, DateRangeValue } from '../../../../shared/components/d
 import { Button } from '../../../../shared/components/button/button';
 import { DataTable, DataTableColumn } from '../../../../shared/components/data-table/data-table';
 import { AppCurrencyPipe } from '../../../../shared/pipes/app-currency.pipe';
+import { formatCurrency } from '../../../../core/config/currency.config';
 
-type TipoReporte = 'ventas' | 'productos' | 'caja';
+type TipoReporte = 'ventas' | 'productos' | 'rentabilidad' | 'caja';
 type Periodo = 'hoy' | 'ayer' | 'ultimos_7' | 'mes' | 'personalizado';
 
 @Component({ selector: 'app-reporte-home', imports: [RouterLink, RouterLinkActive, Select, DateRangePicker, Button, DataTable, AppCurrencyPipe], templateUrl: './reporte-home.html', styleUrl: './reporte-home.css' })
@@ -28,19 +29,35 @@ export class ReporteHome implements OnInit {
     this.tipo = route.snapshot.data['tipo'] as TipoReporte;
   }
   ngOnInit(): void {
-    if (this.tipo === 'productos') forkJoin([this.categoriasService.listarCategorias(), this.productosService.listarProductos()]).subscribe(([categorias, productos]) => {
+    if (this.tipo === 'productos' || this.tipo === 'rentabilidad') forkJoin([this.categoriasService.listarCategorias(), this.productosService.listarProductos()]).subscribe(([categorias, productos]) => {
       this.categorias.set(categorias.map(item => ({ label: item.nombre, value: item.id })));
       this.productos.set(productos.map(item => ({ label: item.nombre, value: item.id })));
     });
     this.cargar();
   }
-  get titulo(): string { return `Reporte de ${this.tipo === 'caja' ? 'Caja' : this.tipo === 'ventas' ? 'Ventas' : 'Productos'}`; }
+  get titulo(): string {
+    return { ventas: 'Reporte de Ventas', productos: 'Reporte de Productos', caja: 'Reporte de Caja', rentabilidad: 'Rentabilidad por producto' }[this.tipo];
+  }
   get columnas(): DataTableColumn[] {
     if (this.tipo === 'ventas') return [{ key: 'fecha', label: 'Fecha/hora', type: 'date' }, { key: 'numero_orden', label: 'Nº orden' }, { key: 'cliente', label: 'Cliente' }, { key: 'mesa', label: 'Mesa' }, { key: 'usuario', label: 'Cajero' }, { key: 'total', label: 'Total', type: 'currency' }, { key: 'metodo_pago_label', label: 'Método' }, { key: 'estado', label: 'Estado', type: 'status' }];
     if (this.tipo === 'productos') return [{ key: 'nombre', label: 'Producto' }, { key: 'categoria', label: 'Categoría' }, { key: 'cantidad', label: 'Cantidad vendida' }, { key: 'total', label: 'Total generado', type: 'currency' }];
+    if (this.tipo === 'rentabilidad') return [
+      { key: 'nombre', label: 'Producto' }, { key: 'categoria', label: 'Categoría' }, { key: 'cantidad', label: 'Unidades' },
+      { key: 'total', label: 'Venta neta', type: 'currency' }, { key: 'sin_costo', label: 'Unidades sin costo' },
+      { key: 'costo_label', label: 'Costo registrado' }, { key: 'ganancia_label', label: 'Ganancia bruta' }, { key: 'margen_label', label: 'Margen' },
+    ];
     return [{ key: 'fecha', label: 'Fecha', type: 'date' }, { key: 'caja', label: 'Caja' }, { key: 'usuario', label: 'Usuario' }, { key: 'efectivo_esperado', label: 'Efectivo esperado', type: 'currency' }, { key: 'efectivo_contado', label: 'Efectivo contado', type: 'currency' }, { key: 'diferencia', label: 'Diferencia', type: 'currency' }, { key: 'estado', label: 'Estado', type: 'status' }];
   }
-  get filas(): any[] { return (this.respuesta()?.filas ?? []).map((fila: any) => ({ ...fila, usuario: fila.usuario || 'No registrado', metodo_pago_label: fila.tipo_pago === 'devolucion' ? `${fila.metodo_pago?.toUpperCase()} · Devolución` : fila.metodo_pago?.toUpperCase() })); }
+  get filas(): any[] {
+    const filas = this.respuesta()?.filas ?? [];
+    if (this.tipo === 'rentabilidad') return filas.map((fila: any) => ({ ...fila,
+      costo_label: fila.costo == null ? 'Sin costo registrado' : formatCurrency(fila.costo),
+      ganancia_label: fila.ganancia == null ? '—' : formatCurrency(fila.ganancia),
+      margen_label: this.porcentaje(fila.margen),
+    }));
+    return filas.map((fila: any) => ({ ...fila, usuario: fila.usuario || 'No registrado', metodo_pago_label: fila.tipo_pago === 'devolucion' ? `${fila.metodo_pago?.toUpperCase()} · Devolución` : fila.metodo_pago?.toUpperCase() }));
+  }
+  porcentaje(valor: number | null): string { return valor == null ? '—' : `${new Intl.NumberFormat('es-BO', { maximumFractionDigits: 2 }).format(valor)} %`; }
   get opcionesMetodos(): SelectOption[] { return (this.respuesta()?.metodos_pago ?? []).map((item: string) => ({ label: item === 'qr' ? 'QR / Yape' : this.capitalizar(item), value: item })); }
   get opcionesCajas(): SelectOption[] { return (this.respuesta()?.cajas ?? []).map((item: any) => ({ label: `Caja #${item.id} · ${item.user?.name || 'Sin usuario'}`, value: item.id })); }
   get opcionesUsuarios(): SelectOption[] { const seen = new Set<number>(); return (this.respuesta()?.cajas ?? []).filter((item: any) => item.user && !seen.has(item.user.id) && seen.add(item.user.id)).map((item: any) => ({ label: item.user.name, value: item.user.id })); }
@@ -55,7 +72,7 @@ export class ReporteHome implements OnInit {
     const rango = this.rango(); if (!rango.from || !rango.to || rango.from > rango.to) { this.error.set('Selecciona un rango de fechas válido.'); return; }
     const filtros: Record<string, string | number | null> = { desde: rango.from, hasta: rango.to };
     if (this.tipo === 'ventas') filtros['metodo_pago'] = this.metodo();
-    if (this.tipo === 'productos') { filtros['categoria_id'] = this.categoriaId(); filtros['producto_id'] = this.productoId(); }
+    if (this.tipo === 'productos' || this.tipo === 'rentabilidad') { filtros['categoria_id'] = this.categoriaId(); filtros['producto_id'] = this.productoId(); }
     if (this.tipo === 'caja') { filtros['caja_id'] = this.cajaId(); filtros['usuario_id'] = this.usuarioId(); }
     this.cargando.set(true); this.error.set(null);
     this.reportes.obtener(this.tipo, filtros).subscribe({ next: data => { this.respuesta.set(data); this.cargando.set(false); }, error: error => { this.error.set(error?.error?.message || 'No se pudo cargar el reporte.'); this.cargando.set(false); } });

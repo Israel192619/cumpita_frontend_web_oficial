@@ -1,20 +1,12 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+import { catchError, map, of } from 'rxjs';
 import { AuthService } from '../services/auth-service';
 import { homeForUser } from '../auth/role-access';
-
-export const guestGuard: CanActivateFn = (route, state) => {
-  const router = inject(Router);
-  const auth = inject(AuthService);
-
-  const token = localStorage.getItem('auth_token');
-
-  if (token && !auth.servicioCelularCerrado()) {
-    auth.me().subscribe({
-      next: user => router.navigateByUrl(homeForUser(user)),
-      error: () => router.navigate(['/login'])
-    });
-    return false;
-  }
-  return true;
+export const guestGuard: CanActivateFn = () => {
+ const router=inject(Router), auth=inject(AuthService);
+ if (localStorage.getItem('auth_token') && !auth.servicioCelularCerrado()) {
+   return auth.me().pipe(map(user=>router.createUrlTree([homeForUser(user)])),catchError(()=>of(true)));
+ }
+ return true;
 };

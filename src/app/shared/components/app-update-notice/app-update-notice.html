@@ -1,0 +1,25 @@
+@if (update.available()) {
+  @if (minimized()) {
+    <button class="update-pill" type="button" (click)="minimized.set(false)" aria-label="Ver actualización disponible">
+      <span class="update-dot" aria-hidden="true"></span> Actualización lista <span aria-hidden="true">↗</span>
+    </button>
+  } @else {
+    <section class="update-notice" aria-label="Actualización de la aplicación">
+      <div class="update-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 1 7M19 3v5h-5M12 8v8m-3-3 3 3 3-3"/></svg></div>
+      <div class="update-copy">
+        <span class="update-eyebrow">TOÑITO · ACTUALIZACIONES</span>
+        <h2 role="status">{{ confirming() ? 'Antes de actualizar' : update.recovery() ? 'Es necesario actualizar' : 'Nueva versión disponible' }}</h2>
+        <p>{{ confirming() ? 'Guarda cualquier pedido o cambio pendiente. Al continuar, se recargará esta página.' : 'Las mejoras ya están listas. Elige cuándo aplicarlas.' }}</p>
+        <div class="update-actions">
+          @if (confirming()) {
+            <button type="button" class="update-secondary" (click)="confirming.set(false)">Volver</button>
+            <button type="button" class="update-primary" (click)="update.reload()">Actualizar ahora <span aria-hidden="true">↗</span></button>
+          } @else {
+            <button type="button" class="update-secondary" (click)="later()">Más tarde</button>
+            <button type="button" class="update-primary" (click)="confirming.set(true)">Actualizar <span aria-hidden="true">↗</span></button>
+          }
+        </div>
+      </div>
+    </section>
+  }
+}

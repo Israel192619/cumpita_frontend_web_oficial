@@ -381,6 +381,10 @@ describe('Sincronización del monitor de Cocina', () => {
     expect(component.objetivoSeleccionadoId()).toBeNull();
     component.seleccionarObjetivoDesdeTarjeta(orden, evento(false));
     expect(component.objetivoSeleccionadoId()).toBe('9');
+    component.seleccionarObjetivoDesdeTarjeta(orden, evento(false));
+    expect(component.objetivoSeleccionadoId()).toBeNull();
+    component.seleccionarObjetivoDesdeTarjeta({ id: 10 }, evento(false));
+    expect(component.objetivoSeleccionadoId()).toBe('10');
   });
 
   it('mueve el objetivo con las flechas hacia la tarjeta visible más cercana', () => {
@@ -433,13 +437,12 @@ describe('Sincronización del monitor de Cocina', () => {
     expect(component.resumenProduccionAbierto()).toBe(false);
   });
 
-  it('muestra durante 20 segundos cada venta de pescados en el orden recibido', () => {
+  it('mantiene cada aviso de pescado hasta aceptar y respeta el orden de llegada', () => {
     vi.useFakeTimers();
     try {
       const component = Object.create(CocinaHome.prototype) as any;
       component.colaAlertasParrilla = [];
       component.alertaParrillaActual = signal(null);
-      component.segundosAlertaParrilla = signal(20);
       component.document = { visibilityState: 'visible' };
       const orden = (id: number, nombre: string, cantidad: number, precio: number) => ({
         id,
@@ -453,14 +456,102 @@ describe('Sincronización del monitor de Cocina', () => {
 
       expect(component.encolarAlertaParrilla(orden(1, 'Pescado grande', 2, 50))).toBe(true);
       expect(component.encolarAlertaParrilla(orden(2, 'Pescado mediano', 3, 45))).toBe(true);
-      expect(component.alertaParrillaActual().productos).toEqual([{ nombre: 'Pescado grande', cantidad: 2, precio: 50 }]);
+      expect(component.alertaParrillaActual().productos).toEqual([{ nombre: 'Pescado grande', cantidad: 2, precio: 50, nota: '', opciones: [] }]);
 
-      vi.advanceTimersByTime(20000);
-      expect(component.alertaParrillaActual().productos).toEqual([{ nombre: 'Pescado mediano', cantidad: 3, precio: 45 }]);
+      vi.advanceTimersByTime(5 * 60 * 1000);
+      expect(component.alertaParrillaActual().ordenId).toBe(1);
+      component.aceptarAlertaParrilla();
+      expect(component.alertaParrillaActual().productos).toEqual([{ nombre: 'Pescado mediano', cantidad: 3, precio: 45, nota: '', opciones: [] }]);
 
       component.aceptarAlertaParrilla();
       expect(component.alertaParrillaActual()).toBeNull();
     } finally { vi.useRealTimers(); }
+  });
+
+  it('incluye comentario general, notas y opciones de Parrilla sin mezclar preparaciones diferentes', () => {
+    const component = Object.create(CocinaHome.prototype) as any;
+    component.colaAlertasParrilla = [];
+    component.alertaParrillaActual = signal(null);
+    const detalle = (nota: string, opcion: string, cantidad = 1) => ({
+      cantidad, precio_unitario: 50, incluye_producto: true, nota,
+      producto: { id: 1, nombre: 'Pescado grande' },
+      opciones: [{ modificador_opcion: { nombre: opcion } }],
+    });
+    component.encolarAlertaParrilla({ id: 8, numero_orden: 34, observaciones: ' SIN SAL ', detalles: [
+      detalle('BIEN COCIDO', 'ABIERTO'), detalle('BIEN COCIDO', 'ABIERTO', 2),
+      detalle('POCO COCIDO', 'ABIERTO'), detalle('BIEN COCIDO', 'ENTERO'),
+    ] });
+    const alerta = component.alertaParrillaActual();
+    expect(alerta.numeroOrden).toBe(34);
+    expect(alerta.observaciones).toBe('SIN SAL');
+    expect(alerta.productos).toEqual([
+      { nombre: 'Pescado grande', cantidad: 3, precio: 50, nota: 'BIEN COCIDO', opciones: ['ABIERTO'] },
+      { nombre: 'Pescado grande', cantidad: 1, precio: 50, nota: 'POCO COCIDO', opciones: ['ABIERTO'] },
+      { nombre: 'Pescado grande', cantidad: 1, precio: 50, nota: 'BIEN COCIDO', opciones: ['ENTERO'] },
+    ]);
+  });
+
+  it('muestra una sola alerta de coccion al entrar en ventana, vencer la hora y confirmar llegada', () => {
+    const component = Object.create(CocinaHome.prototype) as any;
+    component.preordenesAlertadas = new Set();
+    component.ordenesAlertadas = new Set();
+    component.estacionActual = () => ({ id: 2, codigo: 'PARRILLA', nombre: 'Parrilla' });
+    component.encolarAlertaParrilla = vi.fn(() => true);
+    component.reproducirTono = vi.fn();
+    component.reproducirAlertaPreorden = vi.fn();
+    component.guardarAlertasPreordenMostradas = vi.fn();
+    component.toastr = { warning: vi.fn(), info: vi.fn() };
+    const detalle = (id: number, nombre: string) => ({
+      id, cantidad: 1, precio_unitario: 45, incluye_producto: true,
+      producto: { id, nombre, categoria: { id: 1, nombre: 'Pescados' } },
+    });
+    const base = {
+      id: 65, numero_orden: 65, created_at: '2026-10-18T10:00:00',
+      fecha_programada: '2026-10-18T12:00:00', tipo_flujo: 'preorden',
+      estado_preorden: 'programada', tipo_orden: 'dine-in', cliente: { nombre: 'Prueba' },
+    } as any;
+
+    component.avisarPreordenesTempranas([
+      { ...base, ficha_clave: '65-mesa', preorden_temprana: true, preorden_cliente_no_llego: false, detalles: [detalle(1, 'Pescado mediano')] },
+      { ...base, ficha_clave: '65-llevar', preorden_temprana: true, preorden_cliente_no_llego: false, detalles: [detalle(2, 'Pescado grande')] },
+    ]);
+    expect(component.encolarAlertaParrilla).toHaveBeenCalledTimes(1);
+    expect(component.encolarAlertaParrilla.mock.calls[0][0].detalles).toHaveLength(2);
+
+    component.avisarPreordenesTempranas([
+      { ...base, preorden_temprana: true, preorden_cliente_no_llego: true, detalles: [detalle(1, 'Pescado mediano')] },
+    ]);
+    component.avisarNuevaOrden([
+      { ...base, estado_preorden: 'activada', preorden_temprana: false, detalles: [detalle(1, 'Pescado mediano')] },
+    ], 65, component.estacionActual());
+
+    expect(component.encolarAlertaParrilla).toHaveBeenCalledTimes(1);
+    expect(component.ordenesAlertadas.has(65)).toBe(true);
+  });
+
+  it('avisa una vez cuando el cliente llega antes de que exista alerta anticipada', () => {
+    const component = Object.create(CocinaHome.prototype) as any;
+    component.preordenesAlertadas = new Set();
+    component.ordenesAlertadas = new Set();
+    component.estacionActual = () => ({ id: 2, codigo: 'PARRILLA', nombre: 'Parrilla' });
+    component.encolarAlertaParrilla = vi.fn(() => true);
+    component.reproducirTono = vi.fn();
+    component.guardarAlertasPreordenMostradas = vi.fn();
+    component.toastr = { info: vi.fn() };
+    const orden = {
+      id: 66, numero_orden: 66, created_at: '2026-10-18T10:00:00',
+      fecha_programada: '2026-10-18T13:00:00', tipo_flujo: 'preorden',
+      estado_preorden: 'activada', tipo_orden: 'dine-in', detalles: [{
+        id: 1, cantidad: 1, precio_unitario: 50, incluye_producto: true,
+        producto: { id: 1, nombre: 'Pescado grande', categoria: { id: 1, nombre: 'Pescados' } },
+      }],
+    } as any;
+
+    component.avisarNuevaOrden([orden], 66, component.estacionActual());
+    component.avisarNuevaOrden([orden], 66, component.estacionActual());
+
+    expect(component.encolarAlertaParrilla).toHaveBeenCalledTimes(1);
+    expect(component.preordenesAlertadas.size).toBe(1);
   });
 
   it('acepta respuestas lentas sin acumular sondeos y anima la ficha completada', () => {
@@ -481,6 +572,8 @@ describe('Sincronización del monitor de Cocina', () => {
     component.estacionId = signal(null);
     component.estacionesDisponibles = signal([]);
     component.stockPreparado = signal([]);
+    component.vozParrillaHabilitada = signal(false);
+    component.tableroVozActualizado = signal(false);
     component.preordenesProgramadas = signal([]);
     component.tieneCambiosRecientes = () => false;
     component.iniciarSesionKds = () => {};
@@ -573,5 +666,31 @@ describe('Cancelaciones aceptadas en Cocina', () => {
     expect(component.cancelacionFueAceptada({ id: 40, estado: 'cancelado' }, 2)).toBe(true);
     expect(component.cancelacionFueAceptada({ id: 40, estado: 'pendiente' }, 2)).toBe(false);
     expect(JSON.parse(localStorage.getItem(component.claveCancelacionesAceptadas) || '{}')['2:40']).toBeTypeOf('number');
+  });
+
+  it('conserva como compactas solo fichas terminadas en Parrilla sin entrega final', () => {
+    const component = Object.create(CocinaHome.prototype) as any;
+    component.estacionActual = signal({ codigo: 'PARRILLA' });
+    const ficha = { id: 18, estado: 'listo', detalles: [{ estado_cocina: 'servido' }] } as any;
+    expect(component.esFichaServidaParrilla(ficha)).toBe(true);
+    expect(component.esFichaServidaParrilla({ ...ficha, estado: 'entregado' })).toBe(false);
+    expect(component.esFichaServidaParrilla({ ...ficha, estado: 'cancelado' })).toBe(false);
+    expect(component.esFichaServidaParrilla({ ...ficha, detalles: [] })).toBe(false);
+    expect(component.esFichaServidaParrilla({ ...ficha, detalles: [...ficha.detalles, { estado_cocina: 'pendiente' }] })).toBe(false);
+    component.estacionActual.set({ codigo: 'COCINA' });
+    expect(component.esFichaServidaParrilla(ficha)).toBe(false);
+  });
+
+  it('despliega por clave de ficha sin mezclar los destinos de un pedido mixto', () => {
+    const component = Object.create(CocinaHome.prototype) as any;
+    component.fichasServidasAbiertas = signal(new Set());
+    const mesa = { id: 18, ficha_clave: '18:mesa' } as any;
+    const llevar = { id: 18, ficha_clave: '18:llevar' } as any;
+    component.toggleFichaServida(mesa);
+    expect(component.fichasServidasAbiertas().has('18:mesa')).toBe(true);
+    expect(component.fichasServidasAbiertas().has('18:llevar')).toBe(false);
+    component.toggleFichaServida(llevar);
+    component.toggleFichaServida(mesa);
+    expect([...component.fichasServidasAbiertas()]).toEqual(['18:llevar']);
   });
 });

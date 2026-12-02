@@ -1,0 +1,70 @@
+.preorder-summary { margin: .35rem .8rem; flex: 0 0 auto; }
+.preorder-trigger-row { margin: 0 .8rem .4rem; }
+.preorder-trigger-row { display: flex; justify-content: flex-end; }
+
+.preorder-arrival-summary {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
+  padding: .4rem .5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.preorder-arrival-calendar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+  color: var(--color-primary);
+}
+.preorder-arrival-calendar svg { width: 18px; height: 18px; }
+.preorder-arrival-copy { flex: 1; min-width: 0; }
+.preorder-arrival-copy > span { display: block; color: var(--color-text-secondary); font-size: .68rem; font-weight: 700; }
+.preorder-arrival-copy > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .4rem; }
+.preorder-arrival-copy strong { font-size: .95rem; line-height: 1.35; white-space: nowrap; }
+.preorder-arrival-copy small { color: var(--color-text-secondary); font-size: .72rem; }
+
+.preorder-trigger, .preorder-arrival-change, .preorder-editor-done {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-height: 32px;
+  padding: .3rem .55rem;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font: inherit;
+  font-size: .77rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.preorder-trigger, .preorder-arrival-change { background: transparent; color: var(--color-primary); }
+.preorder-trigger:hover:not(:disabled), .preorder-arrival-change:hover:not(:disabled) { background: var(--color-hover); }
+.preorder-trigger:focus-visible, .preorder-arrival-change:focus-visible, .preorder-editor-done:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.preorder-trigger:disabled, .preorder-arrival-change:disabled, .preorder-editor-done:disabled { opacity: .5; cursor: default; }
+.preorder-editor { display: grid; gap: .75rem; }
+.preorder-editor > p { margin: 0; color: var(--color-text-secondary); }
+.preorder-editor .reservation-past-warning { color: var(--color-danger); }
+.preorder-shortcuts { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.preorder-shortcuts .preorder-arrival-change { background: var(--color-hover); }
+.preorder-shortcuts .preorder-arrival-change:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+}
+.preorder-shortcuts .preorder-clear { margin-inline-start: auto; background: transparent; color: var(--color-text-secondary); }
+.preorder-editor-done { min-height: 36px; padding-inline: .9rem; background: var(--color-primary); color: var(--color-on-primary); }
+
+@media (max-width: 700px) {
+  .preorder-summary, .preorder-trigger-row { margin-inline: .65rem; }
+}
+@media (pointer: coarse) {
+  .preorder-trigger, .preorder-arrival-change, .preorder-editor-done { min-height: 44px; }
+}

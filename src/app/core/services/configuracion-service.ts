@@ -9,8 +9,9 @@ export interface UbicacionRestaurante { latitud: number; longitud: number; }
 export interface MeseroDeliveryAutomatico { id: number; nombre: string; seleccionado: boolean; }
 interface Configuracion {
   pos: { editar_fecha_trabajo: boolean };
+  parrilla?: { voz_habilitada: boolean };
   restaurante: UbicacionRestaurante | null;
-  servicio: { meseros_delivery: MeseroDeliveryAutomatico[] };
+  servicio: { modo_logros?: boolean; meseros_delivery: MeseroDeliveryAutomatico[] };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -19,6 +20,8 @@ export class ConfiguracionService {
   private readonly url = `${environment.apiUrl}/configuracion`;
   readonly permiteFechaTrabajo = signal(false);
   readonly ubicacionRestaurante = signal<UbicacionRestaurante | null>(null);
+  readonly modoLogrosHabilitado = signal(false);
+  readonly vozParrillaHabilitada = signal(false);
   readonly meserosDelivery = signal<MeseroDeliveryAutomatico[]>([]);
   constructor() {
     inject(ReverbService).escucharCanal('canal-configuracion', '.ConfiguracionActualizada').pipe(
@@ -28,14 +31,24 @@ export class ConfiguracionService {
   }
   cargar() {
     return this.http.get<Configuracion>(this.url).pipe(tap(data => {
-      this.permiteFechaTrabajo.set(data.pos.editar_fecha_trabajo);
+      this.permiteFechaTrabajo.set(data.pos?.editar_fecha_trabajo ?? false);
       this.ubicacionRestaurante.set(data.restaurante);
       this.meserosDelivery.set(data.servicio?.meseros_delivery ?? []);
+      this.modoLogrosHabilitado.set(data.servicio?.modo_logros ?? false);
+      this.vozParrillaHabilitada.set(data.parrilla?.voz_habilitada ?? false);
     }));
+  }
+  guardarModoLogros(value: boolean) {
+    return this.http.put<Configuracion>(this.url, { servicio: { modo_logros: value } })
+      .pipe(tap(data => this.modoLogrosHabilitado.set(data.servicio?.modo_logros ?? false)));
   }
   guardarFechaTrabajo(value: boolean) {
     return this.http.put<Configuracion>(this.url, { pos: { editar_fecha_trabajo: value } })
       .pipe(tap(data => this.permiteFechaTrabajo.set(data.pos.editar_fecha_trabajo)));
+  }
+  guardarVozParrilla(value: boolean) {
+    return this.http.put<Configuracion>(this.url, { parrilla: { voz_habilitada: value } })
+      .pipe(tap(data => this.vozParrillaHabilitada.set(data.parrilla?.voz_habilitada ?? false)));
   }
   guardarUbicacionRestaurante(value: UbicacionRestaurante) {
     return this.http.put<Configuracion>(this.url, { restaurante: value })

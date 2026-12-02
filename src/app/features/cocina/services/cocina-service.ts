@@ -37,7 +37,7 @@ export interface KdsDetalle {
   incluye_producto?: boolean;
   bloqueado?: boolean;
   listo_para_atender?: boolean;
-  destino_entrega?: 'mesa' | 'llevar';
+  destino_entrega?: 'mesa' | 'llevar' | 'delivery';
   opciones?: KdsDetalleOpcion[];
 }
 
@@ -62,6 +62,7 @@ export interface KdsCambioOrden {
 
 export interface KdsOrden {
   id: number;
+  version?: number;
   numero_orden: number;
   created_at: string;
   fecha_orden?: string | null;
@@ -82,9 +83,9 @@ export interface KdsOrden {
   asignacion?: { user_id: number; nombre: string; color: 'amarillo' | 'indigo' | 'salmon' | 'verde' } | null;
   observaciones?: string | null;
   ficha_clave?: string;
-  destino_entrega?: 'mesa' | 'llevar';
+  destino_entrega?: 'mesa' | 'llevar' | 'delivery';
   es_mixta?: boolean;
-  sufijo_ficha?: 'A' | 'B' | null;
+  sufijo_ficha?: 'A' | 'B' | 'C' | null;
 }
 
 export interface ActualizacionEstadoCocinaResponse {
@@ -99,6 +100,7 @@ export interface ActualizacionMasivaEstadoCocinaResponse {
 }
 
 export interface KdsPedidosResponse {
+  voz_parrilla_habilitada?: boolean;
   orden_ids?: number[] | null;
   asignaciones?: Record<number, KdsOrden['asignacion']>;
   ordenes: KdsOrden[];
@@ -141,8 +143,9 @@ export class CocinaService {
     return this.http.patch<ActualizacionEstadoCocinaResponse>(`${this.apiUrl}/kds/detalles/${id}`, { estacion_id, estado_cocina });
   }
 
-  actualizarEstadoDetalles(ids: number[], estacion_id: number, estado_cocina: 'pendiente' | 'servido'): Observable<ActualizacionMasivaEstadoCocinaResponse> {
-    return this.http.patch<ActualizacionMasivaEstadoCocinaResponse>(`${this.apiUrl}/kds/detalles`, { ids, estacion_id, estado_cocina });
+  actualizarEstadoDetalles(ids: number[], estacion_id: number, estado_cocina: 'pendiente' | 'servido',
+    confirmacion_voz?: { orden_id: number; version: number }): Observable<ActualizacionMasivaEstadoCocinaResponse> {
+    return this.http.patch<ActualizacionMasivaEstadoCocinaResponse>(`${this.apiUrl}/kds/detalles`, { ids, estacion_id, estado_cocina, confirmacion_voz });
   }
 
   registrarSesion(estacion_id: number): Observable<{ sesion: { id: number; color: string; ultima_actividad: string } }> {

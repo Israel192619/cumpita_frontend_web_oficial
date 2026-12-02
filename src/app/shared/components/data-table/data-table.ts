@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, OnInit, OnDestroy, Output, SimpleChanges, afterEveryRender, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ErrorMessage } from '../error-message/error-message';
 import { AppCurrencyPipe } from '../../pipes/app-currency.pipe';
@@ -28,7 +28,15 @@ export interface DataTableQuery {
   templateUrl: './data-table.html',
   styleUrl: './data-table.css',
 })
-export class DataTable implements OnChanges {
+export class DataTable implements OnChanges, OnInit, OnDestroy {
+  /** Opt-in: estado del listado, aislado por pantalla y usuario. */
+  @Input() stateKey: string | null = null;
+  private readonly element = inject(ElementRef<HTMLElement>);
+  private pendingScroll: {top:number;left:number} | null = null;
+  private scrollFrame?: number;
+  constructor() { afterEveryRender(() => this.restoreScroll()); }
+  ngOnInit(): void { this.restoreState(); }
+  ngOnDestroy(): void { if(this.scrollFrame!==undefined) cancelAnimationFrame(this.scrollFrame); this.saveState(); }
   @Input() title = '';
   @Input() data: any[] = [];
   @Input() columns: DataTableColumn[] = [];
@@ -79,7 +87,8 @@ export class DataTable implements OnChanges {
     if (changes['currentPage']) this.internalPage = Math.max(1, Number(this.currentPage) || 1);
     if (changes['initialSortKey']) this.sortKey = this.initialSortKey;
     if (changes['initialSortDirection']) this.sortDirection = this.initialSortDirection;
-    if (changes['data'] && !changes['data'].firstChange && !this.backendPagination) this.ensureValidPage();
+    if (changes['stateKey'] && !changes['stateKey'].firstChange) this.restoreState();
+    if ((changes['data'] || changes['loading']) && !this.loading && !this.backendPagination) this.ensureValidPage();
   }
 
   getValue(item: any, path: string): any {
@@ -203,9 +212,38 @@ export class DataTable implements OnChanges {
 
   private validPageSize(size: number): number { return this.pageSizeOptions.includes(size) ? size : (this.pageSizeOptions[0] ?? 10); }
   private ensureValidPage(): void { this.internalPage = Math.min(this.internalPage, this.totalPages); }
-  private emitPagination(): void { this.paginationChange.emit({ page: this.internalPage, pageSize: this.internalPageSize }); }
+  private emitPagination(): void { this.saveState(); this.paginationChange.emit({ page: this.internalPage, pageSize: this.internalPageSize }); }
   private emitQuery(): void {
+    this.saveState();
     this.queryChange.emit({ search: this.searchTerm, filters: { ...this.filterValues }, sortKey: this.sortKey, sortDirection: this.sortDirection });
     if (this.backendPagination) this.emitPagination();
+  }
+
+  private restoreState(): void {
+    if(!this.stateKey || this.backendPagination) return;
+    try {
+      const saved=JSON.parse(sessionStorage.getItem('tonito:table:v1:'+this.stateKey) || 'null');
+      if(!saved || saved.version!==1) return;
+      this.searchTerm=typeof saved.search==='string' ? saved.search.slice(0,512) : '';
+      this.filterValues={};
+      for(const filter of this.filters) {
+        const option=filter.options.find(o=>o.value===saved.filters?.[filter.key]);
+        if(option) this.filterValues[filter.key]=option.value;
+      }
+      this.sortKey=this.columns.some(c=>c.key===saved.sortKey && this.isSortable(c)) ? saved.sortKey : this.initialSortKey;
+      this.sortDirection=saved.sortDirection==='desc' ? 'desc' : 'asc';
+      this.internalPageSize=this.validPageSize(Number(saved.pageSize));
+      this.internalPage=Math.min(100000,Math.max(1,Math.floor(Number(saved.page)||1)));
+      this.pendingScroll={top:Math.max(0,Number(saved.top)||0),left:Math.max(0,Number(saved.left)||0)};
+    } catch { /* Preferencias dañadas o almacenamiento bloqueado: la tabla sigue funcionando. */ }
+  }
+  private saveState(): void {
+    if(!this.stateKey || this.backendPagination) return;
+    try {sessionStorage.setItem('tonito:table:v1:'+this.stateKey,JSON.stringify({version:1,search:this.searchTerm,filters:this.filterValues,sortKey:this.sortKey,sortDirection:this.sortDirection,page:this.internalPage,pageSize:this.internalPageSize,top:window.scrollY,left:this.element.nativeElement.querySelector('.table-scroll')?.scrollLeft ?? 0}));} catch { /* El listado no depende del almacenamiento. */ }
+  }
+  private restoreScroll(): void {
+    if(!this.pendingScroll || this.loading || this.error || this.scrollFrame!==undefined) return;
+    const position=this.pendingScroll;this.pendingScroll=null;
+    this.scrollFrame=requestAnimationFrame(()=>{this.scrollFrame=undefined;window.scrollTo({top:position.top,behavior:'instant'});const table=this.element.nativeElement.querySelector('.table-scroll');if(table)table.scrollLeft=position.left;});
   }
 }

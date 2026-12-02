@@ -1,0 +1,76 @@
+/* Miniaturas a la derecha, con espacio reservado durante la carga. */
+.service-page .work-ticket .item {
+  grid-template-columns: 28px minmax(0,1fr) 52px; align-items: center; gap: 6px 10px;
+}
+.service-page .work-ticket .item > .check { grid-column: 1; grid-row: 1 / span 2; }
+.service-page .work-ticket .item > .item-copy { grid-column: 2; grid-row: 1; min-width: 0; }
+.service-page .work-ticket .item > .state { grid-column: 2; grid-row: 2; justify-self: start; }
+.service-page .work-ticket .item > app-service-product-image { grid-column: 3; grid-row: 1 / span 2; }
+.service-page .work-ticket .item-copy b { overflow-wrap: anywhere; }
+.service-page .preorder-watch-details > .preorder-watch-product {
+  display: grid; grid-template-columns: minmax(0,1fr) 52px; align-items: center; gap: 10px;
+}
+.preorder-watch-product > span { display: grid; gap: 4px; min-width: 0; grid-column: 1; grid-row: 1; }
+.preorder-watch-product > app-service-product-image { grid-column: 2; grid-row: 1; }
+/* Selector de tema con elección directa y estado accesible. */
+.quick-theme-picker {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center;
+  padding: 14px 2px 16px; margin: 0 14px 4px; border-bottom: 1px solid var(--color-border);
+}
+.quick-theme-copy { display: grid; gap: 5px; min-width: 0; }
+.quick-theme-copy b { font-size: 12px; line-height: 1.4; font-weight: 650; color: var(--color-text); }
+.quick-theme-copy small { font-size: 10px; line-height: 1.5; color: var(--color-text-secondary); }
+.quick-theme-options { display: flex; gap: 8px; }
+.quick-theme-options button {
+  display: grid; place-items: center; width: 44px; height: 48px; padding: 0;
+  border: 2px solid var(--color-border); border-radius: 9px;
+  background: transparent; color: var(--color-text); cursor: pointer;
+}
+.quick-theme-options .theme-light { color: #bd7900; }
+.quick-theme-options .theme-dark { color: #263d66; }
+.quick-theme-options button.selected { background: #159bff0a; border-color: #168ff5; }
+.quick-theme-options button:hover { background: var(--color-hover); }
+.quick-theme-options button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+:host-context([data-theme='dark']) .quick-theme-options .theme-light { color: #ffce0a; }
+:host-context([data-theme='dark']) .quick-theme-options .theme-dark { color: #f0f3ff; }
+:host-context([data-theme='dark']) .quick-theme-options button.selected { background: #0c1830; border-color: #1ca0ff; }
+.service-page.text-enlarged .quick-theme-copy b { font-size: calc(12px * var(--service-text-scale)); }
+.service-page.text-enlarged .quick-theme-copy small { font-size: calc(10px * var(--service-text-scale)); }
+.service-page.text-enlarged .quick-theme-picker { grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+@media (max-width: 440px) {
+  .service-page .work-ticket .item,
+  .service-page.text-enlarged .work-ticket .item { grid-template-columns: 28px minmax(0,1fr) 44px; gap: 6px 9px; }
+  .service-page .preorder-watch-details > .preorder-watch-product { grid-template-columns: minmax(0,1fr) 44px; }
+}
+/* Pestaña de ajustes unida al borde, con engranaje animado. */
+.service-page .quick-actions-float { right: 0; }
+.service-page .quick-actions-float > .quick-actions-trigger,
+.service-page .quick-actions-float > .quick-actions-trigger.is-open {
+  width: 60px; height: 60px; border-radius: 30px 0 0 30px;
+  background: #f45109; color: #fff; box-shadow: -3px 5px 16px #d5410926;
+  transition: background .16s ease, box-shadow .16s ease;
+}
+.service-page .quick-actions-float > .quick-actions-trigger:hover {
+  background: #dc4405; box-shadow: -3px 5px 18px #d5410933;
+}
+.service-page .quick-actions-float > .quick-actions-trigger:focus-visible {
+  outline: 3px solid var(--color-focus); outline-offset: -4px;
+}
+:host-context([data-theme='dark']) .service-page .quick-actions-float > .quick-actions-trigger,
+:host-context([data-theme='dark']) .service-page .quick-actions-float > .quick-actions-trigger.is-open {
+  background: #81e1d2; color: #153a48; box-shadow: -3px 5px 16px #02081a26;
+}
+:host-context([data-theme='dark']) .service-page .quick-actions-float > .quick-actions-trigger:hover {
+  background: #a6f1e2;
+}
+.quick-settings-gear { animation: service-settings-spin 10s linear infinite; transform-origin: center; pointer-events: none; }
+.quick-actions-trigger:active .quick-settings-gear { animation-play-state: paused; }
+@keyframes service-settings-spin { to { transform: rotate(360deg); } }
+@media (max-width: 600px) {
+  .service-page .quick-actions-float > .quick-actions-trigger,
+  .service-page .quick-actions-float > .quick-actions-trigger.is-open { width: 56px; height: 56px; border-radius: 28px 0 0 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick-settings-gear { animation: none; }
+  .service-page .quick-actions-float > .quick-actions-trigger { transition: none; }
+}

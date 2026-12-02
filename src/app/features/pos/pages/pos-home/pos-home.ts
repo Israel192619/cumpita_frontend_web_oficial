@@ -1,10 +1,13 @@
+import { PreorderArrivalRibbon } from '../../components/preorder-arrival-ribbon/preorder-arrival-ribbon';
 import { CambioProducto, sincronizarProductoCarrito } from '../../services/cart-catalog';
+import { formatOrderElapsed } from '../../services/order-wait-time';
+import { MesasModalComponent } from '../../components/mesas-modal/mesas-modal';
 import { availableProductUnits } from '../../components/product-grid/product-availability';
 import { Component, signal, computed, effect, OnInit, OnDestroy, ViewChild, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, Observable, shareReplay, Subscription } from 'rxjs';
-import { AtomicSalePayload, CancelacionInfo, CartItem, CartItemModificador, DeliveryChangeState, InitialOrderPayment, OfflineSalesService, Order, PaymentMethodOption, PosService, ClienteSearch, Mesa, Caja, CajaResumen, CajaUsuario, normalizeOrderComment } from '../../services';
+import { AtomicSalePayload, CancelacionInfo, CartItem, CartItemModificador, DeliveryChangeState, InitialOrderPayment, OfflineSalesService, Order, PagoOrden, PaymentMethodOption, PosService, ClienteSearch, Mesa, Caja, CajaResumen, CajaUsuario, normalizeOrderComment } from '../../services';
 import { Categoria } from '../../../../core/models/categoria';
 import { Producto } from '../../../../core/models/producto';
 import { CartPanelComponent, CategoryBarComponent, CheckoutModalComponent, PaymentMethodType, PosToolbarComponent, ProductGridComponent, SplitPaymentInput } from '../../components';
@@ -45,7 +48,7 @@ export function posErrorMessage(error: any, fallback: string): string {
 @Component({
   selector: 'app-pos-home',
   standalone: true,
-  imports: [  
+  imports: [PreorderArrivalRibbon,  
     PosSearchFocus,
     CommonModule,
     CategoryBarComponent,
@@ -56,9 +59,10 @@ export function posErrorMessage(error: any, fallback: string): string {
     Button,
     Modal,
     Icon,
+    MesasModalComponent,
   ],
   templateUrl: './pos-home.html',
-  styleUrls: ['./pos-home.css', './pos-home-modals.css'],
+  styleUrls: ['./pos-home.css', './pos-home-modals.css', './pos-home-refined.css'],
 })
 export class PosHome implements OnInit, OnDestroy {
   searchFocusTarget = signal<'product' | 'client'>('product');
@@ -113,7 +117,9 @@ export class PosHome implements OnInit, OnDestroy {
   private productSearchTimer?: ReturnType<typeof setTimeout>;
   private productAddFrame?: number;
   private pendingProductAdds = new Map<number, { producto: Producto; cantidad: number }>();
-  private isLoadingOrderLists = false;
+  isLoadingOrderLists = signal(false);
+  orderListsLoadError = signal(false);
+  private orderListsRefreshQueued = false;
   private resetPendingSearchOnOrderLoad = false;
   private resetPreordersSearchOnOrderLoad = false;
   private leaveAlreadyConfirmed = false;
@@ -187,6 +193,80 @@ export class PosHome implements OnInit, OnDestroy {
   pendingOrdersSearch = signal<string>('');
   preordersSearch = signal<string>('');
   todayOrdersSearch = signal<string>('');
+  readonly ordenMesaRapida = signal<Order | null>(null);
+  readonly ordenDestinoRapido = signal<Order | null>(null);
+  readonly tipoDestinoRapido = signal<'dine-in' | 'to-go' | 'delivery'>('dine-in');
+  readonly guardandoDestinoRapido = signal(false);
+  abrirDestinoRapido(orden: Order): void {
+    if (['cancelado', 'entregado'].includes(orden.estado ?? '') || orden.estado_solicitud === 'rechazada') return;
+    this.tipoDestinoRapido.set(orden.tipo_orden ?? 'dine-in');
+    this.ordenDestinoRapido.set(orden);
+  }
+  guardarDestinoRapidoPos(): void {
+    const orden = this.ordenDestinoRapido();
+    if (!orden || this.guardandoDestinoRapido()) return;
+    if (this.tipoDestinoRapido() === orden.tipo_orden) { this.ordenDestinoRapido.set(null); return; }
+    this.guardandoDestinoRapido.set(true);
+    this.posService.cambiarDestinoRapido(orden.id, this.tipoDestinoRapido(), orden.tipo_orden ?? 'dine-in').subscribe({
+      next: result => {
+        const actualizar = (o: Order): Order => o.id === orden.id ? { ...o, ...result.orden, mesa: result.mesa ?? undefined } : o;
+        this.orders.update(lista => lista.map(actualizar));
+        this.pendingOrders.update(lista => lista.map(actualizar));
+        this.preorders.update(lista => lista.map(actualizar));
+        this.todayOrderDetail.update(o => o ? actualizar(o) : null);
+        this.guardandoDestinoRapido.set(false);
+        this.ordenDestinoRapido.set(null);
+        this.toastr.success('Destino actualizado.');
+      },
+      error: error => { this.guardandoDestinoRapido.set(false); this.toastr.error(error?.error?.message || 'No se pudo cambiar el destino.'); },
+    });
+  }
+  readonly mesasRapidas = signal<Mesa[]>([]);
+  readonly cargandoMesasRapidas = signal(false);
+  readonly guardandoMesaOrdenId = signal<number | null>(null);
+  etiquetaDestinoOrden(orden: Order): string {
+    if (orden.tipo_orden === 'to-go') return 'Para llevar';
+    if (orden.tipo_orden === 'delivery') return 'Delivery';
+    return orden.mesa?.numero ? `Mesa ${orden.mesa.numero}` : 'Mesa sin asignar';
+  }
+  abrirMesaRapida(orden: Order): void {
+    if (this.guardandoMesaOrdenId() || orden.tipo_orden !== 'dine-in' || ['entregado', 'cancelado'].includes(orden.estado ?? '')) return;
+    this.ordenMesaRapida.set(orden);
+    this.mesasRapidas.set([]);
+    this.cargandoMesasRapidas.set(true);
+    this.posService.obtenerMesas().subscribe({
+      next: mesas => { this.mesasRapidas.set(mesas); this.cargandoMesasRapidas.set(false); },
+      error: () => { this.cargandoMesasRapidas.set(false); this.ordenMesaRapida.set(null); this.toastr.error('No se pudieron cargar las mesas.'); },
+    });
+  }
+  guardarMesaRapida(mesa: Mesa): void {
+    const orden = this.ordenMesaRapida();
+    if (!orden || this.guardandoMesaOrdenId()) return;
+    this.guardandoMesaOrdenId.set(orden.id);
+    this.posService.asignarMesaRapida(orden.id, mesa.id, orden.mesa_id ?? null).subscribe({
+      next: result => {
+        const actualizar = (o: Order) => o.id === orden.id ? { ...o, mesa_id: result.mesa_id, mesa: result.mesa } : o;
+        this.orders.update(lista => lista.map(actualizar));
+        this.pendingOrders.update(lista => lista.map(actualizar));
+        this.preorders.update(lista => lista.map(actualizar));
+        this.todayOrderDetail.update(o => o ? actualizar(o) : null);
+        this.guardandoMesaOrdenId.set(null);
+        this.ordenMesaRapida.set(null);
+        this.toastr.success('Mesa actualizada.');
+      },
+      error: error => { this.guardandoMesaOrdenId.set(null); this.toastr.error(error?.error?.message || 'No se pudo asignar la mesa.'); },
+    });
+  }
+  readonly relojEsperaOrdenes = signal(Date.now());
+  private esperaOrdenesTimer?: ReturnType<typeof setInterval>;
+  tiempoEsperaOrden(orden: Order): string | null {
+    if (orden.estado === 'cancelado' || orden.estado_solicitud === 'rechazada') return null;
+    const entregada = orden.estado === 'entregado';
+    const fin = entregada ? Date.parse(orden.entregada_en ?? '') : this.relojEsperaOrdenes();
+    const tiempo = formatOrderElapsed(orden.created_at, fin);
+    if (!tiempo) return null;
+    return `${entregada ? 'Tiempo hasta entrega' : orden.tipo_flujo === 'preorden' && orden.estado_preorden === 'programada' ? 'Creada hace' : 'Espera'}: ${tiempo}`;
+  }
   isPendingOrdersModalOpen = signal<boolean>(false);
   isDeliveryCashModalOpen = signal(false);
   deliveryCashSearch = signal('');
@@ -209,6 +289,10 @@ export class PosHome implements OnInit, OnDestroy {
   readonly categoriasGasto = ['INSUMOS', 'LIMPIEZA', 'GAS', 'CARBON', 'TRANSPORTE', 'MANTENIMIENTO', 'SERVICIOS', 'PERSONAL', 'OTROS'];
   isPreordersModalOpen = signal<boolean>(false);
   isHistoryModalOpen = signal<boolean>(false);
+  paymentToCorrect = signal<PagoOrden | null>(null);
+  correctedPaymentMethod = signal<'efectivo' | 'qr'>('efectivo');
+  paymentCorrectionReason = signal('');
+  isCorrectingPayment = signal(false);
   isProductSelectorOpen = signal<boolean>(false);
   isMobileActionsOpen = signal<boolean>(false);
   isCajero = signal(false);
@@ -314,10 +398,40 @@ export class PosHome implements OnInit, OnDestroy {
     }, 0);
   });
 
+  descuento = computed(() => this.carrito().reduce((sum, item) =>
+    sum + this.descuentosUnitarios()[item.id] * item.cantidad, 0));
+
   total = computed(() => {
-    // TODO: Agregar impuestos, descuentos, etc.
-    return this.subtotal();
+    return Math.max(0, this.subtotal() - this.descuento());
   });
+
+  readonly descuentosUnitarios = computed(() => {
+    const cliente = this.selectedCliente();
+    const conservar = this.isEditingOrder() && !this.editingCustomerRequest()
+      && (cliente?.id ?? null) === (this.editingOrder()?.cliente_id ?? null);
+    const originales = new Map(conservar ? this.originalCarrito().map(item => [item.orden_detalle_id, item]) : []);
+    return Object.fromEntries(this.carrito().map(item => [
+      item.id, this.descuentoUnitario(item, item.orden_detalle_id ? originales.get(item.orden_detalle_id) : undefined),
+    ]));
+  });
+
+  readonly checkoutItems = computed(() => this.carrito().map(item => ({ ...item, descuento_unitario: this.descuentosUnitarios()[item.id] })));
+
+  private descuentoUnitario(item: CartItem, original?: CartItem): number {
+    if (original && original.producto.id === item.producto.id
+      && (original.descuento_tipo ?? null) === (item.descuento_tipo ?? null)
+      && (original.descuento_valor ?? null) === (item.descuento_valor ?? null)) {
+      return Number(original.descuento_unitario ?? 0);
+    }
+    const regla = this.selectedCliente()?.descuentos?.find(descuento =>
+      descuento.activo !== false && Number(descuento.producto_id) === Number(item.producto.id));
+    if (!regla) return 0;
+    const tipo = item.descuento_tipo ?? regla.tipo;
+    const valor = Number(item.descuento_valor ?? regla.valor);
+    const precio = Number(item.precio_unitario);
+    if (!Number.isFinite(valor) || valor <= 0) return 0;
+    return Math.min(precio, tipo === 'porcentaje' ? Math.round(precio * Math.min(valor, 100)) / 100 : valor);
+  }
 
   visibleProductos = computed(() => {
     const query = this.productSearchQuery().trim().toLowerCase();
@@ -377,7 +491,17 @@ export class PosHome implements OnInit, OnDestroy {
   });
 
   productStockById = computed<Record<number, number>>(() => {
-    return this.baseStockByProductId();
+    const stockLibre = this.baseStockByProductId();
+    if (!this.isEditingOrder() || this.editingCustomerRequest()) return stockLibre;
+
+    // El inventario de una orden registrada ya descontó sus unidades originales.
+    const stockParaOrden = { ...stockLibre };
+    for (const { producto, cantidad, orden_detalle_id } of this.originalCarrito()) {
+      if (!orden_detalle_id || !producto.maneja_stock) continue;
+      const disponible = stockParaOrden[producto.id] ?? producto.stock_disponible ?? producto.stock ?? 0;
+      stockParaOrden[producto.id] = Number(disponible) + cantidad;
+    }
+    return stockParaOrden;
   });
   modifierUsageByOption = computed<Record<number, number>>(() => {
     return this.carrito().reduce((usage, item) => {
@@ -427,7 +551,10 @@ export class PosHome implements OnInit, OnDestroy {
     return undefined;
   };
 
+  private readonly reconnectBoard = () => { this.loadOrders(); };
+
   ngOnInit(): void {
+    window.addEventListener('tonito:reconnected', this.reconnectBoard);
     this.themeService.initialize();
     window.addEventListener('beforeunload', this.beforeUnloadHandler);
     this.initializeReservationTabIdentity();
@@ -515,6 +642,8 @@ export class PosHome implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    window.removeEventListener('tonito:reconnected', this.reconnectBoard);
+    if (this.esperaOrdenesTimer) clearInterval(this.esperaOrdenesTimer);
     window.removeEventListener('beforeunload', this.beforeUnloadHandler);
     this.routeSubscription?.unsubscribe();
     this.orderUpdatesSubscription?.unsubscribe();
@@ -875,9 +1004,9 @@ export class PosHome implements OnInit, OnDestroy {
       
       // Cargar cliente y mesa si existen
       const clienteSeleccionado: ClienteSearch | null = orden.cliente
-        ? { id: orden.cliente_id, nombre: orden.cliente?.nombre || orden.cliente_nombre || '' }
+        ? { id: orden.cliente_id, nombre: orden.cliente?.nombre || orden.cliente_nombre || '', telefono: orden.cliente?.telefono, descuentos: orden.cliente?.descuentos ?? [] }
         : orden.cliente_id
-        ? { id: orden.cliente_id, nombre: orden.cliente_nombre || '' }
+        ? { id: orden.cliente_id, nombre: orden.cliente_nombre || '', descuentos: [] }
         : null;
       this.selectedCliente.set(clienteSeleccionado);
 
@@ -931,13 +1060,16 @@ export class PosHome implements OnInit, OnDestroy {
           producto: productoConModificadores,
           cantidad: item.cantidad,
           precio_unitario: precioUnitarioNum,
+          descuento_tipo: item.descuento_tipo ?? null,
+          descuento_valor: item.descuento_valor != null ? Number(item.descuento_valor) : null,
+          descuento_unitario: Number(item.descuento_unitario || 0),
           subtotal: subtotalLinea,
           modificadores: modificadoresMapeados,
           orden_detalle_id: item.id,
           combinacion_id: item.producto_combinacion_id ?? undefined,
           combinacion_nombre: item.combinacion_nombre ?? undefined,
           nota: item.nota || '',
-          destino_entrega: item.destino_entrega || (orden.tipo_orden === 'dine-in' ? 'mesa' : 'llevar'),
+          destino_entrega: item.destino_entrega || (orden.tipo_orden === 'dine-in' ? 'mesa' : orden.tipo_orden === 'delivery' ? 'delivery' : 'llevar'),
         };
       });
 
@@ -949,7 +1081,7 @@ export class PosHome implements OnInit, OnDestroy {
       this.deletedItems.set([]);
       this.isRefundMode.set(false);
       this.productos.set(this.syncProductosConCarrito(this.productos()));
-      this.allProductos.set(this.syncProductosConCarrito(this.allProductos(), this.baseStockByProductId()));
+      this.allProductos.set(this.syncProductosConCarrito(this.allProductos()));
       if (this.pendingOrderAction() === 'pay') {
         this.isCheckoutModalOpen.set(true);
       }
@@ -991,11 +1123,11 @@ export class PosHome implements OnInit, OnDestroy {
 
         const mergedStocks = { ...this.baseStockByProductId(), ...baseStocks };
         this.baseStockByProductId.set(mergedStocks);
-        this.productos.set(this.syncProductosConCarrito(productos, mergedStocks));
+        this.productos.set(this.syncProductosConCarrito(productos));
         // La carga inicial ya contiene el catálogo completo. Reutilizarla evita
         // una segunda solicitud idéntica sólo para el buscador global.
         if (categoriaId === undefined) {
-          this.allProductos.set(this.syncProductosConCarrito(productos, mergedStocks));
+          this.allProductos.set(this.syncProductosConCarrito(productos));
           this.globalProductsLoaded = true;
           this.globalProductLoadCallbacks.splice(0).forEach(callback => callback());
         }
@@ -1032,7 +1164,7 @@ export class PosHome implements OnInit, OnDestroy {
       .filter(item => item.producto.id === producto.id)
       .reduce((total, item) => total + item.cantidad, 0);
     const pendiente = this.pendingProductAdds.get(producto.id)?.cantidad ?? 0;
-    const stockBase = this.baseStockByProductId()[producto.id] ?? producto.stock ?? 0;
+    const stockBase = this.productStockById()[producto.id] ?? producto.stock ?? 0;
     // Reservamos el stock antes del siguiente cuadro para que una ráfaga de clics
     // no pueda agregar más unidades de las disponibles.
     if (producto.maneja_stock && cantidadEnCarrito + pendiente >= stockBase) return;
@@ -1082,7 +1214,7 @@ export class PosHome implements OnInit, OnDestroy {
           ...this.combinationFields(producto, modificadores),
           isModifierVariant: !!modifierProblem,
           requiresModifierSelection: !!modifierProblem,
-          destino_entrega: this.orderType() === 'dine-in' ? 'mesa' : 'llevar',
+          destino_entrega: this.orderType() === 'dine-in' ? 'mesa' : this.orderType() === 'delivery' ? 'delivery' : 'llevar',
         };
         carrito.push(newItem);
         if (modifierProblem && !itemPendingModifierSelection) {
@@ -1252,7 +1384,10 @@ export class PosHome implements OnInit, OnDestroy {
         if (problema) { this.toastr.warning(problema); return; }
         if (!item.producto.activo) { this.toastr.warning(item.producto.nombre + ' está desactivado.'); return; }
         const cantidad = data.cantidad - item.cantidad;
-        const nuevo = { ...item, id: Date.now(), orden_detalle_id: undefined, cantidad, precio_unitario: Number(item.producto.precio) };
+        const nuevo = {
+          ...item, id: Date.now(), orden_detalle_id: undefined, cantidad, precio_unitario: Number(item.producto.precio),
+          descuento_tipo: null, descuento_valor: null, descuento_unitario: 0,
+        };
         this.carrito.set(this.mergeDuplicateCartItems([...carrito, ...sincronizarProductoCarrito([nuevo], item.producto)]));
         if (item.producto.maneja_stock) this.updateProductStock(item.producto.id, -cantidad);
         return;
@@ -1409,6 +1544,8 @@ export class PosHome implements OnInit, OnDestroy {
         item.orden_detalle_id ?? 'nuevo',
         item.producto?.id,
         Number(item.precio_unitario ?? 0).toFixed(2),
+        item.descuento_tipo ?? '',
+        Number(item.descuento_valor ?? 0).toFixed(2),
         item.nota?.trim() || '',
         item.combinacion_id ?? '',
         item.combinacion_nombre ?? '',
@@ -1454,13 +1591,14 @@ export class PosHome implements OnInit, OnDestroy {
     this.orderType.set(tipoOrden);
     if (tipoOrden !== 'dine-in') {
       this.selectedMesa.set(null);
-      this.carrito.update(items => items.map(item => ({ ...item, destino_entrega: 'llevar' })));
+      const destino = tipoOrden === 'delivery' ? 'delivery' : 'llevar';
+      this.carrito.update(items => items.map(item => ({ ...item, destino_entrega: destino })));
     } else {
       this.carrito.update(items => items.map(item => ({ ...item, destino_entrega: 'mesa' })));
     }
   }
 
-  onItemDestinationChanged(data: { itemId: number; destino: 'mesa' | 'llevar'; cantidad: number }): void {
+  onItemDestinationChanged(data: { itemId: number; destino: 'mesa' | 'llevar' | 'delivery'; cantidad: number }): void {
     this.carrito.update(items => {
       const sourceIndex = items.findIndex(item => item.id === data.itemId);
       if (sourceIndex < 0) return items;
@@ -1492,6 +1630,20 @@ export class PosHome implements OnInit, OnDestroy {
 
       return this.mergeDuplicateCartItems(next);
     });
+    this.sincronizarTipoDesdeCarrito();
+  }
+
+  private sincronizarTipoDesdeCarrito(): void {
+    const items = this.carrito();
+    if (!items.length) return;
+    const predeterminado = this.orderType() === 'delivery' ? 'delivery'
+      : this.orderType() === 'to-go' ? 'llevar' : 'mesa';
+    const destinos = new Set(items.map(item => item.destino_entrega ?? predeterminado));
+    if (destinos.size !== 1) return;
+    const destino = [...destinos][0];
+    const tipo = destino === 'mesa' ? 'dine-in' : destino === 'llevar' ? 'to-go' : 'delivery';
+    this.orderType.set(tipo);
+    if (tipo !== 'dine-in') this.selectedMesa.set(null);
   }
 
   private resetCurrentOrderState(): void {
@@ -1517,12 +1669,25 @@ export class PosHome implements OnInit, OnDestroy {
     // una edición de orden conserva sus productos y el resto de cambios.
     if (cliente === null) {
       this.selectedCliente.set(null);
+      this.carrito.update(items => items.map(item => ({ ...item, descuento_tipo: null, descuento_valor: null, descuento_unitario: 0 })));
       this.searchFocusTarget.set('client');
       return;
     }
 
     this.selectedCliente.set(cliente);
+    if (currentClienteId !== newClienteId) {
+      this.carrito.update(items => items.map(item => {
+        const regla = cliente.descuentos?.find(descuento => Number(descuento.producto_id) === Number(item.producto.id) && descuento.activo !== false);
+        return { ...item, descuento_tipo: regla?.tipo ?? null, descuento_valor: regla ? Number(regla.valor) : null };
+      }));
+    }
     this.searchFocusTarget.set('product');
+  }
+
+  onItemDiscountChanged(event: { itemId: number; tipo: 'porcentaje' | 'monto'; valor: number }): void {
+    this.carrito.update(items => items.map(item => item.id === event.itemId
+      ? { ...item, descuento_tipo: event.tipo, descuento_valor: event.valor }
+      : item));
   }
 
   onOrderDateChanged(value: string | null): void {
@@ -1563,6 +1728,8 @@ export class PosHome implements OnInit, OnDestroy {
       producto: item.producto.id,
       cantidad: item.cantidad,
       precio: Number(item.precio_unitario),
+      descuentoTipo: item.descuento_tipo ?? null,
+      descuentoValor: item.descuento_valor ?? null,
       nota: item.nota?.trim() || '',
       destino: item.destino_entrega ?? 'mesa',
       combinacion: item.combinacion_id ?? null,
@@ -1662,11 +1829,6 @@ export class PosHome implements OnInit, OnDestroy {
 
   onCartCleared(): void {
     this.discardSavedDraft();
-    this.carrito().forEach((item) => {
-      if (item.producto?.maneja_stock) {
-        this.updateProductStock(item.producto.id, item.cantidad);
-      }
-    });
     this.carrito.set([]);
     this.selectedCliente.set(null);
     this.selectedMesa.set(null);
@@ -1678,6 +1840,8 @@ export class PosHome implements OnInit, OnDestroy {
     this.editingOrderId.set(null);
     this.editingOrderSource.set(null);
     this.pendingOrderAction.set(null);
+    this.productos.update(productos => this.syncProductosConCarrito(productos));
+    this.allProductos.update(productos => this.syncProductosConCarrito(productos));
   }
 
   onCheckoutConfirmed(data: {
@@ -1793,52 +1957,37 @@ export class PosHome implements OnInit, OnDestroy {
 
       const payload = this.posService.mapOrderToPayload(order);
 
-      // 1. Primero actualizamos la orden
-      this.posService.actualizarOrden(orderId, payload, this.expectedOrderVersion()).subscribe({
+      const montoDevolucion = this.refundAmount();
+      const cambio = Math.max(0, montoRecibido - montoDevolucion);
+
+      // El servidor actualiza la orden y registra la devolución en una sola
+      // transacción para impedir que una de las dos operaciones quede aislada.
+      this.posService.actualizarOrden(orderId, payload, this.expectedOrderVersion(), {
+        metodo_pago: data.metodoPago,
+        monto_recibido: montoRecibido,
+        monto_pagado: montoDevolucion,
+        cambio_devuelto: cambio,
+      }).subscribe({
         next: () => {
+          this.finalizarVenta();
+          this.isCheckoutModalOpen.set(false);
+          this.isProcessingCheckout.set(false);
+          this.isEditingOrder.set(false);
+          this.editingOrderId.set(null);
+          this.isRefundMode.set(false);
+          this.deletedItems.set([]);
 
-          // 2. Luego registramos la devolución
-          const cambio = Math.max(
-            0,
-            montoRecibido - this.refundAmount()
+          this.mostrarExito(
+            'Orden actualizada y devolución registrada exitosamente'
           );
-
-          this.posService.crearPagoOrden({
-            id_orden: orderId,
-            monto_recibido: montoRecibido,
-            metodo_pago: data.metodoPago,
-            tipo_pago: 'devolucion',
-            monto_pagado: this.refundAmount(),
-            cambio_devuelto: cambio,
-          }).subscribe({
-            next: () => {
-              this.finalizarVenta();
-              this.isCheckoutModalOpen.set(false);
-              this.isProcessingCheckout.set(false);
-              this.isEditingOrder.set(false);
-              this.editingOrderId.set(null);
-              this.isRefundMode.set(false);
-              this.deletedItems.set([]);
-
-              this.mostrarExito(
-                'Orden actualizada y devolución registrada exitosamente'
-              );
-            },
-            error: (err) => {
-          if (this.handleCatalogConflict(err)) return;
-              console.error('Error al registrar la devolución:', err);
-              this.error.set('Error al registrar la devolución');
-              this.toastr.error('Error al registrar la devolución');
-              this.isProcessingCheckout.set(false);
-            },
-          });
         },
         error: (err) => {
           if (this.handleCatalogConflict(err)) return;
           if (this.handleOrderVersionConflict(err, orderId)) return;
           console.error('Error al actualizar la orden:', err);
-          this.error.set('Error al actualizar la orden');
-          this.toastr.error('Error al actualizar la orden');
+          const mensaje = err?.error?.message || err?.error?.error || 'Error al actualizar la orden y registrar la devolución';
+          this.error.set(mensaje);
+          this.toastr.error(mensaje);
           this.isProcessingCheckout.set(false);
         },
       });
@@ -2014,6 +2163,8 @@ export class PosHome implements OnInit, OnDestroy {
     
     // Restaurar el carrito al estado original
     this.carrito.set(JSON.parse(JSON.stringify(this.originalCarrito())));
+    this.productos.update(productos => this.syncProductosConCarrito(productos));
+    this.allProductos.update(productos => this.syncProductosConCarrito(productos));
     const original = this.editingOrder();
     this.orderComment.set(normalizeOrderComment(original?.observaciones, original?.cliente_nombre));
     this.refreshCartProductCatalog([...this.allProductos(), ...this.productos()]);
@@ -2106,8 +2257,8 @@ export class PosHome implements OnInit, OnDestroy {
     const actualizar = (productos: Producto[]) => productos.map(producto => producto.id === productId
       ? { ...producto, stock: Math.max(0, stock) }
       : producto);
-    this.productos.set(this.syncProductosConCarrito(actualizar(this.productos()), baseStocks));
-    this.allProductos.set(this.syncProductosConCarrito(actualizar(this.allProductos()), baseStocks));
+    this.productos.set(this.syncProductosConCarrito(actualizar(this.productos())));
+    this.allProductos.set(this.syncProductosConCarrito(actualizar(this.allProductos())));
   }
 
   private applyRemoteModifierStock(optionId: number, stock: number): void {
@@ -2627,6 +2778,49 @@ export class PosHome implements OnInit, OnDestroy {
     this.isHistoryModalOpen.set(false);
   }
 
+  openPaymentMethodCorrection(pago: PagoOrden): void {
+    if (!this.isCajero() || pago.tipo_pago !== 'pago') return;
+    this.paymentToCorrect.set(pago);
+    this.correctedPaymentMethod.set(pago.metodo_pago === 'efectivo' ? 'qr' : 'efectivo');
+    this.paymentCorrectionReason.set('');
+    this.isHistoryModalOpen.set(false);
+  }
+
+  closePaymentMethodCorrection(): void {
+    if (this.isCorrectingPayment()) return;
+    this.paymentToCorrect.set(null);
+    this.isHistoryModalOpen.set(true);
+  }
+
+  confirmPaymentMethodCorrection(): void {
+    const pago = this.paymentToCorrect();
+    const motivo = this.paymentCorrectionReason().trim();
+    if (!pago || this.isCorrectingPayment()) return;
+    if (motivo.length < 4) {
+      this.toastr.warning('Escribe un motivo de al menos 4 caracteres.');
+      return;
+    }
+
+    this.isCorrectingPayment.set(true);
+    this.posService.corregirMetodoPago(pago.id, this.correctedPaymentMethod(), motivo).subscribe({
+      next: response => {
+        this.editingOrder.update(orden => orden ? {
+          ...orden,
+          pagos: (orden.pagos || []).map(item => item.id === response.pago.id ? response.pago : item),
+        } : orden);
+        this.paymentToCorrect.set(null);
+        this.isHistoryModalOpen.set(true);
+        this.cargarCajaActual();
+        this.mostrarExito(response.message);
+      },
+      error: error => {
+        this.isCorrectingPayment.set(false);
+        this.toastr.error(posErrorMessage(error, 'No se pudo corregir el método de pago.'));
+      },
+      complete: () => this.isCorrectingPayment.set(false),
+    });
+  }
+
   onProductSearchChanged(query: string): void {
     this.productSearchQuery.set(query);
     if (this.productSearchTimer) clearTimeout(this.productSearchTimer);
@@ -2794,12 +2988,17 @@ export class PosHome implements OnInit, OnDestroy {
   }
 
   onTodayOrdersRequested(): void {
+    this.relojEsperaOrdenes.set(Date.now());
+    if (this.esperaOrdenesTimer) clearInterval(this.esperaOrdenesTimer);
+    this.esperaOrdenesTimer = setInterval(() => this.relojEsperaOrdenes.set(Date.now()), 1000);
     this.loadOrders();
     this.todayOrdersSearch.set('');
     this.isTodayOrdersModalOpen.set(true);
   }
 
   closeTodayOrdersModal(): void {
+    if (this.esperaOrdenesTimer) clearInterval(this.esperaOrdenesTimer);
+    this.esperaOrdenesTimer = undefined;
     this.isTodayOrdersModalOpen.set(false);
     this.todayOrdersSearch.set('');
   }
@@ -2954,22 +3153,36 @@ export class PosHome implements OnInit, OnDestroy {
     });
   }
 
+  readonly arrivalRibbonMobile=signal(window.innerWidth<=700);
+  @HostListener('window:resize') updateArrivalRibbonViewport():void {this.arrivalRibbonMobile.set(window.innerWidth<=700);}
+  refreshPreorderArrivals(): void {this.refreshOrderLists();}
+  preorderArrivalProcessingId = signal<number | null>(null);
   onActivatePreorder(order: Order): void {
+    if(this.preorderArrivalProcessingId()!==null) return;
+    this.preorderArrivalProcessingId.set(order.id);
     this.confirmDialog.confirm({
       title: 'Confirmar llegada',
       message: `¿Confirmar que ya llegó el cliente de la preorden #${order.numero_orden || order.id}? Entrará inmediatamente a Cocina, Parrilla y Servicio.`,
       confirmText: '¡YA LLEGÓ!',
       confirmColor: 'primary',
     }).subscribe(confirmed => {
-      if (!confirmed) return;
-      this.posService.activarPreorden(order.id).subscribe({
+      if (!confirmed) {this.preorderArrivalProcessingId.set(null);return;}
+      this.posService.activarPreorden(order.id).pipe(finalize(()=>this.preorderArrivalProcessingId.set(null))).subscribe({
         next: () => {
           this.toastr.success('Llegada confirmada. La preorden ya está activa.');
-          this.loadPreorders();
-          this.loadOrders();
+          this.refreshOrderLists();
         },
-        error: error => this.toastr.error(error?.error?.message || 'No se pudo activar la preorden.'),
+        error: error => {this.toastr.error(error?.error?.message || 'No se pudo activar la preorden.');if(error?.status===409)this.refreshOrderLists();},
       });
+    });
+  }
+
+  onCorrectPreorderArrival(order: Order): void {
+    if(this.preorderArrivalProcessingId()!==null) return;
+    this.preorderArrivalProcessingId.set(order.id);
+    this.confirmDialog.confirm({title:'Corregir llegada',message:'¿El cliente de la preorden #'+(order.numero_orden || order.id)+' todavía no llegó? Volverá a esperar su llegada. No se deshacen la preparación, el stock ni los pagos.',confirmText:'El cliente no llegó',confirmColor:'warning'}).subscribe(confirmed=>{
+      if(!confirmed){this.preorderArrivalProcessingId.set(null);return;}
+      this.posService.corregirLlegadaPreorden(order.id).pipe(finalize(()=>this.preorderArrivalProcessingId.set(null))).subscribe({next:()=>{this.toastr.success('Llegada corregida. La preorden vuelve a esperar al cliente.');this.refreshOrderLists();this.todayOrderDetail.set(null);},error:error=>{this.toastr.error(error?.error?.message || 'No se pudo corregir la llegada.');if(error?.status===409)this.refreshOrderLists();}});
     });
   }
 
@@ -3029,6 +3242,8 @@ export class PosHome implements OnInit, OnDestroy {
     this.pendingOrderAction.set(null);
     this.carrito.set([]);
     this.originalCarrito.set([]);
+    this.productos.update(productos => this.syncProductosConCarrito(productos));
+    this.allProductos.update(productos => this.syncProductosConCarrito(productos));
     this.selectedCliente.set(null);
     this.selectedMesa.set(null);
     this.orderType.set('dine-in');
@@ -3095,10 +3310,20 @@ export class PosHome implements OnInit, OnDestroy {
   private refreshOrderLists(resetPendingSearch = false, resetPreordersSearch = false): void {
     this.resetPendingSearchOnOrderLoad ||= resetPendingSearch;
     this.resetPreordersSearchOnOrderLoad ||= resetPreordersSearch;
-    if (this.isLoadingOrderLists) return;
+    if (this.isLoadingOrderLists()) {
+      this.orderListsRefreshQueued = true;
+      return;
+    }
 
-    this.isLoadingOrderLists = true;
-    this.posService.obtenerOrdenes().subscribe({
+    this.isLoadingOrderLists.set(true);
+    this.orderListsLoadError.set(false);
+    this.posService.obtenerResumenOrdenesPos().pipe(finalize(() => {
+      this.isLoadingOrderLists.set(false);
+      if (this.orderListsRefreshQueued) {
+        this.orderListsRefreshQueued = false;
+        this.refreshOrderLists();
+      }
+    })).subscribe({
       next: (ordenes) => {
         this.orders.set(ordenes);
         this.pendingOrders.set(ordenes.filter((orden) => this.isPendingOrder(orden)));
@@ -3108,13 +3333,8 @@ export class PosHome implements OnInit, OnDestroy {
         if (this.resetPendingSearchOnOrderLoad) this.pendingOrdersSearch.set('');
         if (this.resetPreordersSearchOnOrderLoad) this.preordersSearch.set('');
       },
-      error: () => {
-        this.orders.set([]);
-        this.pendingOrders.set([]);
-        this.preorders.set([]);
-      },
+      error: () => this.orderListsLoadError.set(true),
       complete: () => {
-        this.isLoadingOrderLists = false;
         this.resetPendingSearchOnOrderLoad = false;
         this.resetPreordersSearchOnOrderLoad = false;
       },
@@ -3151,7 +3371,7 @@ export class PosHome implements OnInit, OnDestroy {
         }, {});
         const mergedStocks = { ...this.baseStockByProductId(), ...stocks };
         this.baseStockByProductId.set(mergedStocks);
-        this.allProductos.set(this.syncProductosConCarrito(productos, mergedStocks));
+        this.allProductos.set(this.syncProductosConCarrito(productos));
         this.globalProductsLoaded = true;
         this.isLoadingGlobalProducts.set(false);
         this.globalProductLoadCallbacks.splice(0).forEach(callback => callback());
@@ -3171,25 +3391,17 @@ export class PosHome implements OnInit, OnDestroy {
     }, 350);
   }
 
-  private syncProductosConCarrito(productosBase: Producto[], baseStocks?: Record<number, number>): Producto[] {
-    const cartCounts = new Map<number, number>();
-
-    this.carrito().forEach((item) => {
-      const productId = item.producto?.id;
-      if (!productId) {
-        return;
-      }
-
-      cartCounts.set(productId, (cartCounts.get(productId) ?? 0) + item.cantidad);
-    });
+  private syncProductosConCarrito(productosBase: Producto[]): Producto[] {
+    const cartCounts = this.cartQuantityByProduct();
+    const stockParaOrden = this.productStockById();
 
     return productosBase.map((producto) => {
       if (!producto.maneja_stock) {
         return producto;
       }
 
-      const baseStock = baseStocks?.[producto.id] ?? producto.stock ?? 0;
-      const reservedStock = cartCounts.get(producto.id) ?? 0;
+      const baseStock = stockParaOrden[producto.id] ?? producto.stock_disponible ?? producto.stock ?? 0;
+      const reservedStock = cartCounts[producto.id] ?? 0;
 
       return {
         ...producto,
@@ -3314,3 +3526,4 @@ export class PosHome implements OnInit, OnDestroy {
   // ==================== HELPERS ====================
   trackByCategoria = (index: number, cat: Categoria) => cat.id;
 }
+

@@ -1,4 +1,4 @@
-<app-modal [open]="isOpen()" [title]="isRefundMode() ? 'Devolución' : 'Pago y cierre'" size="large" panelClass="checkout-modal" [busy]="isProcessing()" (closed)="onCancel()">
+<app-modal [open]="isOpen()" [title]="isRefundMode() ? 'Devolución' : 'Pago y cierre'" size="large" panelClass="checkout-modal" [busy]="isProcessing() || parteProductosAbierta() !== null" [closeOnEscape]="parteProductosAbierta() === null" [closeOnOverlay]="parteProductosAbierta() === null" [attr.inert]="parteProductosAbierta() !== null ? '' : null" [attr.aria-hidden]="parteProductosAbierta() !== null ? 'true' : null" (closed)="onCancel()">
     <div class="modal-body">
       <div class="payment-mode-switch" *ngIf="!isRefundMode()">
         <button type="button" [class.active]="!modoPagoDividido()" (click)="activarPagoDividido(false)" [disabled]="isProcessing()">Pago único</button>
@@ -8,12 +8,12 @@
       <div class="section">
         <div class="section-title-row">
           <h3>Resumen del pedido</h3>
-          <span class="summary-pill">{{ formatPrice(total()) }}</span>
+          <span class="summary-pill"><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="total()" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(total()) }}</span></span>
         </div>
         <div class="items-summary">
           <div *ngFor="let item of items(); trackBy: trackByItem" class="summary-item">
             <span>{{ item.cantidad }}x {{ item.producto.nombre }}</span>
-            <span class="price">{{ formatPrice(item.cantidad * item.precio_unitario) }}</span>
+            <span class="price"><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="checkoutLineTotal(item)" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(checkoutLineTotal(item)) }}</span></span>
           </div>
           <span *ngIf="items().length === 0" class="summary-empty">No quedan productos en la orden.</span>
         </div>
@@ -21,56 +21,69 @@
         <div *ngIf="isRefundMode() && deletedItems().length > 0" class="refund-items-block">
           <div class="refund-items-title">
             <span>Productos retirados</span>
-            <strong>Devolver {{ formatPrice(refundAmount()) }}</strong>
+            <strong>Devolver <span class="checkout-count" aria-hidden="true" [appAnimatedCount]="refundAmount()" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(refundAmount()) }}</span></strong>
           </div>
           <div *ngFor="let item of deletedItems(); trackBy: trackByItem" class="summary-item deleted-refund">
             <span>{{ item.cantidad }}x {{ item.producto.nombre }}</span>
-            <span class="price">{{ formatPrice(item.cantidad * item.precio_unitario) }}</span>
+            <span class="price"><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="checkoutLineTotal(item)" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(checkoutLineTotal(item)) }}</span></span>
           </div>
         </div>
 
         <div *ngIf="isRefundMode() && cancelacionInfo() as info" class="refund-cash-info" [class.refund-cash-info--blocked]="info.faltante_efectivo > 0">
           <strong>Cobro original: caja #{{ info.caja_origen_id || 'sin registro' }}</strong>
           <span *ngIf="info.caja_origen_estado">Estado: {{ info.caja_origen_estado }}</span>
-          <span *ngIf="info.caja_actual_id">Caja actual #{{ info.caja_actual_id }}: {{ formatPrice(info.efectivo_disponible) }} disponibles</span>
+          <span *ngIf="info.caja_actual_id">Caja actual #{{ info.caja_actual_id }}: <span class="checkout-count" aria-hidden="true" [appAnimatedCount]="info.efectivo_disponible" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(info.efectivo_disponible) }}</span> disponibles</span>
           <span *ngIf="!info.caja_actual_id">No tienes acceso a una caja abierta.</span>
-          <strong *ngIf="info.faltante_efectivo > 0">Faltan {{ formatPrice(info.faltante_efectivo) }} para devolver en efectivo. Registra un ingreso o traslado autorizado antes de cancelar.</strong>
+          <strong *ngIf="info.faltante_efectivo > 0">Faltan <span class="checkout-count" aria-hidden="true" [appAnimatedCount]="info.faltante_efectivo" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(info.faltante_efectivo) }}</span> para devolver en efectivo. Registra un ingreso o traslado autorizado antes de cancelar.</strong>
         </div>
       </div>
 
-      <div class="section split-payment-section" *ngIf="modoPagoDividido()">
-        <div class="section-title-row">
-          <h3>Partes del pago</h3>
-          <span class="summary-pill">Pendiente {{ formatPrice(getTargetAmount()) }}</span>
+      <section class="section split-payment-section split-modern" *ngIf="modoPagoDividido()">
+        <header class="split-intro"><div><span class="split-eyebrow">PAGO DIVIDIDO</span><h3>Reparte la cuenta, sin hacer cálculos</h3><p>Elige cómo repartir, revisa los métodos y registra los pagos juntos.</p></div></header>
+        <div class="split-overview">
+          <div><span>Saldo por cobrar</span><strong><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="getTargetAmount()" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(getTargetAmount()) }}</span></strong></div>
+          <div><span>Repartido</span><strong><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="totalDividido()" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(totalDividido()) }}</span></strong></div>
+          <div class="split-balance" [class.complete]="saldoDividido() === 0" [class.over]="saldoDividido() < 0"><span>{{ saldoDividido() < 0 ? 'Excede el saldo' : saldoDividido() === 0 ? 'Todo repartido' : 'Falta repartir' }}</span><strong><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="Math.abs(saldoDividido())" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(Math.abs(saldoDividido())) }}</span></strong></div>
         </div>
+        <div class="split-progress" aria-hidden="true"><span [style.width.%]="porcentajeAsignado()"></span></div>
+        <div class="split-toolbar">
+          <div class="split-calc-switch" role="group" aria-label="Cómo calcular el pago dividido">
+            <button type="button" [class.active]="!calculoProductos()" [attr.aria-pressed]="!calculoProductos()" (click)="cambiarCalculoProductos(false)" [disabled]="isProcessing()">Por monto</button>
+            <button type="button" [class.active]="calculoProductos()" [attr.aria-pressed]="calculoProductos()" (click)="cambiarCalculoProductos(true)" [disabled]="isProcessing() || !productosReparto().length">Por producto</button>
+          </div>
+          <button *ngIf="!calculoProductos()" type="button" class="split-equal" (click)="repartirIgual()" [disabled]="isProcessing()">Repartir igual entre {{ pagosDivididos().length }}</button>
+          <span *ngIf="calculoProductos()" class="split-unassigned">{{ cantidadesSinAsignar() }} unidades sin repartir</span>
+        </div>
+        <p class="split-context" *ngIf="calculoProductos()">Elige las unidades de cada parte. El cobro se registra por importes; la selección ayuda a calcularlos.</p>
+        <p class="split-context split-context--notice" *ngIf="calculoProductos() && getTargetAmount() < total()">Ya hay abonos o ajustes: el saldo pendiente se reparte proporcionalmente entre los productos. Esta selección no identifica cuáles se pagaron antes.</p>
         <div class="split-payment-list">
-          <article class="split-payment-row" *ngFor="let pago of pagosDivididos(); let indice = index; trackBy: trackBySplitPayment">
-            <header>
-              <strong>Parte {{ indice + 1 }}</strong>
-              <button type="button" *ngIf="pagosDivididos().length > 2" (click)="quitarParte(pago.id)" [disabled]="isProcessing()">Quitar</button>
-            </header>
-            <div class="split-methods">
-              <button type="button" [class.active]="pago.metodoPago === 'efectivo'" (click)="cambiarMetodoParte(pago.id, 'efectivo')" [disabled]="isProcessing() || efectivoInsuficiente()">Efectivo</button>
-              <button type="button" [class.active]="pago.metodoPago === 'qr'" (click)="cambiarMetodoParte(pago.id, 'qr')" [disabled]="isProcessing()">QR</button>
+          <article class="split-payment-row" *ngFor="let pago of pagosDivididos(); let indice = index; trackBy: trackBySplitPayment" [class.editing-products]="calculoProductos() && parteProductosAbierta() === pago.id">
+            <header><span class="split-part-title"><b>{{ indice + 1 }}</b> Parte {{ indice + 1 }}</span><button type="button" *ngIf="pagosDivididos().length > 2" (click)="quitarParte(pago.id)" [disabled]="isProcessing()" [attr.aria-label]="'Quitar parte ' + (indice + 1)">Quitar</button></header>
+            <strong class="split-part-amount"><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="pago.montoAplicado" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(pago.montoAplicado) }}</span></strong>
+            <div class="split-methods" role="group" [attr.aria-label]="'Método de la parte ' + (indice + 1)">
+              <button type="button" [class.active]="pago.metodoPago === 'efectivo'" [attr.aria-pressed]="pago.metodoPago === 'efectivo'" (click)="cambiarMetodoParte(pago.id, 'efectivo')" [disabled]="isProcessing() || efectivoInsuficiente()"><app-icon name="banknote" size="16" /> Efectivo</button>
+              <button type="button" [class.active]="pago.metodoPago === 'qr'" [attr.aria-pressed]="pago.metodoPago === 'qr'" (click)="cambiarMetodoParte(pago.id, 'qr')" [disabled]="isProcessing()"><app-icon name="qrcode" size="16" /> QR</button>
             </div>
-            <label class="split-field">
-              <span>Monto que paga</span>
-              <div><input type="number" min="0" step="0.01" [value]="pago.montoAplicado || ''" (input)="cambiarMontoParte(pago.id, $any($event.target).value)" [disabled]="isProcessing()"><b>{{ currencySymbol }}</b></div>
-            </label>
-            <button type="button" class="split-remainder" (click)="completarRestante(pago.id)" [disabled]="isProcessing()">Completar restante</button>
-            <label class="split-field" *ngIf="pago.metodoPago === 'efectivo'">
-              <span>Efectivo recibido</span>
-              <div><input type="number" min="0" step="0.01" [value]="pago.montoRecibido || ''" (input)="cambiarRecibidoParte(pago.id, $any($event.target).value)" [disabled]="isProcessing()"><b>{{ currencySymbol }}</b></div>
-            </label>
-            <small class="split-change" *ngIf="pago.metodoPago === 'efectivo' && cambioParte(pago) > 0">Cambio: {{ formatPrice(cambioParte(pago)) }}</small>
+            <ng-container *ngIf="!calculoProductos(); else productPart">
+              <label class="split-field"><span>Importe de esta parte</span><div><b>{{ currencySymbol }}</b><input type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Importe de la parte ' + (indice + 1)" [value]="pago.montoAplicado || ''" (input)="cambiarMontoParte(pago.id, $any($event.target).value)" [disabled]="isProcessing()"></div></label>
+              <button type="button" class="split-remainder" (click)="completarRestante(pago.id)" [disabled]="isProcessing()">Usar el saldo restante</button>
+            </ng-container>
+            <ng-template #productPart><p class="split-part-products">{{ resumenProductos(pago.id) || 'Aún no elegiste productos' }}</p><button type="button" class="split-select-products" (click)="abrirProductosParte(pago.id)" [disabled]="isProcessing()" [attr.aria-expanded]="parteProductosAbierta() === pago.id" aria-haspopup="dialog">Elegir productos <span aria-hidden="true">↗</span></button></ng-template>
+            <div class="split-cash" *ngIf="pago.metodoPago === 'efectivo'">
+              <label class="split-field"><span>Recibes en efectivo</span><div><b>{{ currencySymbol }}</b><input type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Efectivo recibido de la parte ' + (indice + 1)" [value]="pago.montoRecibido || ''" (input)="cambiarRecibidoParte(pago.id, $any($event.target).value)" [disabled]="isProcessing()"></div></label>
+              <div class="split-cash-bottom"><button type="button" (click)="cambiarRecibidoParte(pago.id, '' + pago.montoAplicado)" [disabled]="isProcessing()">Recibido exacto</button><span class="split-change">Devolver <b><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="cambioParte(pago)" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(cambioParte(pago)) }}</span></b></span></div>
+              <small class="split-insufficient" *ngIf="pago.montoRecibido < pago.montoAplicado">El efectivo recibido no alcanza para esta parte.</small>
+            </div>
           </article>
         </div>
         <button type="button" class="add-split-payment" (click)="agregarParte()" [disabled]="isProcessing() || pagosDivididos().length >= 6">+ Agregar otra parte</button>
-        <div class="split-totals" [class.over]="saldoDividido() < 0">
-          <span>Asignado <strong>{{ formatPrice(totalDividido()) }}</strong></span>
-          <span>{{ saldoDividido() < 0 ? 'Excede' : 'Falta' }} <strong>{{ formatPrice(Math.abs(saldoDividido())) }}</strong></span>
+        <div class="split-result" [class.split-result--error]="saldoDividido() < 0">
+          <span *ngIf="saldoDividido() === 0">La cuenta está repartida. Revisa el efectivo recibido y confirma.</span>
+          <span *ngIf="saldoDividido() > 0">Puedes completar el reparto o registrar estos abonos. Quedará pendiente <span class="checkout-count" aria-hidden="true" [appAnimatedCount]="saldoDividido()" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(saldoDividido()) }}</span>.</span>
+          <span *ngIf="saldoDividido() < 0">Reduce los importes: el reparto supera el saldo por <span class="checkout-count" aria-hidden="true" [appAnimatedCount]="Math.abs(saldoDividido())" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(Math.abs(saldoDividido())) }}</span>.</span>
+          <span *ngIf="cambioDividido() > 0">Cambio total a devolver: <b><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="cambioDividido()" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(cambioDividido()) }}</span></b></span>
         </div>
-      </div>
+      </section>
 
       <div class="section" *ngIf="!modoPagoDividido()">
         <div class="section-title-row">
@@ -97,7 +110,7 @@
 
           <div class="quick-amounts">
             <button type="button" class="quick-amount-btn" *ngFor="let amount of quickAmounts" (click)="selectQuickAmount(amount)">
-              {{ formatPrice(amount) }}
+              <span class="checkout-count" aria-hidden="true" [appAnimatedCount]="amount" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(amount) }}</span>
             </button>
             <button type="button" class="quick-amount-btn exact" (click)="selectExactAmount()">
               Exacto
@@ -107,12 +120,12 @@
           <div class="payment-summary">
             <div class="info-row" *ngIf="!isRefundMode()">
               <span class="info-label">Pendiente</span>
-              <span class="info-value">{{ formatPrice(getTargetAmount()) }}</span>
+              <span class="info-value"><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="getTargetAmount()" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(getTargetAmount()) }}</span></span>
             </div>
             <!-- Labels especiales para modo refund -->
             <div class="info-row" *ngIf="isRefundMode()">
               <span class="info-label">A devolver</span>
-              <span class="info-value">{{ formatPrice(getTargetAmount()) }}</span>
+              <span class="info-value"><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="getTargetAmount()" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(getTargetAmount()) }}</span></span>
             </div>
             <div class="status-card" [ngClass]="getPaymentStatusClass()">
               <!-- Labels específicos para refund -->
@@ -122,9 +135,9 @@
               <!-- Labels normales -->
               <span class="status-label" *ngIf="!isRefundMode()">{{ getPaymentStatusText() }}</span>
               
-              <strong class="status-value" *ngIf="estadoPago() === 'insufficient'">{{ formatPrice(Math.abs(getTargetAmount() - montoRecibido())) }}</strong>
-              <strong class="status-value" *ngIf="estadoPago() === 'excess'">{{ formatPrice(cambio()) }}</strong>
-              <strong class="status-value" *ngIf="estadoPago() === 'exact'">{{ formatPrice(montoRecibido()) }}</strong>
+              <strong class="status-value" *ngIf="estadoPago() === 'insufficient'"><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="Math.abs(getTargetAmount() - montoRecibido())" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(Math.abs(getTargetAmount() - montoRecibido())) }}</span></strong>
+              <strong class="status-value" *ngIf="estadoPago() === 'excess'"><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="cambio()" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(cambio()) }}</span></strong>
+              <strong class="status-value" *ngIf="estadoPago() === 'exact'"><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="montoRecibido()" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(montoRecibido()) }}</span></strong>
             </div>
           </div>
 
@@ -134,8 +147,8 @@
               <div class="payment-history-item" *ngFor="let pago of getRecentPayments()">
                 <span>{{ pago.fecha_pago | date:'dd/MM/yyyy' }}</span>
                 <div class="payment-type">{{ pago.tipo_pago | titlecase }}</div>
-                <strong>{{ formatPrice(pago.monto_recibido) }}</strong>
-                <small *ngIf="pago.cambio_devuelto !== 0">Cambio {{ formatPrice(pago.cambio_devuelto) }}</small>
+                <strong><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="pago.monto_recibido" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(pago.monto_recibido) }}</span></strong>
+                <small *ngIf="pago.cambio_devuelto !== 0">Cambio <span class="checkout-count" aria-hidden="true" [appAnimatedCount]="pago.cambio_devuelto" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(pago.cambio_devuelto) }}</span></small>
               </div>
             </div>
           </div>
@@ -166,4 +179,26 @@
       <app-button text="Cancelar" color="light" size="medium" [fullWidth]="true" [disabled]="isProcessing()" (buttonClick)="onCancel()" />
       <app-button [text]="modoPagoDividido() ? getSplitConfirmButtonLabel() : getConfirmButtonLabel()" [color]="isRefundMode() ? 'danger' : 'primary'" size="medium" [fullWidth]="true" [loading]="isProcessing()" [disabled]="modoPagoDividido() ? !pagoDivididoValido() || isProcessing() : !selectedPaymentMethod() || isProcessing()" (buttonClick)="onConfirm()" />
     </div>
+</app-modal>
+
+<!-- El selector usa un borrador y mantiene el cobro principal detrás, sin interacción. -->
+<app-modal *ngIf="parteProductosAbierta() as parte" class="checkout-product-modal" [open]="isOpen()" [title]="'Productos de la parte ' + numeroParte(parte)" size="large" panelClass="checkout-products-dialog" [busy]="isProcessing()" [closeOnOverlay]="false" (closed)="cerrarProductosParte()" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+  <div class="split-modern split-product-dialog" id="split-product-picker">
+    <div class="product-picker-intro"><span class="split-eyebrow">REPARTIR POR PRODUCTOS</span><p>Elige las unidades que paga esta parte. Los cambios se guardarán al pulsar <b>Aplicar selección</b>.</p></div>
+    <div class="product-picker-search"><app-icon name="search" size="18" /><input type="search" placeholder="Buscar producto o nota" aria-label="Buscar producto para repartir" [value]="buscarProducto()" (input)="buscarProducto.set($any($event.target).value)" [disabled]="isProcessing()" cdkFocusInitial></div>
+    <div class="product-picker-tools"><span>{{ productosFiltrados().length }} productos</span><div><button type="button" (click)="seleccionarDisponiblesBorrador()" [disabled]="isProcessing()">Elegir disponibles</button><button type="button" (click)="quitarSeleccionBorrador()" [disabled]="isProcessing() || resumenBorrador().cantidad === 0">Quitar selección</button></div></div>
+    <div class="product-picker-list">
+      <article *ngFor="let producto of productosFiltrados(); trackBy: trackBySplitProduct" class="product-picker-row" [class.selected]="cantidadBorrador(producto.id) > 0" [class.unavailable]="disponiblesProducto(producto, parte) === 0">
+        <img class="product-picker-image" [src]="producto.imagenUrl" alt="" width="64" height="64" loading="lazy" decoding="async" (error)="respaldoImagenProducto($event)">
+        <div class="product-picker-copy"><strong>{{ producto.nombre }}</strong><small *ngIf="producto.detalle">{{ producto.detalle }}</small><span *ngIf="disponiblesProducto(producto, parte) > 0; else assignedElsewhere">{{ disponiblesProducto(producto, parte) }} {{ disponiblesProducto(producto, parte) === 1 ? 'unidad disponible para esta parte' : 'unidades disponibles para esta parte' }}</span><ng-template #assignedElsewhere><span class="product-assigned-label">Asignado a otras partes</span></ng-template></div>
+        <div class="product-picker-choice"><div class="split-product-quantity"><button type="button" (click)="editarCantidadBorrador(producto, cantidadBorrador(producto.id) - 1)" [disabled]="isProcessing() || cantidadBorrador(producto.id) <= 0" [attr.aria-label]="'Quitar ' + producto.nombre + ' de parte ' + numeroParte(parte)">−</button><input type="number" min="0" step="1" inputmode="numeric" [attr.max]="disponiblesProducto(producto, parte)" [value]="cantidadBorrador(producto.id)" (input)="editarCantidadBorrador(producto, $any($event.target).value, $any($event.target))" [disabled]="isProcessing() || disponiblesProducto(producto, parte) === 0" [attr.aria-label]="'Unidades de ' + producto.nombre + ' para parte ' + numeroParte(parte)"><button type="button" (click)="editarCantidadBorrador(producto, cantidadBorrador(producto.id) + 1)" [disabled]="isProcessing() || cantidadBorrador(producto.id) >= disponiblesProducto(producto, parte)" [attr.aria-label]="'Añadir ' + producto.nombre + ' a parte ' + numeroParte(parte)">+</button></div><span class="product-picker-line-amount" *ngIf="cantidadBorrador(producto.id) > 0"><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="importeProductoBorrador(producto)" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(importeProductoBorrador(producto)) }}</span></span></div>
+      </article>
+      <div class="product-picker-empty" *ngIf="!productosFiltrados().length"><b>No encontramos ese producto</b><span>Prueba con otro nombre o una nota.</span></div>
+    </div>
+    <p class="product-picker-hint" *ngIf="getTargetAmount() < total()">Los importes incluyen el reparto proporcional de abonos o ajustes de esta cuenta.</p>
+  </div>
+  <div modal-actions class="product-picker-footer split-modern">
+    <div class="product-picker-total"><span>{{ resumenBorrador().cantidad }} {{ resumenBorrador().cantidad === 1 ? 'unidad elegida' : 'unidades elegidas' }}</span><strong><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="resumenBorrador().cents / 100" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(resumenBorrador().cents / 100) }}</span></strong></div>
+    <div class="product-picker-buttons"><button type="button" class="product-picker-cancel" (click)="cerrarProductosParte()" [disabled]="isProcessing()">Cancelar</button><button type="button" class="product-picker-apply" (click)="aplicarProductosParte()" [disabled]="isProcessing()">Aplicar selección</button></div>
+  </div>
 </app-modal>

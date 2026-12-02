@@ -160,5 +160,11 @@
   </section>
 
 </app-form-card>
+@if (producto() && productId(); as id) {
+  <details class="product-cost-details" (toggle)="costosAbiertos.set(costosAbiertos() || $any($event.target).open)">
+    <summary>Costos del producto</summary>
+    @if (costosAbiertos()) { <app-costeo-productos [productoFijo]="id" /> }
+  </details>
+}
 <!-- Error message -->
 <app-error-message [message]="error()"></app-error-message>

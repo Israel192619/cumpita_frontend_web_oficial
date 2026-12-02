@@ -1,0 +1,432 @@
+/* Marcos vectoriales estáticos: sin imágenes, filtros ni animaciones continuas. */
+:host { position: absolute; inset: 0; z-index: 7; display: block; border-radius: inherit; overflow: hidden; pointer-events: none; --wall-width: 3px; --corner: 20px; --metal-low: #713e29; --metal: #bb784b; --metal-high: #f6c9a1; --gem: #ffdeb3; }
+:host([data-tier='0']) { display: none; }
+:host([data-tier='2']) { --wall-width: 5px; --corner: 24px; --metal-low: #816019; --metal: #d7ab40; --metal-high: #fff1b4; --gem: #fff6ca; }
+:host([data-tier='3']) { --wall-width: 6px; --corner: 30px; --metal-low: #376d99; --metal: #83bfdf; --metal-high: #edffff; --gem: #ffffff; }
+:host([data-tier='4']) {
+ --wall-width: 8px;
+ --corner: 36px;
+ --metal-low: #07080a;
+ --metal: #191a20;
+ --metal-high: #44454e;
+ --gem: #39234d;
+ --obsidian-glint: #9b70c8;
+}
+.fortress-edge { position: absolute; inset: 0; border: var(--wall-width) solid var(--metal); border-radius: inherit; box-sizing: border-box; }
+@supports (mask-composite: exclude) {
+ .fortress-edge { border: 0; padding: var(--wall-width); background: linear-gradient(135deg,var(--metal-high) 0%,var(--metal) 17%,var(--metal-low) 35%,var(--metal-high) 51%,var(--metal) 72%,var(--metal-low) 92%,var(--metal-high)); mask: linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0); mask-composite: exclude; }
+}
+.fortress-corner { position: absolute; width: var(--corner); height: var(--corner); background: linear-gradient(135deg,var(--metal-high),var(--metal) 38%,var(--metal-low) 65%,var(--metal-high)); clip-path: polygon(0 0,100% 0,100% 22%,45% 22%,22% 45%,22% 100%,0 100%); }
+.fortress-corner::after { content: ''; position: absolute; left: 4px; top: 4px; width: 5px; height: 5px; border: 1px solid var(--metal-low); background: linear-gradient(135deg,#fff,var(--gem) 40%,var(--metal)); transform: rotate(45deg); }
+.top-left { top: 0; left: 0; }.top-right { top: 0; right: 0; transform: scaleX(-1); }.bottom-left { bottom: 0; left: 0; transform: scaleY(-1); }.bottom-right { bottom: 0; right: 0; transform: scale(-1); }
+:host([data-tier='3']) .fortress-corner { clip-path: polygon(0 0,100% 0,81% 18%,67% 18%,18% 67%,18% 81%,0 100%); }
+:host([data-tier='4']) .fortress-corner { clip-path: polygon(0 0,100% 0,80% 14%,100% 29%,60% 29%,47% 47%,29% 60%,29% 100%,14% 80%,0 100%); }
+:host([data-tier='4']) .fortress-corner::after { left: 5px; top: 5px; width: 7px; height: 7px; }
+:host([data-tier='4']) .fortress-corner::after {
+ background: linear-gradient(135deg, var(--obsidian-glint) 0 20%, var(--gem) 21% 56%, var(--metal-low) 57%);
+}
+.fortress-rivets { position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle,var(--metal-high) 0 1px,var(--metal-low) 1.5px,transparent 2px) left center/5px 36px repeat-y,radial-gradient(circle,var(--metal-high) 0 1px,var(--metal-low) 1.5px,transparent 2px) right center/5px 36px repeat-y; opacity: .7; }
+:host([data-tier='1']) .fortress-rivets { display: none; }
+@media (forced-colors: active) { .fortress-edge { background: none; mask: none; border: 2px solid CanvasText; }.fortress-corner,.fortress-rivets,.fortress-inlays { display: none; } }
+
+/* Incrustaciones de los cuatro primeros niveles.
+   Se generan solo al cambiar de nivel; no usan imágenes ni ciclos de animación. */
+:host { --inlay-size: 6px; --inlay-height: 6px; --inlay-offset: 1px; }
+:host([data-tier='2']) { --inlay-size: 10px; --inlay-height: 13px; --inlay-offset: -2px; }
+:host([data-tier='3']) { --inlay-size: 12px; --inlay-height: 18px; --inlay-offset: -3px; }
+:host([data-tier='4']) { --inlay-size: 15px; --inlay-height: 23px; --inlay-offset: -5px; }
+.fortress-inlays { position: absolute; inset: 0; }
+.fortress-inlays i { position: absolute; display: block; width: var(--inlay-size); height: var(--inlay-height); background: conic-gradient(from 45deg,var(--gem) 0deg 90deg,var(--metal-high) 90deg 180deg,var(--metal) 180deg 270deg,var(--metal-low) 270deg 360deg); clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%); }
+.fortress-inlays i::after { content: ''; position: absolute; inset: 3px; background: linear-gradient(135deg,#ffffffb3,var(--gem) 50%,var(--metal)); clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%); }
+.inlays-left i { left: var(--inlay-offset); transform: translateY(-50%); }
+.inlays-right i { right: var(--inlay-offset); transform: translateY(-50%) scaleX(-1); }
+.inlays-top i,.inlays-bottom i { width: var(--inlay-height); height: var(--inlay-size); transform: translateX(-50%); }
+.inlays-top i { top: var(--inlay-offset); }.inlays-bottom i { bottom: var(--inlay-offset); transform: translateX(-50%) scaleY(-1); }
+:host([data-tier='1']) .fortress-inlays i { clip-path: none; border-radius: 50%; border: 1px solid var(--metal-low); box-sizing: border-box; }
+:host([data-tier='1']) .fortress-inlays i::after { display: none; }
+:host([data-tier='2']) .fortress-inlays i { clip-path: polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%); }
+:host([data-tier='4']) .fortress-inlays i { clip-path: polygon(50% 0,67% 28%,100% 50%,67% 72%,50% 100%,33% 72%,0 50%,33% 28%); }
+:host([data-tier='4']) .fortress-inlays i::after {
+ background: linear-gradient(135deg, var(--metal-high) 0 22%, var(--metal) 23% 52%, var(--metal-low) 53% 77%, var(--obsidian-glint) 78% 88%, var(--gem) 89%);
+}
+
+.time-frame {
+ position: absolute;
+ inset: 0;
+ border-radius: inherit;
+ box-shadow:
+  inset 0 0 0 1px #a0ffb6,
+  inset 0 0 0 3px #17633e,
+  inset 0 0 0 10px #072b1e,
+  inset 0 0 0 11px #43d984;
+}
+
+.time-runes {
+ position: absolute;
+ background-position: center;
+ opacity: .95;
+}
+
+.time-top, .time-bottom {
+ inset-inline: 12px;
+ height: 8px;
+ background-repeat: repeat-x;
+ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='8' viewBox='0 0 60 8'%3E%3Cpath d='m2 6 2-4 2 4m3-4v4l3-2-3-2m7 0 2 2-2 2-2-2zM22 2v4m0-2 3-2m-3 2 3 2m4-4 2 4 2-4m4 1h3m-1-1v4m5 0 2-4 2 4m3-4v4m2-4 2 2-2 2m4-2h2' fill='none' stroke='%238fffb1' stroke-width='.7'/%3E%3C/svg%3E");
+}
+
+.time-top { top: 2px; }
+.time-bottom { bottom: 2px; transform: rotate(180deg); }
+
+.time-left, .time-right {
+ inset-block: 12px;
+ width: 8px;
+ background-repeat: repeat-y;
+ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='60' viewBox='0 0 8 60'%3E%3Cpath transform='translate(8 0) rotate(90)' d='m2 6 2-4 2 4m3-4v4l3-2-3-2m7 0 2 2-2 2-2-2zM22 2v4m0-2 3-2m-3 2 3 2m4-4 2 4 2-4m4 1h3m-1-1v4m5 0 2-4 2 4m3-4v4m2-4 2 2-2 2m4-2h2' fill='none' stroke='%238fffb1' stroke-width='.7'/%3E%3C/svg%3E");
+}
+
+.time-left { left: 2px; }
+.time-right { right: 2px; transform: rotate(180deg); }
+
+.time-seal {
+ position: absolute;
+ width: 37px;
+ height: 37px;
+ border-radius: 50%;
+ background: radial-gradient(circle, #96ffab 0 7%, #134f34 8% 30%, #6efa9c 31% 34%, #092e20 35% 63%, #9affb1 64% 68%, #12442f 69%);
+ box-shadow: 0 0 8px #59ff9890;
+}
+
+.time-seal::before, .time-seal::after {
+ content: '';
+ position: absolute;
+ border-radius: 50%;
+ inset: 4px;
+}
+
+.time-seal::before {
+ background: repeating-conic-gradient(#aaffb9 0deg 3deg, transparent 3deg 15deg);
+ mask-image: radial-gradient(transparent 54%, #000 56% 69%, transparent 71%);
+}
+
+.time-seal::after {
+ inset: 10px;
+ border: 1px solid #9affb1;
+ border-radius: 1px;
+ transform: rotate(45deg);
+}
+
+.time-north { left: 50%; top: -20px; transform: translateX(-50%); }
+.time-south { left: 50%; bottom: -20px; transform: translateX(-50%); }
+.time-west { top: 50%; left: -21px; transform: translateY(-50%); }
+.time-east { top: 50%; right: -21px; transform: translateY(-50%); }
+
+.power-frame {
+ position: absolute;
+ inset: 0;
+ border-radius: inherit;
+ box-shadow:
+  inset 0 0 0 1px #f8c4ff,
+  inset 0 0 0 3px #7928b3,
+  inset 0 0 0 10px #28123e,
+  inset 0 0 0 11px #ad56e4;
+}
+
+.power-trace {
+ position: absolute;
+ background: repeating-linear-gradient(
+  var(--trace-angle), transparent 0 8px, #c16dff 9px 10px, #f2aaff 10px 11px,
+  #7537b6 11px 14px, transparent 15px 26px
+ );
+}
+
+.power-top, .power-bottom { inset-inline: 16px; height: 5px; --trace-angle: 116deg; }
+.power-top { top: 3px; }
+.power-bottom { bottom: 3px; transform: scaleX(-1); }
+.power-left, .power-right { inset-block: 16px; width: 5px; --trace-angle: 26deg; }
+.power-left { left: 3px; }
+.power-right { right: 3px; transform: scaleY(-1); }
+
+.power-sigil {
+ position: absolute;
+ width: 27px;
+ height: 27px;
+ clip-path: polygon(50% 0, 63% 35%, 100% 50%, 63% 65%, 50% 100%, 36% 65%, 0 50%, 36% 35%);
+ background: radial-gradient(circle, #fff0ff 0 9%, #f59dff 10% 24%, #a840ec 25% 49%, #54237e 50%);
+}
+
+.power-northwest { top: -3px; left: -3px; }
+.power-northeast { top: -3px; right: -3px; }
+.power-southwest { bottom: -3px; left: -3px; }
+.power-southeast { bottom: -3px; right: -3px; }
+
+@media (forced-colors: active) {
+ .time-frame, .power-frame { border: 2px solid CanvasText; box-shadow: none; }
+ .time-runes, .time-seal, .power-trace, .power-sigil { display: none; }
+}
+
+/* Descargas en los cuatro lados del marco de Poder. */
+@media (forced-colors: none) {
+  .power-trace {
+    background: repeating-linear-gradient(var(--bolt-flow),
+      #9d35ed 0 8px,#f0bdff 12px,#fff8ff 16px,#d581ff 21px,#9d35ed 32px);
+    background-size: 32px 32px;
+    animation: power-current 1.35s linear infinite;
+  }
+  .power-top,.power-bottom {
+    height: 9px;
+    --bolt-flow: 90deg;
+    --power-current-end: 32px 0;
+    clip-path: polygon(0 64%,8% 28%,14% 59%,22% 4%,29% 53%,39% 27%,46% 67%,56% 12%,62% 51%,71% 24%,78% 62%,88% 8%,93% 49%,100% 35%,100% 58%,93% 81%,88% 40%,78% 93%,71% 53%,62% 80%,56% 43%,46% 100%,39% 57%,29% 83%,22% 39%,14% 90%,8% 58%,0 91%);
+  }
+  .power-left,.power-right {
+    width: 9px;
+    --bolt-flow: 180deg;
+    --power-current-end: 0 32px;
+    clip-path: polygon(35% 0,75% 12%,27% 24%,65% 36%,16% 48%,81% 61%,32% 73%,78% 86%,35% 100%,65% 100%,100% 86%,62% 73%,100% 61%,46% 48%,96% 36%,56% 24%,100% 12%,65% 0);
+  }
+  .power-sigil {
+    background: radial-gradient(circle,#fff 0 12%,#f4b3ff 14% 29%,#b651f0 32% 55%,#6328a0 58%);
+  }
+}
+@keyframes power-current { to { background-position: var(--power-current-end); } }
+@media (prefers-reduced-motion: reduce) {
+  .power-trace { animation: none; }
+}
+
+/* Poder sin movimiento */
+.power-trace { animation: none !important; }
+
+/* Metal negro para la Brújula de Jack Sparrow. */
+:host([data-tier='1']) {
+  --metal-low: #000;
+  --metal: #090909;
+  --metal-high: #303030;
+  --gem: #151515;
+}
+
+
+/* Marco metálico azul para el Sable de luz. */
+:host([data-tier='2']) {
+  --metal-low: #071625;
+  --metal: #123a55;
+  --metal-high: #7bdcfc;
+  --gem: #bdfaff;
+}
+
+
+/* Hierro oscuro y oro cálido para el Anillo Único. */
+:host([data-tier='3']) {
+  --metal-low: #140a05;
+  --metal: #6f4820;
+  --metal-high: #e7b962;
+  --gem: #ffcd77;
+}
+
+
+/* Acero inoxidable, circuitos azules y acentos ámbar del DeLorean. */
+:host([data-tier='4']) {
+  --metal-low: #172632;
+  --metal: #7b919f;
+  --metal-high: #e2f7ff;
+  --gem: #67ddff;
+  --obsidian-glint: #ffbc68;
+}
+
+
+/* Stormbreaker: acero asgardiano y relámpagos estáticos. */
+:host([data-tier='5']) .time-frame {
+ box-shadow: inset 0 0 0 1px #e6faff,inset 0 0 0 3px #52798c,
+  inset 0 0 0 10px #102b40,inset 0 0 0 11px #8cdfff;
+}
+:host([data-tier='5']) .time-runes {
+ background-image: repeating-linear-gradient(110deg,transparent 0 8px,#74d5ff 9px 11px,#edfbff 12px 13px,transparent 14px 24px);
+}
+:host([data-tier='5']) .time-top,
+:host([data-tier='5']) .time-bottom {
+ clip-path: polygon(0 30%,12% 65%,20% 15%,30% 60%,40% 25%,50% 65%,60% 10%,70% 60%,80% 25%,90% 65%,100% 30%,100% 65%,90% 95%,80% 55%,70% 90%,60% 45%,50% 95%,40% 55%,30% 90%,20% 50%,12% 95%,0 65%);
+}
+:host([data-tier='5']) .time-left,
+:host([data-tier='5']) .time-right {
+ background-image: repeating-linear-gradient(20deg,transparent 0 8px,#74d5ff 9px 11px,#edfbff 12px 13px,transparent 14px 24px);
+}
+:host([data-tier='5']) .time-seal {
+ border-radius: 5px;
+ clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%);
+ background: linear-gradient(135deg,#f0fcff,#609bb7 35%,#173b54 60%,#a1e7ff);
+ box-shadow: none;
+}
+:host([data-tier='5']) .time-seal::before {
+ inset: 6px;
+ border-radius: 0;
+ background: #152e42;
+ mask-image: none;
+ clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%);
+}
+:host([data-tier='5']) .time-seal::after {
+ inset: 8px 12px;
+ border: 0;
+ border-radius: 0;
+ transform: none;
+ background: #b9f3ff;
+ clip-path: polygon(55% 0,15% 55%,45% 55%,30% 100%,90% 35%,55% 35%,85% 0);
+}
+
+
+/* Guantelete: oro y gemas estáticas sobre el marco existente. */
+:host([data-tier='6']) .power-frame {
+ box-shadow: inset 0 0 0 1px #fff1cb,inset 0 0 0 3px #997031,
+  inset 0 0 0 10px #33200e,inset 0 0 0 11px #e8bf72;
+}
+:host([data-tier='6']) .power-trace {
+ background: repeating-linear-gradient(var(--bolt-flow),#9a6525 0 8px,#e7bb65 12px,#fff4d0 16px,#cca451 21px,#9a6525 32px);
+ animation: none;
+}
+:host([data-tier='6']) .power-sigil {
+ background: radial-gradient(circle,#fff8df 0 9%,var(--stone) 11% 41%,#e6ba68 43% 60%,#704718 63%);
+}
+:host([data-tier='6']) .power-northwest { --stone: #a476ed; }
+:host([data-tier='6']) .power-northeast { --stone: #66baff; }
+:host([data-tier='6']) .power-southwest { --stone: #ff6c61; }
+:host([data-tier='6']) .power-southeast { --stone: #8ce796; }
+:host([data-tier='6']) .power-frame::before,
+:host([data-tier='6']) .power-frame::after {
+ content: '';
+ position: absolute;
+ left: calc(50% - 8px);
+ width: 16px;
+ height: 12px;
+ border: 2px solid #e6ba68;
+ border-radius: 50%;
+ box-sizing: border-box;
+ background: radial-gradient(circle,#fff5bd,#f3d35d 45%,#855a18);
+}
+:host([data-tier='6']) .power-frame::before { top: -3px; }
+:host([data-tier='6']) .power-frame::after {
+ bottom: -3px;
+ background: radial-gradient(circle,#ffe6bc,#f5a755 45%,#855018);
+}
+
+
+/* TemPad: bronce, circuitos temporales y acentos violeta, sin movimiento. */
+:host([data-tier='7']) {
+ --wall-width: 7px;
+ --corner: 30px;
+ --metal-low: #281821;
+ --metal: #926d40;
+ --metal-high: #f1d49b;
+ --gem: #c7a6ef;
+ --inlay-size: 9px;
+ --inlay-height: 17px;
+ --inlay-offset: -3px;
+}
+:host([data-tier='7']) .fortress-corner {
+ clip-path: polygon(0 0,100% 0,100% 20%,40% 20%,20% 40%,20% 100%,0 100%);
+}
+:host([data-tier='7']) .fortress-corner::after { background: #d8b9ff; }
+:host([data-tier='7']) .fortress-inlays i {
+ clip-path: polygon(0 0,100% 0,100% 30%,60% 30%,60% 70%,100% 70%,100% 100%,0 100%,0 70%,40% 70%,40% 30%,0 30%);
+ background: linear-gradient(135deg,#f0d39c,#a47d48 40%,#ceafff 45% 60%,#44304e 65%);
+}
+:host([data-tier='7']) .fortress-inlays i::after { display: none; }
+
+
+/* Yggdrasil: ramas verdes y doradas estáticas en el perímetro. */
+:host([data-tier='8']) {
+ --wall-width: 8px;
+ --corner: 32px;
+ --metal-low: #092719;
+ --metal: #497c45;
+ --metal-high: #dcdb9b;
+ --gem: #b8ffcd;
+ --inlay-size: 12px;
+ --inlay-height: 22px;
+ --inlay-offset: -4px;
+}
+:host([data-tier='8']) .fortress-corner {
+ clip-path: polygon(0 0,100% 0,80% 16%,50% 16%,34% 34%,16% 50%,16% 80%,0 100%);
+}
+:host([data-tier='8']) .fortress-corner::after { background: #a1ffbb; }
+:host([data-tier='8']) .fortress-inlays i {
+ clip-path: polygon(45% 0,65% 0,56% 35%,100% 14%,100% 34%,58% 55%,75% 100%,55% 100%,42% 64%,0 84%,0 64%,40% 45%);
+ background: linear-gradient(135deg,#e7e4aa,#64aa69 38%,#b5ffbe 55%,#356c40 75%,#e7ce89);
+}
+:host([data-tier='8']) .fortress-inlays i::after { display: none; }
+
+
+/* Doctor Doom: hierro plateado y sellos verdes estáticos. */
+:host([data-tier='9']) {
+ --wall-width: 8px; --corner: 32px;
+ --metal-low: #092119; --metal: #537568; --metal-high: #d2ded7; --gem: #8ce6ba;
+ --inlay-size: 11px; --inlay-height: 21px; --inlay-offset: -4px;
+}
+:host([data-tier='9']) .fortress-corner {
+ clip-path: polygon(0 0,100% 0,100% 24%,47% 24%,24% 47%,24% 100%,0 100%);
+}
+:host([data-tier='9']) .fortress-corner::after { background: #8ce6ba; }
+:host([data-tier='9']) .fortress-inlays i {
+ clip-path: polygon(0 0,100% 0,100% 24%,65% 24%,65% 100%,35% 100%,35% 24%,0 24%);
+ background: linear-gradient(135deg,#d2ded7,#8ce6ba 40%,#327e5d 70%,#173f30);
+}
+:host([data-tier='9']) .fortress-inlays i::after { display: none; }
+
+
+/* Matrix: circuitos negros y verdes; rojo y azul estáticos. */
+:host([data-tier='10']) {
+ --wall-width: 8px; --corner: 32px;
+ --metal-low: #020a04; --metal: #1d4c29; --metal-high: #a6d9ac; --gem: #95ffb4;
+ --inlay-size: 8px; --inlay-height: 21px; --inlay-offset: -3px;
+}
+:host([data-tier='10']) .fortress-corner {
+ clip-path: polygon(0 0,100% 0,100% 18%,38% 18%,18% 38%,18% 100%,0 100%);
+}
+:host([data-tier='10']) .fortress-corner::after { background: linear-gradient(135deg,#fc7c83,#b52e3b 49%,#458aff 50%,#a1c4ff); }
+:host([data-tier='10']) .fortress-inlays i {
+ border-radius: 5px;
+ clip-path: none;
+ background: linear-gradient(135deg,#ff9caa,#b93446 50%,#621a28);
+}
+:host([data-tier='10']) .fortress-inlays i:nth-child(even) { background: linear-gradient(135deg,#bdd6ff,#397aea 50%,#183867); }
+:host([data-tier='10']) .fortress-inlays i::after { display: none; }
+
+
+/* Edison: latón y contactos de filamento, sin animación continua. */
+:host([data-tier='11']) {
+ --wall-width: 8px; --corner: 32px;
+ --metal-low: #302010; --metal: #987039; --metal-high: #f1d7a0; --gem: #ffe9ad;
+ --inlay-size: 10px; --inlay-height: 20px; --inlay-offset: -3px;
+}
+:host([data-tier='11']) .fortress-corner {
+ clip-path: polygon(0 0,100% 0,100% 20%,42% 20%,20% 42%,20% 100%,0 100%);
+}
+:host([data-tier='11']) .fortress-corner::after { background: #ffe9ad; border-radius: 50%; }
+:host([data-tier='11']) .fortress-inlays i {
+ border-radius: 40%;
+ clip-path: none;
+ background: linear-gradient(135deg,#fff1c1,#e3b365 40%,#84612d 70%,#d6ac68);
+}
+:host([data-tier='11']) .fortress-inlays i::after {
+ inset: 4px; border-radius: 50%; clip-path: none; background: #ffe9ad;
+}
+
+
+/* La Luna: aluminio, blanco lunar y azul Tierra estáticos. */
+:host([data-tier='12']) {
+ --wall-width: 8px; --corner: 34px;
+ --metal-low: #1a283a; --metal: #8293a8; --metal-high: #f0f5ff; --gem: #88bbff;
+ --inlay-size: 11px; --inlay-height: 20px; --inlay-offset: -4px;
+}
+:host([data-tier='12']) .fortress-corner {
+ clip-path: polygon(0 0,100% 0,100% 23%,44% 23%,23% 44%,23% 100%,0 100%);
+}
+:host([data-tier='12']) .fortress-corner::after { background: #a1c9ff; border-radius: 50%; }
+:host([data-tier='12']) .fortress-inlays i {
+ clip-path: polygon(50% 0,100% 30%,100% 70%,50% 100%,0 70%,0 30%);
+ background: linear-gradient(135deg,#fff,#a1b5cf 40%,#4877b8 70%,#dceaff);
+}
+:host([data-tier='12']) .fortress-inlays i::after {
+ inset: 4px; border-radius: 50%; clip-path: none; background: #bad6ff;
+}
+
+
+:host([data-tier='13']){--wall-width:8px;--corner:34px;--metal-low:#10263e;--metal:#6e9ebc;--metal-high:#e6f6ff;--gem:#73ccff;--inlay-size:10px;--inlay-height:18px;--inlay-offset:-4px}
+:host([data-tier='14']){--wall-width:8px;--corner:34px;--metal-low:#292133;--metal:#b39158;--metal-high:#ffedbf;--gem:#e4bc74;--inlay-size:10px;--inlay-height:18px;--inlay-offset:-4px}

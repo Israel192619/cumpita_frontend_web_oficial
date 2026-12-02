@@ -39,7 +39,7 @@ describe('PosService', () => {
       total: 45,
     };
 
-    expect(service.mapOrderToPayload(order).observaciones).toBeUndefined();
+    expect(service.mapOrderToPayload(order).observaciones).toBeNull();
   });
 
   it('conserva los destinos separados únicamente en un pedido de mesa', () => {
@@ -61,7 +61,7 @@ describe('PosService', () => {
     expect(payload.items.map(item => item.destino_entrega)).toEqual(['mesa', 'llevar']);
   });
 
-  it('fuerza todos los productos a llevar en pedidos Llevar y Delivery', () => {
+  it('conserva el destino individual en pedidos Llevar y Delivery', () => {
     const service = new PosService({} as HttpClient);
     const base: Order = {
       id: 1,
@@ -74,7 +74,23 @@ describe('PosService', () => {
       }],
     };
 
-    expect(service.mapOrderToPayload({ ...base, tipo_orden: 'to-go' }).items[0].destino_entrega).toBe('llevar');
-    expect(service.mapOrderToPayload({ ...base, tipo_orden: 'delivery' }).items[0].destino_entrega).toBe('llevar');
+    expect(service.mapOrderToPayload({ ...base, tipo_orden: 'to-go' }).items[0].destino_entrega).toBe('mesa');
+    expect(service.mapOrderToPayload({ ...base, tipo_orden: 'delivery' }).items[0].destino_entrega).toBe('mesa');
+  });
+
+  it('usa Delivery como destino inicial cuando el producto no tiene destino explícito', () => {
+    const service = new PosService({} as HttpClient);
+    const order: Order = {
+      id: 1,
+      tipo_orden: 'delivery',
+      subtotal: 45,
+      total: 45,
+      items: [{
+        id: 1, producto: { id: 10, nombre: 'Pescado', precio: 45 } as any,
+        cantidad: 1, precio_unitario: 45, subtotal: 45,
+      }],
+    };
+
+    expect(service.mapOrderToPayload(order).items[0].destino_entrega).toBe('delivery');
   });
 });

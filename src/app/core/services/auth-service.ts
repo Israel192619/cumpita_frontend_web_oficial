@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { finalize, Observable, shareReplay, tap } from 'rxjs';
 import { Router } from '@angular/router';
 import { User } from '../models';
+import { TvSessionService } from './tv-session-service';
 
 
 @Injectable({
@@ -16,12 +17,14 @@ export class AuthService {
   private meRequest?: Observable<User>;
   readonly usuarioActual = signal<User | null>(null);
 
-  constructor(private http: HttpClient, private router:Router) {
+  constructor(private http: HttpClient, private router:Router, private tvSession: TvSessionService) {
     this.usuarioActual.set(this.usuarioGuardado());
+    window.addEventListener('tonito:reconnected', () => { this.meRequest = undefined; });
   }
 
-  login(credentials: { identificador: string; password: string }): Observable<any> {
-    return this.http.post(`${this.apiUrl}/login`, credentials).pipe(
+  login(credentials: { identificador: string; password: string }, tvOptions?: { remember: boolean; pin: boolean }): Observable<any> {
+    const request = tvOptions ? this.tvSession.login(credentials, tvOptions) : this.http.post(`${this.apiUrl}/login`, credentials);
+    return request.pipe(
       tap((res: any) => {
         if (res?.token) {
           localStorage.setItem('auth_token', res.token);
@@ -37,16 +40,26 @@ export class AuthService {
   }
 
   logout() {
-    return this.http.post(`${this.apiUrl}/logout`, {}).pipe(
+    return (this.tvSession.remembered ? this.tvSession.logout() : this.http.post(`${this.apiUrl}/logout`, {})).pipe(
       finalize(() => {
         localStorage.removeItem('auth_token');
         sessionStorage.removeItem(this.usuarioCacheKey);
+        sessionStorage.removeItem('tonito-read-cache-v1');
         this.usuarioActual.set(null);
         this.meRequest = undefined;
         this.limpiarCierreServicioCelular();
         this.router.navigate(['/login']);
       })
     );
+  }
+
+  salirSoloDeEsteDispositivo(): void {
+    // No llamar a logout ni a Servicio: las fichas y otras sesiones se conservan.
+    for (const key of ['auth_token', 'servicio_sesiones']) localStorage.removeItem(key);
+    for (const key of [this.usuarioCacheKey, 'tonito-read-cache-v1', 'servicio_edicion_token', 'servicio_edicion_orden_id', this.servicioCerradoKey]) sessionStorage.removeItem(key);
+    this.usuarioActual.set(null);
+    this.meRequest = undefined;
+    void this.router.navigateByUrl('/login', { replaceUrl: true });
   }
 
   getToken() {

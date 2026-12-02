@@ -1,0 +1,18 @@
+/* El marco ocupa solo el perímetro: no modifica botones ni colores de destino. */
+.service-page .work-ticket.has-fortress-frame { border: 1px solid transparent !important; box-shadow: 0 7px 24px #07162926 !important; }
+.service-page .service-header.service-header--waiter.has-fortress-frame { border-color: transparent; }
+.service-page .has-fortress-frame > app-service-fortress-frame { position: absolute; inset: 0; z-index: 7; border-radius: inherit; }
+
+.service-page {
+  --time-frame-glow: 0 0 0 1px #8cdfff;
+  --power-frame-glow: 0 0 0 1px #e8bf72;
+}
+
+.service-page .has-fortress-frame:has(> app-service-fortress-frame[data-tier='5']) {
+  box-shadow: var(--time-frame-glow) !important;
+}
+
+.service-page .has-fortress-frame:has(> app-service-fortress-frame[data-tier='6']) {
+  box-shadow: var(--power-frame-glow) !important;
+}
+

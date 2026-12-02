@@ -12,6 +12,7 @@ import { Producto } from '../../../../core/models/producto';
 import { EstacionTrabajoService } from '../../../estaciones/services/estacion-trabajo-service';
 import { AppCurrencyPipe } from '@app/shared/pipes/app-currency.pipe';
 import { CURRENCY_CONFIG } from '@app/core/config/currency.config';
+import { CosteoProductos } from '../costeo-productos/costeo-productos';
 
 interface OpcionSeleccionada {
   id: number;
@@ -39,7 +40,7 @@ interface CombinacionSeleccionada {
 @Component({
   selector: 'app-producto-edit',
   imports: [
-    FormCard, InputForm, Select, ErrorMessage, ReactiveFormsModule, CommonModule, AppCurrencyPipe
+    FormCard, InputForm, Select, ErrorMessage, ReactiveFormsModule, CommonModule, AppCurrencyPipe, CosteoProductos
   ],
   templateUrl: './producto-edit.html',
   styleUrls: ['./producto-edit.css', '../producto-modifiers.css'],
@@ -50,6 +51,7 @@ export class ProductoEdit {
   error = signal<string | null>(null);
   loading = signal(false);
   productId = signal<number | null>(null);
+  costosAbiertos = signal(false);
 
   categorias = signal<{ label: string; value: number }[]>([]);
   subcategorias = signal<{ label: string; value: number }[]>([]);

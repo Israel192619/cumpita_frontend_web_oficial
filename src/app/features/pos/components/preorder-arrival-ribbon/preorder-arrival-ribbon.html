@@ -1,0 +1,8 @@
+@if(due().length){
+ <section class="arrival-ribbon" aria-label="Preórdenes esperando llegada">
+  <div class="arrival-ribbon-label"><span class="arrival-dot" aria-hidden="true"></span><strong>Por llegar</strong><b>{{due().length}}</b><button type="button" class="arrival-sound" [attr.aria-label]="soundReady() ? 'Probar sonido de llegadas' : 'Activar sonido de llegadas'" [title]="soundReady() ? 'Sonido activado' : 'Activar sonido'" (click)="enableSound()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 3a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg></button></div>
+  <div class="arrival-ribbon-scroll" tabindex="0" aria-label="Deslizar preórdenes pendientes">
+   @for(order of due();track order.id){<article class="arrival-chip"><div><strong>#{{order.numero_orden || order.id}} · {{order.cliente_nombre || 'Sin cliente'}}</strong><small>{{time(order)}}</small></div><button type="button" [disabled]="busy()!==null || connection.unavailable() || !fresh()" (click)="confirm(order)">{{busy()===order.id ? 'Guardando…' : 'Ya llegó'}}</button></article>}
+  </div>
+ </section>
+}

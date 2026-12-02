@@ -1,0 +1,864 @@
+:host { display: block; --achievement-accent: #087f78; --achievement-tint: #eaf6f2; }
+.service-achievements { position: relative; margin: 20px 0 8px; padding: 18px 20px 12px; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); color: var(--color-text); overflow: hidden; }
+.achievement-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: calc(9px * var(--service-text-scale,1)); font-weight: 650; letter-spacing: .07em; color: var(--color-text-secondary); }
+.achievement-level { padding: 4px 8px; background: var(--color-hover); border-radius: 7px; letter-spacing: 0; font-weight: 500; }
+.achievement-main { display: flex; align-items: center; gap: 14px; margin-top: 13px; }
+.achievement-medal { display: grid; flex: 0 0 48px; width: 48px; height: 52px; place-items: center; color: var(--achievement-accent); }
+.achievement-medal svg { width: 46px; height: 46px; }
+.achievement-copy { min-width: 0; }
+h2 { margin: 0; font-size: calc(18px * var(--service-title-scale,1)); font-weight: 650; letter-spacing: -.4px; line-height: 1.4; }
+.achievement-copy p { margin: 2px 0 0; font-size: calc(11px * var(--service-text-scale,1)); color: var(--color-text-secondary); }
+.achievement-copy p strong { color: var(--achievement-accent); font-size: calc(19px * var(--service-text-scale,1)); font-weight: 700; }
+.achievement-next { margin: 12px 0 8px; font-size: calc(11px * var(--service-text-scale,1)); line-height: 1.6; color: var(--color-text-secondary); }
+.achievement-next b,.achievement-next strong { color: var(--color-text); font-weight: 600; }
+.achievement-progress { height: 6px; border-radius: 10px; background: var(--color-hover); overflow: hidden; }
+.achievement-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--achievement-accent); transition: width .2s ease-out; }
+.service-achievements[data-level='0'] .achievement-medal { color: var(--color-text-muted); }
+.service-achievements[data-level='2'] { --achievement-accent: #2868b3; --achievement-tint: #eaf2fc; }
+.service-achievements[data-level='3'] { --achievement-accent: #087f78; --achievement-tint: #eaf6f2; }
+.service-achievements[data-level='4'] { --achievement-accent: #583b76; --achievement-tint: #f3eef8; }
+.achievement-celebration { position: fixed; bottom: max(20px,env(safe-area-inset-bottom)); left: 50%; z-index: 1500; transform: translateX(-50%); display: flex; align-items: center; gap: 13px; width: min(520px,calc(100vw - 28px)); box-sizing: border-box; padding: 18px; border: 1px solid var(--achievement-accent); border-radius: 18px; background: var(--color-surface); color: var(--color-text); box-shadow: 0 14px 45px #030b2333; opacity: 1; animation: achievement-earned .25s ease-out both; }
+.celebration-number { display: grid; place-items: center; width: 48px; height: 48px; flex: 0 0 48px; border: 2px solid var(--achievement-accent); border-radius: 50%; background: var(--achievement-tint); color: var(--achievement-accent); font-size: 24px; font-weight: 750; animation: achievement-number .45s ease-out; }
+.celebration-copy { display: grid; gap: 6px; min-width: 0; }
+.celebration-copy strong { font-size: calc(15px * var(--service-text-scale,1)); line-height: 1.4; font-weight: 700; }
+.celebration-copy small { font-size: calc(11px * var(--service-text-scale,1)); line-height: 1.5; color: var(--color-text-secondary); }
+.achievement-celebration button { align-self: flex-start; display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; margin-left: auto; padding: 0; border: 0; border-radius: 8px; background: var(--color-hover); color: var(--color-text-secondary); font: inherit; font-size: 22px; cursor: pointer; }
+.achievement-celebration button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+@keyframes achievement-earned { from { opacity: 0; transform: translate(-50%,10px); } to { opacity: 1; transform: translate(-50%,0); } }
+@keyframes achievement-number { 0% { transform: scale(.9); } 55% { transform: scale(1.08); } 100% { transform: scale(1); } }
+:host-context([data-theme='dark']) { --achievement-accent: #bda8ff; --achievement-tint: #302650; }
+:host-context([data-theme='dark']) .service-achievements[data-level='2'] { --achievement-accent: #98c8ff; --achievement-tint: #263d5c; }
+:host-context([data-theme='dark']) .service-achievements[data-level='3'] { --achievement-accent: #81e1d2; --achievement-tint: #224640; }
+:host-context([data-theme='dark']) .service-achievements[data-level='4'] { --achievement-accent: #c9b7df; --achievement-tint: #2d2639; }
+@media (max-width: 440px) { .service-achievements { padding: 15px 15px 9px; border-radius: 15px; margin-top: 16px; }.achievement-main { gap: 10px; }.achievement-heading { font-size: calc(8px * var(--service-text-scale,1)); } }
+@media (prefers-reduced-motion: reduce) { .achievement-progress > span { transition: none; }.achievement-celebration,.celebration-number { animation: none; } }
+/* El acento del progreso acompaña al material del marco. */
+.service-achievements[data-level='1'] { --achievement-accent: #985629; --achievement-tint: #f7e9dc; }
+.service-achievements[data-level='2'] { --achievement-accent: #946b0e; --achievement-tint: #fff3d2; }
+.service-achievements[data-level='3'] { --achievement-accent: #367895; --achievement-tint: #e6f5fc; }
+.service-achievements[data-level='5'] {
+ --achievement-accent: #176338;
+ --achievement-tint: #e2faea;
+ background: linear-gradient(120deg,color-mix(in srgb,#20b859 10%,var(--color-surface)),var(--color-surface));
+ box-shadow: var(--time-frame-glow);
+}
+.service-achievements[data-level='6'] {
+ --achievement-accent: #6e238f;
+ --achievement-tint: #f6e9ff;
+ background: linear-gradient(120deg, color-mix(in srgb, #a03bf0 11%, var(--color-surface)), var(--color-surface));
+ box-shadow: var(--power-frame-glow);
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='1'] { --achievement-accent: #edb27a; --achievement-tint: #493527; }
+:host-context([data-theme='dark']) .service-achievements[data-level='2'] { --achievement-accent: #f5d879; --achievement-tint: #50432d; }
+:host-context([data-theme='dark']) .service-achievements[data-level='3'] { --achievement-accent: #b4eaff; --achievement-tint: #284858; }
+:host-context([data-theme='dark']) .service-achievements[data-level='5'] { --achievement-accent: #a4ffb8; --achievement-tint: #173d2c; }
+:host-context([data-theme='dark']) .service-achievements[data-level='6'] { --achievement-accent: #f1b6ff; --achievement-tint: #3e2055; }
+
+/* Material actual: ilustración vectorial estática, sin descargas. */
+.achievement-main { flex-wrap: wrap; }
+.achievement-copy { flex: 1 1 100px; }
+.achievement-material { margin-left: auto; display: grid; justify-items: center; gap: 1px; flex: 0 0 100px; max-width: 120px; text-align: center; color: var(--achievement-accent); --gem-light: #f8c99b; --gem-mid: #be7d47; --gem-deep: #754023; --gem-glint: #ffe5c2; }
+.material-emblem { display: block; width: 76px; height: 66px; }
+.material-emblem svg { width: 100%; height: 100%; overflow: visible; }
+.material-name { max-width: 120px; font-size: calc(11px * var(--service-text-scale,1)); font-weight: 700; line-height: 1.3; text-wrap: balance; }
+[data-level='2'] .achievement-material { --gem-light:#ffe791; --gem-mid:#e1ac37; --gem-deep:#9b650c; --gem-glint:#fff5cd; }
+[data-level='3'] .achievement-material { --gem-light:#d9f6ff; --gem-mid:#86c5e0; --gem-deep:#3f799e; --gem-glint:#f5fdff; }
+[data-level='4'] .achievement-material {
+ --gem-base: #111217;
+ --gem-light: #393a43;
+ --gem-mid: #1c1d25;
+ --gem-deep: #07080b;
+ --gem-glint: #3e2a50;
+ --gem-spark: #aa79d7;
+ --gem-outline: #60616c;
+}
+[data-level='4'] .achievement-progress > span {
+ background: linear-gradient(90deg, #17181e 0%, #40414a 45%, #25252e 90%, #815aa6 100%);
+ box-shadow: inset 0 0 0 1px #666771;
+}
+@media(max-width:440px) { .achievement-material { flex-basis: 84px; max-width: 100px; }.material-emblem { width:64px; height:58px; }.achievement-main { column-gap:8px; } }
+@media (prefers-reduced-motion: reduce) {
+}
+
+/* Fondo del panel de progreso al alcanzar la Gema del Poder. */
+.service-achievements[data-level='6'] {
+  --achievement-accent: #f7c4ff;
+  --color-text: #fff8ff;
+  --color-text-secondary: #f4e5fc;
+  --color-hover: #251331dc;
+  background: linear-gradient(90deg,#150b27e8 0%,#1f1035bd 44%,#190d2b82 70%,#180e29cf 100%),
+    #1c102b url('/images/gema-del-poder-fondo.jpg') center 38% / cover no-repeat;
+}
+
+:host-context([data-theme='dark']) .service-achievements[data-level='6'] {
+  --achievement-accent: #f7c4ff;
+}
+
+.service-achievements[data-level='6'] .achievement-copy,
+.service-achievements[data-level='6'] .achievement-heading,
+.service-achievements[data-level='6'] .achievement-next,
+.service-achievements[data-level='6'] .material-name {
+  text-shadow: 0 1px 5px #100719;
+}
+
+/* Poder sin movimiento */
+.service-achievements[data-level='6'] .achievement-progress > span { transition: none; }
+
+/* Brújula de Jack Sparrow: primer logro, a los cinco puntos. */
+.service-achievements[data-level='1'] {
+  --achievement-accent: #f5df9f;
+  --achievement-tint: #29231c;
+  --color-text: #fff9e9;
+  --color-text-secondary: #f0e7d0;
+  --color-hover: #15120fce;
+  border: 2px solid #080808;
+  background: linear-gradient(90deg,#080b09e6 0%,#10110eb8 45%,#11110b45 76%,#070a08a6 100%),
+    #171b13 url('/images/logros/jack-sparrow-banner.jpg') center / cover no-repeat;
+}
+
+:host-context([data-theme='dark']) .service-achievements[data-level='1'] {
+  --achievement-accent: #f5df9f;
+  --achievement-tint: #29231c;
+}
+
+.service-achievements[data-level='1'] .achievement-heading,
+.service-achievements[data-level='1'] .achievement-copy,
+.service-achievements[data-level='1'] .achievement-next,
+.service-achievements[data-level='1'] .material-name {
+  text-shadow: 0 1px 4px #000;
+}
+
+.service-achievements[data-level='1'] .achievement-material {
+  flex-basis: 112px;
+  max-width: 112px;
+}
+
+.service-achievements[data-level='1'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.compass-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: brightness(1.28) contrast(1.08) drop-shadow(0 0 2px #ffe7a0) drop-shadow(0 4px 4px #000e);
+}
+
+.service-achievements[data-level='1'] .achievement-progress > span { transition: none; }
+
+
+/* Revelación breve de la brújula, ejecutada una sola vez por logro. */
+:is(.achievement-celebration--compass,.achievement-celebration--lightsaber,.achievement-celebration--ring,.achievement-celebration--delorean,.achievement-celebration--stormbreaker,.achievement-celebration--guantelete,.achievement-celebration--tempad,.achievement-celebration--yggdrasil,.achievement-celebration--doom,.achievement-celebration--matrix,.achievement-celebration--edison,.achievement-celebration--luna) {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  width: min(400px,calc(100vw - 28px));
+  padding: 8px 20px 20px;
+  overflow: hidden;
+  box-shadow: 0 12px 32px #0008; }
+.achievement-celebration--compass {
+  border: 2px solid #080808;
+  background: linear-gradient(180deg,#11150d55 0%,#080b09e8 100%),
+    #171b13 url('/images/logros/jack-sparrow-banner.jpg') center / cover no-repeat;
+  color: #fff4d3;
+}
+:is(.achievement-celebration--compass,.achievement-celebration--lightsaber,.achievement-celebration--ring,.achievement-celebration--delorean,.achievement-celebration--stormbreaker,.achievement-celebration--guantelete,.achievement-celebration--tempad,.achievement-celebration--yggdrasil,.achievement-celebration--doom,.achievement-celebration--matrix,.achievement-celebration--edison,.achievement-celebration--luna) button { position: absolute; top: 10px; right: 10px; }
+.compass-reveal { position: relative; display: grid; place-items: center; width: 100%; height: 138px; }
+.compass-reveal__light {
+  position: absolute;
+  inset: 8px 8%;
+  background: radial-gradient(ellipse,#f5d58a70,transparent 68%);
+}
+.compass-reveal__object {
+  width: 130px;
+  height: 110px;
+  object-fit: contain;
+  filter: brightness(1.28) contrast(1.08) drop-shadow(0 0 2px #ffe7a0) drop-shadow(0 4px 4px #000e);
+}
+.compass-reveal__cover {
+  position: absolute;
+  box-sizing: border-box;
+}
+.compass-reveal__cover--left { right: 50%; border-radius: 100% 3px 3px 100% / 50% 3px 3px 50%; --compass-travel: -72px; }
+.compass-reveal__cover--right { left: 50%; border-radius: 3px 100% 100% 3px / 3px 50% 50% 3px; --compass-travel: 72px; }
+.compass-reveal__message {
+  text-align: center;
+  font-size: calc(17px * var(--service-text-scale,1));
+  line-height: 1.4;
+  text-shadow: 0 1px 4px #000;
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+
+/* Sable de luz: segundo logro, a los diez puntos. */
+.service-achievements[data-level='2'] {
+  --achievement-accent: #9fe5ff;
+  --achievement-tint: #132633;
+  --color-text: #f4fcff;
+  --color-text-secondary: #dceef6;
+  --color-hover: #0b1c2bdc;
+  border-color: #163344;
+  background: linear-gradient(90deg,#020c19ed 0%,#041627c2 45%,#03132366 76%,#020d1bb8 100%),
+    #071625 url('/images/logros/star-wars-banner.jpg') center / cover no-repeat;
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='2'] {
+  --achievement-accent: #9fe5ff;
+  --achievement-tint: #132633;
+}
+.service-achievements[data-level='2'] .achievement-heading,
+.service-achievements[data-level='2'] .achievement-copy,
+.service-achievements[data-level='2'] .achievement-next,
+.service-achievements[data-level='2'] .material-name {
+  text-shadow: 0 1px 4px #000;
+}
+.service-achievements[data-level='2'] .achievement-material { flex-basis: 112px; max-width: 112px; }
+.service-achievements[data-level='2'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.lightsaber-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 3px #56caffb0) drop-shadow(0 3px 3px #000c);
+}
+.service-achievements[data-level='2'] .achievement-progress > span { transition: none; }
+
+.achievement-celebration--lightsaber {
+  border: 2px solid #102c40;
+  background: linear-gradient(180deg,#03172b66,#020b17ed),
+    #071625 url('/images/logros/star-wars-banner.jpg') center / cover no-repeat;
+  color: #eafaff;
+}
+.achievement-celebration--lightsaber .compass-reveal__light {
+  background: radial-gradient(ellipse,#62cfff70,transparent 68%);
+}
+.lightsaber-reveal__object {
+  width: 175px;
+  height: 120px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 3px #56caffb0) drop-shadow(0 3px 3px #000c);
+  animation: lightsaber-reveal .75s .5s both;
+}
+@keyframes lightsaber-reveal {
+  from { opacity: 0; transform: scale(.65); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+
+/* Anillo Único: tercer logro, a los quince puntos. */
+.service-achievements[data-level='3'] {
+  --achievement-accent: #ffd784;
+  --achievement-tint: #382412;
+  --color-text: #fff6df;
+  --color-text-secondary: #f1e1c2;
+  --color-hover: #1e130bdf;
+  border-color: #725226;
+  background: linear-gradient(90deg,#0c0805dc 0%,#140b06b3 44%,#150a0440 78%,#11090491 100%),
+    #160e08 url('/images/logros/mordor-banner.jpg') right center / cover no-repeat;
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='3'] {
+  --achievement-accent: #ffd784;
+  --achievement-tint: #382412;
+}
+.service-achievements[data-level='3'] .achievement-heading,
+.service-achievements[data-level='3'] .achievement-copy,
+.service-achievements[data-level='3'] .achievement-next,
+.service-achievements[data-level='3'] .material-name { text-shadow: 0 1px 4px #000; }
+.service-achievements[data-level='3'] .achievement-material { flex-basis: 112px; max-width: 112px; }
+.service-achievements[data-level='3'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.ring-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #ffbf6170) drop-shadow(0 4px 4px #000d);
+}
+.service-achievements[data-level='3'] .achievement-progress > span { transition: none; }
+.achievement-celebration--ring {
+  border: 2px solid #755123;
+  background: linear-gradient(180deg,#160b0455,#0a0704ed),
+    #160e08 url('/images/logros/mordor-banner.jpg') right center / cover no-repeat;
+  color: #fff2d3;
+}
+.achievement-celebration--ring .compass-reveal__light { background: radial-gradient(ellipse,#ffa43f70,transparent 68%); }
+.ring-reveal__object {
+  width: 150px;
+  height: 112px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #ffbf6180) drop-shadow(0 4px 4px #000d);
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+
+/* DeLorean: cuarto logro, a los veinte puntos. */
+.service-achievements[data-level='4'] {
+  --achievement-accent: #8eeaff;
+  --achievement-tint: #153440;
+  --color-text: #f0fbff;
+  --color-text-secondary: #d3e7ef;
+  --color-hover: #091c2cde;
+  border-color: #839ba9;
+  background: linear-gradient(90deg,#05101be6 0%,#071827b8 45%,#07182730 78%,#05101b80 100%),
+    #071727 url('/images/logros/hill-valley-banner.jpg') 72% center / cover no-repeat;
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='4'] {
+  --achievement-accent: #8eeaff;
+  --achievement-tint: #153440;
+}
+.service-achievements[data-level='4'] .achievement-heading,
+.service-achievements[data-level='4'] .achievement-copy,
+.service-achievements[data-level='4'] .achievement-next,
+.service-achievements[data-level='4'] .material-name { text-shadow: 0 1px 4px #000; }
+.service-achievements[data-level='4'] .achievement-material { flex-basis: 112px; max-width: 112px; }
+.service-achievements[data-level='4'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.delorean-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #a7eaff90) drop-shadow(0 4px 4px #000e);
+}
+.service-achievements[data-level='4'] .achievement-progress > span {
+  transition: none;
+  background: linear-gradient(90deg,#7198ac,#8eeaff 80%,#ffbc68);
+  box-shadow: inset 0 0 0 1px #b6eaff70;
+}
+.achievement-celebration--delorean {
+  border: 2px solid #88a9b9;
+  background: linear-gradient(180deg,#07182755,#050f1aee),
+    #071727 url('/images/logros/hill-valley-banner.jpg') 72% center / cover no-repeat;
+  color: #effbff;
+}
+.achievement-celebration--delorean .compass-reveal__light { background: radial-gradient(ellipse,#55dfff80,transparent 68%); }
+.delorean-reveal__object {
+  width: 190px;
+  height: 122px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #a7eaff90) drop-shadow(0 4px 4px #000e);
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+
+/* Stormbreaker: quinto logro, a los veinticinco puntos. */
+.service-achievements[data-level='5'] {
+  --achievement-accent: #bbf0ff;
+  --achievement-tint: #153449;
+  --color-text: #f0fbff;
+  --color-text-secondary: #d3e7ef;
+  --color-hover: #091c2cde;
+  border-color: #8dc7e2;
+  background: linear-gradient(90deg,#05101be6 0%,#071827b8 45%,#07182730 78%,#05101b80 100%),
+    #071727 url('/images/logros/asgard-banner.jpg') 72% center / cover no-repeat;
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='5'] {
+  --achievement-accent: #bbf0ff;
+  --achievement-tint: #153449;
+}
+.service-achievements[data-level='5'] .achievement-heading,
+.service-achievements[data-level='5'] .achievement-copy,
+.service-achievements[data-level='5'] .achievement-next,
+.service-achievements[data-level='5'] .material-name { text-shadow: 0 1px 4px #000; }
+.service-achievements[data-level='5'] .achievement-material { flex-basis: 112px; max-width: 112px; }
+.service-achievements[data-level='5'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.stormbreaker-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #a7eaff90) drop-shadow(0 4px 4px #000e);
+}
+.service-achievements[data-level='5'] .achievement-progress > span { transition: none; }
+.achievement-celebration--stormbreaker {
+  border: 2px solid #8dc7e2;
+  background: linear-gradient(180deg,#07182755,#050f1aee),
+    #071727 url('/images/logros/asgard-banner.jpg') 72% center / cover no-repeat;
+  color: #effbff;
+}
+.achievement-celebration--stormbreaker .compass-reveal__light { background: radial-gradient(ellipse,#55dfff80,transparent 68%); }
+.stormbreaker-reveal__object {
+  width: 165px;
+  height: 128px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #a7eaff90) drop-shadow(0 4px 4px #000e);
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+
+/* Guantelete del Infinito: sexto logro, a los treinta puntos. */
+.service-achievements[data-level='6'] {
+  --achievement-accent: #ffe09a;
+  --achievement-tint: #493217;
+  --color-text: #fff8e8;
+  --color-text-secondary: #f2e3c9;
+  --color-hover: #27170dde;
+  border-color: #d7ac60;
+  background: linear-gradient(90deg,#160b06e6 0%,#21130cb8 45%,#21130c30 78%,#160b0680 100%),
+    #1b100c url('/images/logros/titan-banner.jpg') 72% center / cover no-repeat;
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='6'] {
+  --achievement-accent: #ffe09a;
+  --achievement-tint: #493217;
+}
+.service-achievements[data-level='6'] .achievement-heading,
+.service-achievements[data-level='6'] .achievement-copy,
+.service-achievements[data-level='6'] .achievement-next,
+.service-achievements[data-level='6'] .material-name { text-shadow: 0 1px 4px #000; }
+.service-achievements[data-level='6'] .achievement-material { flex-basis: 112px; max-width: 112px; }
+.service-achievements[data-level='6'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.guantelete-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #ffe5a490) drop-shadow(0 4px 4px #000e);
+}
+.service-achievements[data-level='6'] .achievement-progress > span { transition: none; }
+.achievement-celebration--guantelete {
+  border: 2px solid #d7ac60;
+  background: linear-gradient(180deg,#21130c55,#150b09ee),
+    #1b100c url('/images/logros/titan-banner.jpg') 72% center / cover no-repeat;
+  color: #fff5df;
+}
+.achievement-celebration--guantelete .compass-reveal__light { background: radial-gradient(ellipse,#ffd27180,transparent 68%); }
+.guantelete-reveal__object {
+  width: 165px;
+  height: 128px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #ffe5a490) drop-shadow(0 4px 4px #000e);
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+
+/* TemPad: séptimo logro, a los treinta y cinco puntos. */
+.service-achievements[data-level='7'] {
+  --achievement-accent: #edc995;
+  --achievement-tint: #443047;
+  --color-text: #fff8e8;
+  --color-text-secondary: #f2e3c9;
+  --color-hover: #27170dde;
+  border-color: #b89a72;
+  background: linear-gradient(90deg,#130b20e6 0%,#24152db8 45%,#24152d30 78%,#130b2080 100%),
+    #1b1028 url('/images/logros/ciudadela-banner.jpg') 72% center / cover no-repeat;
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='7'] {
+  --achievement-accent: #edc995;
+  --achievement-tint: #443047;
+}
+.service-achievements[data-level='7'] .achievement-heading,
+.service-achievements[data-level='7'] .achievement-copy,
+.service-achievements[data-level='7'] .achievement-next,
+.service-achievements[data-level='7'] .material-name { text-shadow: 0 1px 4px #000; }
+.service-achievements[data-level='7'] .achievement-material { flex-basis: 112px; max-width: 112px; }
+.service-achievements[data-level='7'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.tempad-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #ffe5a490) drop-shadow(0 4px 4px #000e);
+}
+.service-achievements[data-level='7'] .achievement-progress > span { transition: none; }
+.achievement-celebration--tempad {
+  border: 2px solid #b89a72;
+  background: linear-gradient(180deg,#24152d55,#100a1bee),
+    #1b1028 url('/images/logros/ciudadela-banner.jpg') 72% center / cover no-repeat;
+  color: #fff5df;
+}
+.achievement-celebration--tempad .compass-reveal__light { background: radial-gradient(ellipse,#ffd27180,transparent 68%); }
+.tempad-reveal__object {
+  width: 165px;
+  height: 128px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #ffe5a490) drop-shadow(0 4px 4px #000e);
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+
+/* Yggdrasil: octavo logro, a los cuarenta puntos. */
+.service-achievements[data-level='8'] {
+  --achievement-accent: #baf6c5;
+  --achievement-tint: #143c2b;
+  --color-text: #f0fff3;
+  --color-text-secondary: #d5efdc;
+  --color-hover: #082016de;
+  border-color: #79b48c;
+  background: linear-gradient(90deg,#03130de6 0%,#092418b8 45%,#09241830 78%,#03130d80 100%),
+    #071b12 url('/images/logros/yggdrasil-banner.jpg') 72% center / cover no-repeat;
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='8'] {
+  --achievement-accent: #baf6c5;
+  --achievement-tint: #143c2b;
+}
+.service-achievements[data-level='8'] .achievement-heading,
+.service-achievements[data-level='8'] .achievement-copy,
+.service-achievements[data-level='8'] .achievement-next,
+.service-achievements[data-level='8'] .material-name { text-shadow: 0 1px 4px #000; }
+.service-achievements[data-level='8'] .achievement-material { flex-basis: 112px; max-width: 112px; }
+.service-achievements[data-level='8'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.yggdrasil-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #b9ffc890) drop-shadow(0 4px 4px #000e);
+}
+.service-achievements[data-level='8'] .achievement-progress > span { transition: none; }
+.achievement-celebration--yggdrasil {
+  border: 2px solid #79b48c;
+  background: linear-gradient(180deg,#09241855,#030f0aee),
+    #071b12 url('/images/logros/yggdrasil-banner.jpg') 72% center / cover no-repeat;
+  color: #effff3;
+}
+.achievement-celebration--yggdrasil .compass-reveal__light { background: radial-gradient(ellipse,#65f39380,transparent 68%); }
+.yggdrasil-reveal__object {
+  width: 165px;
+  height: 128px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #b9ffc890) drop-shadow(0 4px 4px #000e);
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+
+/* Doctor Doom de Marvel: noveno logro, a los cuarenta y cinco puntos. */
+.service-achievements[data-level='9'] {
+  --achievement-accent: #b4f0d6;
+  --achievement-tint: #17392e;
+  --color-text: #effff8;
+  --color-text-secondary: #d3e9df;
+  --color-hover: #0a211ade;
+  border-color: #8eaca0;
+  background: linear-gradient(90deg,#061310e6 0%,#10251eb8 45%,#10251e30 78%,#06131080 100%),
+    #081c16 url('/images/logros/doctor-doom-banner.jpg') 72% center / cover no-repeat;
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='9'] {
+  --achievement-accent: #b4f0d6;
+  --achievement-tint: #17392e;
+}
+.service-achievements[data-level='9'] .achievement-heading,
+.service-achievements[data-level='9'] .achievement-copy,
+.service-achievements[data-level='9'] .achievement-next,
+.service-achievements[data-level='9'] .material-name { text-shadow: 0 1px 4px #000; }
+.service-achievements[data-level='9'] .achievement-material { flex-basis: 112px; max-width: 112px; }
+.service-achievements[data-level='9'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.doom-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #a6edcf90) drop-shadow(0 4px 4px #000e);
+}
+.service-achievements[data-level='9'] .achievement-progress > span { transition: none; }
+.achievement-celebration--doom {
+  border: 2px solid #8eaca0;
+  background: linear-gradient(180deg,#10251e55,#040e0bee),
+    #081c16 url('/images/logros/doctor-doom-banner.jpg') 72% center / cover no-repeat;
+  color: #edfff6;
+}
+.achievement-celebration--doom .compass-reveal__light { background: radial-gradient(ellipse,#60dcab80,transparent 68%); }
+.doom-reveal__object {
+  width: 165px;
+  height: 128px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #a6edcf90) drop-shadow(0 4px 4px #000e);
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+
+/* Matrix: décimo logro, a los cincuenta puntos. */
+.service-achievements[data-level='10'] {
+  --achievement-accent: #9bffb2;
+  --achievement-tint: #12341b;
+  --color-text: #f1fff4;
+  --color-text-secondary: #ceebd4;
+  --color-hover: #071a0bde;
+  border-color: #5a9569;
+  background: linear-gradient(90deg,#020a04e6 0%,#06190bb8 45%,#06190b30 78%,#020a0480 100%),
+    #030d05 url('/images/logros/matrix-banner.jpg') 72% center / cover no-repeat;
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='10'] {
+  --achievement-accent: #9bffb2;
+  --achievement-tint: #12341b;
+}
+.service-achievements[data-level='10'] .achievement-heading,
+.service-achievements[data-level='10'] .achievement-copy,
+.service-achievements[data-level='10'] .achievement-next,
+.service-achievements[data-level='10'] .material-name { text-shadow: 0 1px 4px #000; }
+.service-achievements[data-level='10'] .achievement-material { flex-basis: 112px; max-width: 112px; }
+.service-achievements[data-level='10'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.matrix-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #c7ffd190) drop-shadow(0 4px 4px #000e);
+}
+.service-achievements[data-level='10'] .achievement-progress > span { transition: none; }
+.achievement-celebration--matrix {
+  border: 2px solid #5a9569;
+  background: linear-gradient(180deg,#06190b55,#010802ee),
+    #030d05 url('/images/logros/matrix-banner.jpg') 72% center / cover no-repeat;
+  color: #effff2;
+}
+.achievement-celebration--matrix .compass-reveal__light { background: radial-gradient(ellipse,#72ff9c80,transparent 68%); }
+.matrix-reveal__object {
+  width: 165px;
+  height: 128px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #c7ffd190) drop-shadow(0 4px 4px #000e);
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+.matrix-reveal__caption { max-width: 320px; margin-top: 7px; text-align: center; font-size: 11px; line-height: 1.45; color: #c5edcd; }
+
+
+/* Edison: undécimo logro, a los cincuenta y cinco puntos. */
+.service-achievements[data-level='11'] {
+  --achievement-accent: #ffdc9a;
+  --achievement-tint: #443019;
+  --color-text: #fff7e7;
+  --color-text-secondary: #efdfc6;
+  --color-hover: #24170cde;
+  border-color: #b59058;
+  background: linear-gradient(90deg,#150d06e6 0%,#291b0db8 45%,#291b0d30 78%,#150d0680 100%),
+    #1c1209 url('/images/logros/edison-banner.jpg') 72% center / cover no-repeat;
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='11'] {
+  --achievement-accent: #ffdc9a;
+  --achievement-tint: #443019;
+}
+.service-achievements[data-level='11'] .achievement-heading,
+.service-achievements[data-level='11'] .achievement-copy,
+.service-achievements[data-level='11'] .achievement-next,
+.service-achievements[data-level='11'] .material-name { text-shadow: 0 1px 4px #000; }
+.service-achievements[data-level='11'] .achievement-material { flex-basis: 112px; max-width: 112px; }
+.service-achievements[data-level='11'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.edison-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #ffe3aa90) drop-shadow(0 4px 4px #000e);
+}
+.service-achievements[data-level='11'] .achievement-progress > span { transition: none; }
+.achievement-celebration--edison {
+  border: 2px solid #b59058;
+  background: linear-gradient(180deg,#291b0d55,#110b05ee),
+    #1c1209 url('/images/logros/edison-banner.jpg') 72% center / cover no-repeat;
+  color: #fff5df;
+}
+.achievement-celebration--edison .compass-reveal__light { background: radial-gradient(ellipse,#ffc46580,transparent 68%); }
+.edison-reveal__object {
+  width: 165px;
+  height: 128px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #ffe3aa90) drop-shadow(0 4px 4px #000e);
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+
+
+/* La Luna: duodécimo logro, a los sesenta puntos. */
+.service-achievements[data-level='12'] {
+  --achievement-accent: #bcdfff;
+  --achievement-tint: #243347;
+  --color-text: #f5faff;
+  --color-text-secondary: #dce6f2;
+  --color-hover: #111a27de;
+  border-color: #a1b2c6;
+  background: linear-gradient(90deg,#080d16e6 0%,#121e30b8 45%,#121e3030 78%,#080d1680 100%),
+    #101927 url('/images/logros/luna-banner.jpg') 72% center / cover no-repeat;
+}
+:host-context([data-theme='dark']) .service-achievements[data-level='12'] {
+  --achievement-accent: #bcdfff;
+  --achievement-tint: #243347;
+}
+.service-achievements[data-level='12'] .achievement-heading,
+.service-achievements[data-level='12'] .achievement-copy,
+.service-achievements[data-level='12'] .achievement-next,
+.service-achievements[data-level='12'] .material-name { text-shadow: 0 1px 4px #000; }
+.service-achievements[data-level='12'] .achievement-material { flex-basis: 112px; max-width: 112px; }
+.service-achievements[data-level='12'] .material-emblem {
+  width: 112px;
+  height: 102px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.luna-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #d6eaff90) drop-shadow(0 4px 4px #000e);
+}
+.service-achievements[data-level='12'] .achievement-progress > span { transition: none; }
+.achievement-celebration--luna {
+  border: 2px solid #a1b2c6;
+  background: linear-gradient(180deg,#121e3055,#060b13ee),
+    #101927 url('/images/logros/luna-banner.jpg') 72% center / cover no-repeat;
+  color: #f5faff;
+}
+.achievement-celebration--luna .compass-reveal__light { background: radial-gradient(ellipse,#b0d7ff80,transparent 68%); }
+.luna-reveal__object {
+  width: 165px;
+  height: 128px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #d6eaff90) drop-shadow(0 4px 4px #000e);
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+
+
+/* Revelación común: una esfera se abre mientras emerge el objeto, sin pausas. */
+.achievement-celebration .compass-reveal {
+  overflow: visible;
+  perspective: 700px;
+  isolation: isolate;
+}
+.achievement-celebration .compass-reveal__cover {
+  top: 5px;
+  width: 64px;
+  height: 128px;
+  border: 1px solid #c3d4e5;
+  background:
+    linear-gradient(180deg,transparent 48%,#e0efff80 49%,#15283e80 51%,transparent 52%),
+    radial-gradient(circle at var(--sphere-center) 30%,#eef7ff,#9eb5c9 25%,#40566d 65%,#172638);
+  box-shadow: inset 0 1px 4px #f3faff80,0 3px 8px #0004;
+  z-index: 3;
+  opacity: 0;
+  transform: translateX(var(--sphere-travel)) rotateY(var(--sphere-turn)) scale(.8);
+  animation: achievement-sphere-open 1.15s .08s cubic-bezier(.4,0,.2,1) both;
+}
+.achievement-celebration .compass-reveal__cover::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid #e0efff55;
+  border-radius: inherit;
+}
+.achievement-celebration .compass-reveal__cover--left {
+  border-radius: 128px 0 0 128px;
+  transform-origin: right center;
+  --sphere-center: 100%; --sphere-travel: -85px; --sphere-turn: -105deg;
+}
+.achievement-celebration .compass-reveal__cover--right {
+  border-radius: 0 128px 128px 0;
+  transform-origin: left center;
+  --sphere-center: 0%; --sphere-travel: 85px; --sphere-turn: 105deg;
+}
+.achievement-celebration .compass-reveal > img {
+  position: relative;
+  z-index: 1;
+  animation: achievement-sphere-object 1.15s .18s cubic-bezier(.22,.61,.36,1) both;
+}
+.achievement-celebration .compass-reveal__light {
+  z-index: 0;
+  opacity: .45;
+  animation: achievement-sphere-light 1.35s ease-in-out both;
+}
+.achievement-celebration .compass-reveal__message {
+  animation: achievement-sphere-message .4s .75s ease-out both;
+}
+@keyframes achievement-sphere-open {
+  0% { opacity: 1; transform: translateX(0) rotateY(0) scale(1); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(var(--sphere-travel)) rotateY(var(--sphere-turn)) scale(.8); }
+}
+@keyframes achievement-sphere-object {
+  0% { opacity: 0; transform: translateY(12px) scale(.28); }
+  35% { opacity: .65; }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes achievement-sphere-light {
+  0% { opacity: 0; transform: scale(.45); }
+  55% { opacity: .8; }
+  100% { opacity: .45; transform: scale(1); }
+}
+@keyframes achievement-sphere-message { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .achievement-celebration .compass-reveal__cover,
+  .achievement-celebration .compass-reveal > img,
+  .achievement-celebration .compass-reveal__light,
+  .achievement-celebration .compass-reveal__message { animation: none; }
+}
+
+
+

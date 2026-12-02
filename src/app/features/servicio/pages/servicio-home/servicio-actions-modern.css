@@ -1,0 +1,106 @@
+/* Menú de ficha: jerarquía visual, iconos distintos y pie siempre accesible. */
+.service-page .ticket-actions-backdrop { padding: 20px; background: #080f2180; backdrop-filter: blur(6px); }
+.service-page .ticket-actions-sheet {
+  display: flex; flex-direction: column; width: min(460px, 100%);
+  max-height: min(92dvh, 840px); overflow: hidden; padding: 0;
+  border: 1px solid var(--color-border); border-radius: 24px;
+  background: var(--color-surface); box-shadow: 0 24px 80px #050b243d;
+}
+.service-page .ticket-actions-sheet > header {
+  flex: 0 0 auto; padding: 22px 22px 18px; margin: 0;
+  border-bottom: 1px solid var(--color-border); align-items: flex-start;
+}
+.service-page .ticket-actions-sheet > header > div { min-width: 0; }
+.service-page .ticket-actions-sheet > header small {
+  display: block; font-size: 9px; font-weight: 650; letter-spacing: .12em;
+  color: var(--color-text-secondary);
+}
+.service-page .ticket-actions-sheet > header h3 {
+  margin: 7px 0 0; font-size: 20px; font-weight: 650; letter-spacing: -.4px;
+  line-height: 1.35; overflow-wrap: anywhere;
+}
+.service-page .ticket-actions-sheet > header > button {
+  width: 34px; height: 34px; flex: 0 0 34px; border-radius: 11px;
+  border: 1px solid var(--color-border); background: transparent; color: var(--color-text-secondary);
+}
+.service-page .ticket-actions-sheet > header > button svg { width: 17px; height: 17px; }
+.service-page .ticket-actions-sheet > header > button:hover { background: var(--color-hover); color: var(--color-text); }
+.service-page .ticket-actions-sheet-list {
+  display: grid; align-content: start; gap: 3px; padding: 8px 12px 12px;
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+}
+.service-page .sheet-group-label {
+  padding: 12px 12px 5px; font-size: 9px; letter-spacing: .09em;
+  font-weight: 650; color: var(--color-text-secondary);
+}
+.service-page .ticket-actions-sheet-list > button {
+  grid-template-columns: 38px minmax(0, 1fr) 15px; gap: 12px;
+  min-height: 66px; padding: 10px 12px; border: 1px solid transparent;
+  border-radius: 12px; background: transparent; color: var(--color-text);
+  transition: background .15s, border-color .15s;
+}
+.service-page .ticket-actions-sheet-list > button:hover:not(:disabled) {
+  background: var(--color-hover); border-color: var(--color-border);
+}
+.service-page .ticket-actions-sheet-list > button .sheet-action-icon {
+  display: grid; width: 38px; height: 38px; place-items: center;
+  border: 1px solid var(--color-border); border-radius: 11px;
+  background: color-mix(in srgb, var(--color-text-secondary) 5%, var(--color-surface));
+  color: var(--color-text-secondary);
+}
+.service-page .sheet-action-icon svg { width: 21px; height: 21px; }
+.service-page .ticket-actions-sheet-list > button > span:not(.sheet-action-icon) { gap: 4px; }
+.service-page .ticket-actions-sheet-list > button b { font-size: 12px; font-weight: 650; line-height: 1.4; }
+.service-page .ticket-actions-sheet-list > button small {
+  font-size: 10px; line-height: 1.5; font-weight: 400; color: var(--color-text-secondary);
+}
+.service-page .ticket-actions-sheet-list > button > strong {
+  font-size: 19px; font-weight: 400; color: var(--color-text-secondary); text-align: center;
+}
+.service-page .ticket-actions-sheet-list > .sheet-complete {
+  margin-top: 3px; background: color-mix(in srgb, #087f78 7%, var(--color-surface));
+  border-color: color-mix(in srgb, #087f78 16%, var(--color-border)); color: #06655f;
+}
+.service-page .ticket-actions-sheet-list > .sheet-complete .sheet-action-icon {
+  background: color-mix(in srgb, #087f78 10%, var(--color-surface));
+  color: #06655f; border-color: transparent;
+}
+.service-page .ticket-actions-sheet-list > .sheet-complete > strong { color: #06655f; }
+.service-page .sensitive-actions-label {
+  margin: 10px 12px 0; padding: 14px 0 4px; border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary); font-size: 9px; font-weight: 600; letter-spacing: .06em;
+}
+.service-page .ticket-actions-sheet-list > .sheet-danger { color: #b9233e; }
+.service-page .ticket-actions-sheet-list > .sheet-danger .sheet-action-icon {
+  background: #d3324c0c; color: #b9233e; border-color: #d3324c1c;
+}
+.service-page .ticket-actions-sheet-list > .sheet-danger small { color: var(--color-text-secondary); }
+.service-page .sheet-cancel {
+  flex: 0 0 auto; width: auto; min-height: 43px; margin: 8px 20px 18px;
+  background: var(--color-hover); border: 1px solid var(--color-border);
+  border-radius: 11px; color: var(--color-text-secondary); font: inherit;
+  font-size: 12px; font-weight: 550;
+}
+.service-page .ticket-actions-sheet button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -2px; }
+:host-context([data-theme='dark']) .service-page .ticket-actions-sheet-list > .sheet-complete {
+  background: #9c7bf40d; border-color: #9c7bf42e; color: #e2d5ff;
+}
+:host-context([data-theme='dark']) .service-page .ticket-actions-sheet-list > .sheet-complete .sheet-action-icon {
+  background: #9c7bf417; color: #e2d5ff; border-color: #9c7bf414;
+}
+:host-context([data-theme='dark']) .service-page .ticket-actions-sheet-list > .sheet-complete > strong { color: #e2d5ff; }
+:host-context([data-theme='dark']) .service-page .ticket-actions-sheet-list > .sheet-danger { color: #ff9cae; }
+:host-context([data-theme='dark']) .service-page .ticket-actions-sheet-list > .sheet-danger .sheet-action-icon {
+  color: #ff9cae; background: #ff9cae0e; border-color: #ff9cae21;
+}
+@media (max-width: 600px) {
+  .service-page .ticket-actions-backdrop { padding: 10px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .service-page .ticket-actions-sheet { border-radius: 22px; max-height: 94dvh; }
+  .service-page .ticket-actions-sheet > header { padding: 19px 18px 16px; }
+  .service-page .ticket-actions-sheet-list { padding-inline: 8px; }
+  .service-page .ticket-actions-sheet-list > button { gap: 10px; min-height: 64px; padding: 10px; }
+  .service-page .sheet-cancel { margin-inline: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .service-page .ticket-actions-sheet-list > button { transition: none; }
+}

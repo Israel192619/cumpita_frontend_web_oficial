@@ -1,0 +1,21 @@
+@if (visible()) {
+  @if (open()) {
+    <button type="button" class="quick-backdrop" aria-label="Cerrar acciones rápidas" (click)="close(true)"></button>
+  }
+  <div class="quick-float" [style.top.px]="position()">
+    @if (open()) {
+      <section id="admin-quick-panel" class="quick-panel" aria-label="Acciones rápidas del administrador">
+        <header><div><small>ADMINISTRADOR</small><strong>Acciones rápidas</strong></div><button type="button" aria-label="Cerrar panel" (click)="close(true)">×</button></header>
+        <nav aria-label="Acciones de stock">
+          <a routerLink="/app/ajustes-stock/create" (click)="close()"><span class="action-icon" aria-hidden="true">±</span><span><b>Registrar ajuste de stock</b><small>Entrada, salida o corrección</small></span><span aria-hidden="true">›</span></a>
+          <a routerLink="/app/ajustes-stock" (click)="close()"><span class="action-icon" aria-hidden="true">≡</span><span><b>Historial de ajustes</b><small>Consultar movimientos de inventario</small></span><span aria-hidden="true">›</span></a>
+        </nav>
+      </section>
+    }
+    <button type="button" class="quick-trigger" [class.is-open]="open()" aria-label="Acciones rápidas de stock" [attr.aria-expanded]="open()" [attr.aria-controls]="open() ? 'admin-quick-panel' : null"
+      (click)="toggle($event)" (pointerdown)="startDrag($event)" (pointermove)="moveDrag($event)" (pointerup)="endDrag($event)" (pointercancel)="endDrag($event)">
+      <span class="grip" aria-hidden="true">⋮</span>
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></svg>
+    </button>
+  </div>
+}

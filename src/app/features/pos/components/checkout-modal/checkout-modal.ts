@@ -1,3 +1,6 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { AnimatedCount } from '@app/shared/directives/animated-count';
+import { allocateSplitProducts, buildSplitProducts, checkoutLineTotal, ProductSelections, SplitProduct } from './split-product-calculator';
 import { Component, input, output, signal, computed, OnChanges, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -19,9 +22,9 @@ interface SplitPaymentLine extends SplitPaymentInput { id: number; }
 @Component({
   selector: 'app-checkout-modal',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, Modal, Button, Icon],
+  imports: [CommonModule, ReactiveFormsModule, Modal, Button, Icon, AnimatedCount, CdkTrapFocus],
   templateUrl: './checkout-modal.html',
-  styleUrl: './checkout-modal.css',
+  styleUrls: ['./checkout-modal.css', './checkout-split-modern.css', './checkout-product-picker.css'],
 })
 export class CheckoutModalComponent implements OnChanges {
   readonly currencySymbol = CURRENCY_CONFIG.symbol;
@@ -71,13 +74,34 @@ export class CheckoutModalComponent implements OnChanges {
   modoPagoDividido = signal(false);
   pagosDivididos = signal<SplitPaymentLine[]>([]);
   private siguientePagoId = 1;
+  readonly calculoProductos = signal(false);
+  readonly seleccionProductos = signal<ProductSelections>({});
+  readonly parteProductosAbierta = signal<number | null>(null);
+  readonly buscarProducto = signal('');
+  readonly borradorProductos = signal<Record<number, number>>({});
+  readonly resumenBorrador = computed(() => {
+    const id = this.parteProductosAbierta();
+    if (id === null) return { cents: 0, cantidad: 0 };
+    const selections = { ...this.seleccionProductos(), [id]: this.borradorProductos() };
+    return allocateSplitProducts(this.productosReparto(), this.pagosDivididos().map(p => p.id), selections).find(p => p.id === id) ?? { cents: 0, cantidad: 0 };
+  });
+  readonly productosReparto = computed(() => buildSplitProducts(this.items(), this.getTargetAmount()));
+  readonly productosFiltrados = computed(() => {
+    const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const text = normalize(this.buscarProducto().trim());
+    return this.productosReparto().filter(p => normalize(p.nombre + ' ' + p.detalle).includes(text));
+  });
+  readonly cantidadesSinAsignar = computed(() => this.productosReparto().reduce((sum, p) => sum + this.disponiblesProducto(p), 0));
+  readonly cambioDividido = computed(() => this.roundCurrency(this.pagosDivididos().reduce((sum, p) => sum + this.cambioParte(p), 0)));
+  readonly porcentajeAsignado = computed(() => this.getTargetAmount() > 0 ? Math.max(0, Math.min(100, this.totalDividido() / this.getTargetAmount() * 100)) : 0);
+  readonly checkoutLineTotal = checkoutLineTotal;
 
   totalDividido = computed(() => this.roundCurrency(
     this.pagosDivididos().reduce((total, pago) => total + Number(pago.montoAplicado || 0), 0)
   ));
   saldoDividido = computed(() => this.roundCurrency(this.getTargetAmount() - this.totalDividido()));
   pagoDivididoValido = computed(() => this.pagosDivididos().length >= 2
-    && this.pagosDivididos().every(pago => pago.montoAplicado > 0
+    && this.pagosDivididos().every(pago => Number.isFinite(pago.montoAplicado) && Number.isFinite(pago.montoRecibido) && pago.montoAplicado > 0
       && (pago.metodoPago !== 'efectivo' || pago.montoRecibido >= pago.montoAplicado))
     && this.totalDividido() > 0
     && this.totalDividido() <= this.getTargetAmount());
@@ -110,8 +134,11 @@ export class CheckoutModalComponent implements OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['isOpen'] && !this.isOpen()) this.cerrarProductosParte();
+    if (changes['isRefundMode'] && this.isRefundMode()) { this.modoPagoDividido.set(false); this.limpiarRepartoProductos(); }
     // When modal is opened or when relevant amounts change while open, set default received amount
     if (changes['isOpen'] && this.isOpen()) {
+      this.limpiarRepartoProductos();
       this.selectedPaymentMethod.set(null);
       this.form.patchValue({ metodoPago: null });
       this.modoPagoDividido.set(false);
@@ -121,7 +148,8 @@ export class CheckoutModalComponent implements OnChanges {
       return;
     }
 
-    if (this.isOpen() && (changes['remainingAmount'] || changes['refundAmount'] || changes['total'])) {
+    if (this.isOpen() && (changes['remainingAmount'] || changes['refundAmount'] || changes['total'] || changes['items'])) {
+      if (this.calculoProductos()) { this.limpiarRepartoProductos(); this.pagosDivididos.set([]); this.modoPagoDividido.set(false); }
       const initialAmount = this.getTargetAmount();
       this.montoRecibido.set(initialAmount);
     }
@@ -157,6 +185,7 @@ export class CheckoutModalComponent implements OnChanges {
   }
 
   onConfirm(): void {
+    if (this.isProcessing() || this.parteProductosAbierta() !== null) return;
     if (this.modoPagoDividido()) {
       if (!this.pagoDivididoValido()) return;
       const pagos = this.pagosDivididos().map(({ metodoPago, montoAplicado, montoRecibido }) => ({
@@ -197,6 +226,7 @@ export class CheckoutModalComponent implements OnChanges {
   }
 
   private resetForm(): void {
+    this.limpiarRepartoProductos();
     this.form.reset({ metodoPago: null });
     this.selectedPaymentMethod.set(null);
     this.showClientForm.set(false);
@@ -208,28 +238,33 @@ export class CheckoutModalComponent implements OnChanges {
   }
 
   activarPagoDividido(dividido: boolean): void {
-    if (this.isRefundMode()) return;
+    if (this.isProcessing() || this.isRefundMode()) return;
     this.modoPagoDividido.set(dividido);
     if (dividido && this.pagosDivididos().length === 0) {
       this.pagosDivididos.set([
         this.nuevaParte('qr'),
         this.nuevaParte('efectivo'),
       ]);
+      this.repartirIgual();
     }
   }
 
   agregarParte(): void {
-    if (this.pagosDivididos().length >= 6) return;
+    if (this.isProcessing() || this.pagosDivididos().length >= 6) return;
     const ultimo = this.pagosDivididos().at(-1)?.metodoPago;
     this.pagosDivididos.update(pagos => [...pagos, this.nuevaParte(ultimo === 'qr' ? 'efectivo' : 'qr')]);
   }
 
   quitarParte(id: number): void {
-    if (this.pagosDivididos().length <= 2) return;
+    if (this.isProcessing() || this.pagosDivididos().length <= 2) return;
     this.pagosDivididos.update(pagos => pagos.filter(pago => pago.id !== id));
+    this.seleccionProductos.update(s => { const next = { ...s }; delete next[id]; return next; });
+    if (this.parteProductosAbierta() === id) this.cerrarProductosParte();
+    if (this.calculoProductos()) this.sincronizarProductos();
   }
 
   cambiarMetodoParte(id: number, metodoPago: PaymentMethodType): void {
+    if (this.isProcessing()) return;
     this.pagosDivididos.update(pagos => pagos.map(pago => pago.id !== id ? pago : {
       ...pago,
       metodoPago,
@@ -238,16 +273,18 @@ export class CheckoutModalComponent implements OnChanges {
   }
 
   cambiarMontoParte(id: number, valor: string): void {
-    const montoAplicado = this.roundCurrency(Math.max(0, Number(valor) || 0));
+    if (this.isProcessing() || this.calculoProductos()) return;
+    const montoAplicado = this.roundCurrency(Math.max(0, Number.isFinite(Number(valor)) ? Number(valor) : 0));
     this.pagosDivididos.update(pagos => pagos.map(pago => pago.id !== id ? pago : {
       ...pago,
       montoAplicado,
-      montoRecibido: pago.metodoPago === 'qr' ? montoAplicado : Math.max(montoAplicado, pago.montoRecibido),
+      montoRecibido: pago.metodoPago === 'qr' || pago.montoRecibido === pago.montoAplicado ? montoAplicado : Math.max(montoAplicado, pago.montoRecibido),
     }));
   }
 
   cambiarRecibidoParte(id: number, valor: string): void {
-    const montoRecibido = this.roundCurrency(Math.max(0, Number(valor) || 0));
+    if (this.isProcessing()) return;
+    const montoRecibido = this.roundCurrency(Math.max(0, Number.isFinite(Number(valor)) ? Number(valor) : 0));
     this.pagosDivididos.update(pagos => pagos.map(pago => pago.id === id ? { ...pago, montoRecibido } : pago));
   }
 
@@ -256,6 +293,103 @@ export class CheckoutModalComponent implements OnChanges {
       .filter(pago => pago.id !== id)
       .reduce((total, pago) => total + Number(pago.montoAplicado || 0), 0);
     this.cambiarMontoParte(id, String(Math.max(0, this.roundCurrency(this.getTargetAmount() - otrasPartes))));
+  }
+
+  repartirIgual(): void {
+    if (this.isProcessing() || this.calculoProductos()) return;
+    const total = Math.round(this.getTargetAmount() * 100), count = this.pagosDivididos().length;
+    if (!count) return;
+    this.pagosDivididos.update(pagos => pagos.map((p, i) => {
+      const amount = (Math.floor(total / count) + (i < total % count ? 1 : 0)) / 100;
+      return { ...p, montoAplicado: amount, montoRecibido: p.metodoPago === 'qr' || p.montoRecibido === p.montoAplicado ? amount : Math.max(amount, p.montoRecibido) };
+    }));
+  }
+
+  cambiarCalculoProductos(enabled: boolean): void {
+    if (this.isProcessing() || enabled && !this.productosReparto().length) return;
+    this.calculoProductos.set(enabled);
+    if (enabled) {
+      this.sincronizarProductos();
+      this.abrirProductosParte(this.pagosDivididos()[0]?.id ?? null);
+    } else this.cerrarProductosParte();
+  }
+
+  abrirProductosParte(id: number | null): void {
+    if (this.isProcessing() || id === null || !this.pagosDivididos().some(p => p.id === id)) return;
+    this.borradorProductos.set({ ...this.seleccionProductos()[id] });
+    this.buscarProducto.set('');
+    this.parteProductosAbierta.set(id);
+  }
+  cerrarProductosParte(): void {
+    this.parteProductosAbierta.set(null);
+    this.borradorProductos.set({});
+    this.buscarProducto.set('');
+  }
+  aplicarProductosParte(): void {
+    const id = this.parteProductosAbierta();
+    if (id === null || this.isProcessing() || !this.calculoProductos() || !this.pagosDivididos().some(p => p.id === id)) return;
+    const safe: Record<number, number> = {};
+    for (const p of this.productosReparto()) safe[p.id] = Math.min(this.disponiblesProducto(p, id), Math.max(0, Math.floor(this.borradorProductos()[p.id] ?? 0)));
+    this.seleccionProductos.update(s => ({ ...s, [id]: safe }));
+    this.sincronizarProductos();
+    this.cerrarProductosParte();
+  }
+  respaldoImagenProducto(event: Event): void {
+    const image = event.target as HTMLImageElement;
+    if (image.getAttribute('src') !== '/images/no-image.png') image.src = '/images/no-image.png';
+    else image.style.visibility = 'hidden';
+  }
+  cantidadBorrador(productId: number): number { return this.borradorProductos()[productId] ?? 0; }
+  editarCantidadBorrador(p: SplitProduct, value: string | number, input?: HTMLInputElement): void {
+    const id = this.parteProductosAbierta();
+    if (id === null || this.isProcessing()) return;
+    const n = Number(value);
+    const qty = Math.min(this.disponiblesProducto(p, id), Math.max(0, Number.isFinite(n) ? Math.floor(n) : 0));
+    if (input) input.value = String(qty);
+    this.borradorProductos.update(s => ({ ...s, [p.id]: qty }));
+  }
+  seleccionarDisponiblesBorrador(): void {
+    const id = this.parteProductosAbierta();
+    if (id === null || this.isProcessing()) return;
+    this.borradorProductos.set(Object.fromEntries(this.productosReparto().map(p => [p.id, this.disponiblesProducto(p, id)])));
+  }
+  quitarSeleccionBorrador(): void { if (!this.isProcessing()) this.borradorProductos.set({}); }
+  importeProductoBorrador(product: SplitProduct): number {
+    const id = this.parteProductosAbierta();
+    if (id === null) return 0;
+    return (allocateSplitProducts([product], this.pagosDivididos().map(p => p.id), { ...this.seleccionProductos(), [id]: this.borradorProductos() }).find(p => p.id === id)?.cents ?? 0) / 100;
+  }
+  numeroParte(id: number): number { return this.pagosDivididos().findIndex(p => p.id === id) + 1; }
+  cantidadProducto(id: number, productId: number): number { return this.seleccionProductos()[id]?.[productId] ?? 0; }
+  disponiblesProducto(p: SplitProduct, excluding?: number): number {
+    const used = Object.entries(this.seleccionProductos()).reduce((sum, [id, selected]) => Number(id) === excluding ? sum : sum + (selected[p.id] ?? 0), 0);
+    return Math.max(0, p.cantidad - used);
+  }
+  asignarProducto(id: number, p: SplitProduct, value: string | number, input?: HTMLInputElement): void {
+    if (this.isProcessing() || !this.calculoProductos() || !this.pagosDivididos().some(part => part.id === id)) return;
+    const number = Number(value);
+    const qty = Math.min(this.disponiblesProducto(p, id), Math.max(0, Number.isFinite(number) ? Math.floor(number) : 0));
+    if (input) input.value = String(qty);
+    this.seleccionProductos.update(s => ({ ...s, [id]: { ...s[id], [p.id]: qty } }));
+    this.sincronizarProductos();
+  }
+  asignarRestantes(id: number): void {
+    if (this.isProcessing()) return;
+    for (const p of this.productosReparto()) this.asignarProducto(id, p, this.disponiblesProducto(p, id));
+  }
+  resumenProductos(id: number): string {
+    return this.productosReparto().filter(p => this.cantidadProducto(id, p.id) > 0)
+      .map(p => this.cantidadProducto(id, p.id) + '× ' + p.nombre).join(' · ');
+  }
+  private sincronizarProductos(): void {
+    const calculated = new Map(allocateSplitProducts(this.productosReparto(), this.pagosDivididos().map(p => p.id), this.seleccionProductos()).map(p => [p.id, p.cents / 100]));
+    this.pagosDivididos.update(pagos => pagos.map(p => {
+      const amount = calculated.get(p.id) ?? 0;
+      return { ...p, montoAplicado: amount, montoRecibido: p.metodoPago === 'qr' || p.montoRecibido === p.montoAplicado ? amount : Math.max(amount, p.montoRecibido) };
+    }));
+  }
+  private limpiarRepartoProductos(): void {
+    this.calculoProductos.set(false); this.seleccionProductos.set({}); this.cerrarProductosParte();
   }
 
   cambioParte(pago: SplitPaymentLine): number {
@@ -272,7 +406,7 @@ export class CheckoutModalComponent implements OnChanges {
         : 'Completa los montos';
     }
     return this.saldoDividido() > 0
-      ? `Registrar · faltan ${formatCurrency(this.saldoDividido())}`
+      ? `Registrar abonos · quedan ${formatCurrency(this.saldoDividido())}`
       : 'Completar pago dividido';
   }
 
@@ -399,6 +533,7 @@ export class CheckoutModalComponent implements OnChanges {
     return (this.paymentHistory() || []).slice(0, 3);
   }
 
+  trackBySplitProduct = (_index: number, item: SplitProduct) => item.id;
   trackByItem = (index: number, item: CartItem) => item.id;
   trackBySplitPayment = (_index: number, pago: SplitPaymentLine) => pago.id;
 }

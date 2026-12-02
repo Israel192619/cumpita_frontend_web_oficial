@@ -54,6 +54,11 @@ export const routes: Routes = [
           import('./features/dashboard/pages/dashboard/dashboard').then(m => m.Dashboard)
       },
       {
+        path: 'logros-servicio',
+        canActivate: [moduleAccessGuard], data: { access: 'admin' },
+        loadComponent: () => import('./features/servicio-logros-admin/servicio-logros-admin').then(m => m.ServicioLogrosAdmin)
+      },
+      {
         path: 'configuracion',
         canActivate: [moduleAccessGuard], data: { access: 'admin' },
         loadComponent: () => import('./features/configuracion/configuracion').then(m => m.Configuracion)
@@ -246,7 +251,18 @@ export const routes: Routes = [
         children: [
           { path: '', loadComponent: () => import('./features/productos/pages/ajustes-stock-list/ajustes-stock-list').then(m => m.AjustesStockList) },
           { path: 'create', loadComponent: () => import('./features/productos/pages/ajuste-stock-create/ajuste-stock-create').then(m => m.AjusteStockCreate) },
+          { path: 'masivo', loadComponent: () => import('./features/productos/pages/ajuste-stock-masivo/ajuste-stock-masivo').then(m => m.AjusteStockMasivo) },
         ]
+      },
+      {
+        path: 'costos-productos',
+        canActivate: [moduleAccessGuard], data: { access: 'admin' },
+        loadComponent: () => import('./features/productos/pages/costeo-productos/costeo-productos').then(m => m.CosteoProductos),
+      },
+      {
+        path: 'compras',
+        canActivate: [moduleAccessGuard], data: { access: 'admin', seccionCosteo: 'compras' },
+        loadComponent: () => import('./features/productos/pages/costeo-productos/costeo-productos').then(m => m.CosteoProductos),
       },
       {
         path: 'reportes',
@@ -255,6 +271,7 @@ export const routes: Routes = [
           { path: '', redirectTo: 'ventas', pathMatch: 'full' },
           { path: 'ventas', data: { tipo: 'ventas' }, loadComponent: () => import('./features/reportes/pages/reporte-home/reporte-home').then(m => m.ReporteHome) },
           { path: 'productos', data: { tipo: 'productos' }, loadComponent: () => import('./features/reportes/pages/reporte-home/reporte-home').then(m => m.ReporteHome) },
+          { path: 'rentabilidad', data: { tipo: 'rentabilidad' }, loadComponent: () => import('./features/reportes/pages/reporte-home/reporte-home').then(m => m.ReporteHome) },
           { path: 'caja', data: { tipo: 'caja' }, loadComponent: () => import('./features/reportes/pages/reporte-home/reporte-home').then(m => m.ReporteHome) },
         ]
       },

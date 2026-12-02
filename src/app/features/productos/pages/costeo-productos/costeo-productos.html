@@ -1,0 +1,131 @@
+<section class="cost-page" [class.cost-page--embedded]="productoFijo() !== null">
+  @if (productoFijo() === null) {
+    <header>
+      <div><p class="eyebrow">Inventario</p><h1>{{ esCompras ? 'Compras recibidas' : 'Costos de productos' }}</h1></div>
+      <a [routerLink]="esCompras ? '/app/costos-productos' : '/app/reportes/rentabilidad'">{{ esCompras ? 'Configurar costos' : 'Ver rentabilidad' }}</a>
+    </header>
+  }
+  <section class="cost-card">
+    @if (productoFijo() === null) {
+      @if (esCompras) {
+        <div class="purchase-product-picker" (focusout)="cerrarBusquedaAlSalir($event)" (keydown.escape)="$event.preventDefault(); buscando.set(false)">
+          <label for="purchase-product-search">Producto</label>
+          <div class="purchase-product-search">
+            <app-icon name="search" [size]="18" />
+            <input #purchaseSearch id="purchase-product-search" type="search" placeholder="Nombre o código SKU"
+              autocomplete="off" aria-controls="purchase-product-results" [disabled]="guardando()"
+              [value]="buscando() ? busqueda() : nombreSeleccionado()"
+              (focus)="abrirBusqueda(purchaseSearch)" (click)="!buscando() && abrirBusqueda(purchaseSearch)"
+              (input)="busqueda.set(purchaseSearch.value); buscando.set(true)" (keydown.enter)="confirmarBusqueda()">
+            @if ((buscando() ? busqueda() : nombreSeleccionado()) || seleccionado() !== null) {
+              <button type="button" class="purchase-search-clear" aria-label="Limpiar búsqueda de productos"
+                [disabled]="guardando()" (click)="limpiarBusqueda(purchaseSearch)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" aria-hidden="true">
+                  <path d="m6 6 12 12M18 6 6 18"/>
+                </svg>
+              </button>
+            }
+          </div>
+          <div id="purchase-product-results" class="purchase-product-results" [hidden]="!buscando() || guardando()">
+            @if (buscando() && !guardando()) {
+              @for (resultado of coincidencias(); track resultado.id) {
+                <button type="button" class="purchase-product-result" [attr.aria-pressed]="resultado.id === seleccionado()"
+                  (click)="purchaseSearch.focus(); elegirProducto(resultado.id)">
+                  <strong>{{ resultado.nombre }}</strong>
+                  @if (resultado.sku) { <small>{{ resultado.sku }}</small> }
+                </button>
+              } @empty {
+                <p role="status">No se encontraron productos.</p>
+              }
+            }
+          </div>
+        </div>
+      } @else {
+        <app-select label="Producto" placeholder="Selecciona un producto" [options]="productos()" [value]="seleccionado()" [disabled]="guardando()" (valueChange)="seleccionar($event)" />
+      }
+    }
+    @if (cargando()) { <p role="status">Cargando costo del producto…</p> }
+    @if (error()) { <p class="cost-error" role="alert">{{ error() }}</p> }
+    @if (mensaje()) { <p class="cost-success" role="status">{{ mensaje() }}</p> }
+    @if (producto(); as p) {
+      @if (!esCompras) {
+      <fieldset [disabled]="guardando()">
+        <legend>Cómo se calcula el costo</legend>
+        <label>Método <select [(ngModel)]="metodo">
+          <option value="promedio" [disabled]="!p.maneja_stock">Costo promedio por unidad</option>
+          <option value="opciones" [disabled]="!opciones.length">Costo promedio por opción o sabor</option>
+          <option value="receta">Costo por receta o porción</option>
+        </select></label>
+        @if (metodo === 'promedio') {
+          <p>Stock actual: <strong>{{ p.stock ?? 0 }}</strong>. Ingresa cuánto cuesta cada unidad del stock actual para empezar o corregir su valoración.</p>
+          <label>Costo actual por unidad (Bs) <input type="number" min="0" step="0.0001" [(ngModel)]="costoInicial" placeholder="Sin costo registrado"></label>
+        } @else if (metodo === 'receta') {
+          <p>Indica cuánto cuesta cada preparación o compra y cuántas porciones vendibles rinde. Para un costo por unidad, indica una porción.</p>
+          @for (parte of receta; track parte; let i = $index) {
+            <div class="recipe-row">
+              <label>Ingrediente o componente <input [(ngModel)]="parte.nombre" maxlength="90" placeholder="Ej. Pescado limpio"></label>
+              <label>Costo (Bs) <input type="number" [(ngModel)]="parte.costo" min="0" step="0.0001"></label>
+              <label>Porciones <input type="number" [(ngModel)]="parte.porciones" min="0.0001" step="0.0001"></label>
+              <button type="button" class="secondary" [disabled]="receta.length === 1" [attr.aria-label]="'Quitar componente ' + (i + 1)" (click)="receta.splice(i, 1)">Quitar</button>
+            </div>
+          }
+          <div class="actions"><button type="button" class="secondary" [disabled]="receta.length >= 30" (click)="agregarComponente()">+ Ingrediente</button><strong>{{ costoReceta | appCurrency }} por porción</strong></div>
+        } @else {
+          <p>Usa el costo del sabor o la variante con inventario que se elige al vender. Guarda el método para configurar sus costos.</p>
+        }
+        <div class="actions"><button type="button" (click)="guardarConfiguracion()">Guardar configuración</button></div>
+      </fieldset>
+      @if (p.metodo === 'promedio' || p.metodo === 'opciones') {
+        <p><a routerLink="/app/compras" [queryParams]="{ producto: p.id }">Registrar una compra de este producto</a></p>
+      }
+      } @else if (p.metodo !== 'promedio' && p.metodo !== 'opciones') {
+        <p>Configura el costo promedio del producto o de sus opciones para registrar una compra de inventario.</p>
+        <a [routerLink]="['/app/productos/edit', p.id]">Abrir ficha del producto</a>
+      }
+
+      @if (metodo === 'opciones' && p.metodo === metodo) {
+        <fieldset [disabled]="guardando()">
+          <legend>{{ esCompras ? 'Opción que recibiste' : 'Costo de cada opción' }}</legend>
+          <app-select label="Opción o sabor" placeholder="Selecciona una opción" [options]="opciones" [value]="opcionId" [disabled]="guardando()" (valueChange)="seleccionarOpcion($event)" />
+          @if (opcion; as o) {
+            <p>Stock actual: <strong>{{ o.stock }}</strong>.</p>
+            @if (!esCompras) {
+              <label>Costo actual por unidad (Bs) <input type="number" min="0" step="0.0001" [(ngModel)]="costoInicial"></label>
+              <div class="actions"><button type="button" [disabled]="costoInicial === null" (click)="guardarCostoOpcion()">Guardar costo de opción</button></div>
+            }
+          }
+        </fieldset>
+      }
+
+      @if (esCompras && (p.metodo === 'promedio' || (p.metodo === 'opciones' && opcion))) {
+        <fieldset [disabled]="guardando()">
+          <legend>Registrar una compra recibida</legend>
+          <p>La entrada aumenta el inventario y actualiza el costo promedio.</p>
+          @if (p.metodo === 'promedio') { <p>Stock actual <strong>{{ p.stock ?? 0 }}</strong> · Costo promedio {{ p.costo_unitario == null ? 'Sin costo registrado' : (p.costo_unitario | appCurrency) }}</p> }
+          @let stockSinCosto = p.metodo === 'opciones' ? (opcion?.stock ?? 0) > 0 && opcion?.costo_unitario == null : (p.stock ?? 0) > 0 && p.costo_unitario == null;
+          @if (stockSinCosto) { <p><a [routerLink]="['/app/productos/edit', p.id]">Registra el costo del stock actual</a> para poder ingresar la compra.</p> }
+          <div class="receipt-row">
+            <label>Unidades recibidas <input type="number" min="1" step="1" [(ngModel)]="cantidad"></label>
+            <label>Costo por unidad (Bs) <input type="number" min="0" step="0.0001" [(ngModel)]="costoCompra"></label>
+            <label>Proveedor o referencia (opcional) <input [(ngModel)]="referencia" maxlength="180"></label>
+          </div>
+          <div class="actions"><button type="button" [disabled]="stockSinCosto || !cantidad || costoCompra === null" (click)="recibirCompra()">Registrar compra</button></div>
+        </fieldset>
+      }
+    }
+  </section>
+
+  @if (esCompras) {
+  <section class="cost-card">
+    <h2>Compras recientes</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Fecha</th><th>Producto u opción</th><th>Unidades</th><th>Costo de compra</th><th>Nuevo promedio</th></tr></thead>
+      <tbody>
+        @for (compra of compras(); track compra.id) {
+          <tr><td>{{ compra.fecha | date:'dd/MM/yyyy HH:mm' }}</td><td><strong>{{ compra.nombre }}</strong><small>{{ compra.motivo }}</small></td><td>{{ compra.cantidad }}</td><td>{{ compra.costo | appCurrency }}</td><td>{{ compra.promedio | appCurrency }}</td></tr>
+        } @empty { <tr><td colspan="5">Todavía no hay compras con costo registrado.</td></tr> }
+      </tbody>
+    </table></div>
+  </section>
+  }
+</section>

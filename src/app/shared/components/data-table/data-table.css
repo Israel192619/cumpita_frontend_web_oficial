@@ -70,3 +70,17 @@ tbody tr:hover,.clickable-row:hover{background:color-mix(in srgb,var(--table-acc
   tbody tr:nth-child(even){background:color-mix(in srgb,var(--table-text) 5%,var(--table-card-bg))}
   tbody tr:hover{background:color-mix(in srgb,var(--table-accent) 8%,var(--table-card-bg))}
 }
+
+/* Botón propio: área cómoda y color de marca en ambos temas. */
+.search-control input::-webkit-search-cancel-button{display:none;-webkit-appearance:none;}
+.search-control input::-ms-clear{display:none;}
+.search-control{height:46px;padding-right:3px;}
+.search-control .search-clear{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;padding:0;border:0;border-radius:8px;background:color-mix(in srgb,#ff510b 12%,transparent);color:#ff510b;cursor:pointer;}
+.search-control .search-clear svg{width:22px;height:22px;flex:0 0 22px;stroke:currentColor;stroke-width:2.7;fill:none;stroke-linecap:round;}
+.search-control .search-clear:hover{background:color-mix(in srgb,#ff510b 22%,transparent);}
+.search-control .search-clear:focus-visible{outline:2px solid #ff510b;outline-offset:2px;}
+@media(pointer:coarse){.search-control{height:50px;}.search-control .search-clear{width:44px;height:44px;flex-basis:44px;}}
+@media (max-width: 600px) {
+  :host(.has-extra-action) .table-header { flex-wrap: wrap; }
+  :host(.has-extra-action) .header-actions { flex-wrap: wrap; max-width: 100%; }
+}

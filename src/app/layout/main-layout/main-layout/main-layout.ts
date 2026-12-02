@@ -4,10 +4,11 @@ import { Footer } from '../../../core/components/footer/footer';
 import { Header } from '../../../core/components/header/header';
 import { Sidebar } from '../../../core/components/sidebar/sidebar';
 import { ThemeService } from '../../../core/services/theme-service';
+import { AdminQuickActions } from '../../../shared/components/admin-quick-actions/admin-quick-actions';
 
 @Component({
   selector: 'app-main-layout',
-  imports: [Header, Sidebar, Footer, RouterOutlet],
+  imports: [Header, Sidebar, Footer, RouterOutlet, AdminQuickActions],
   templateUrl: './main-layout.html',
   styleUrl: './main-layout.css',
 })
