@@ -161,11 +161,14 @@ describe('Insignias personales de Servicio',()=>{
    fixture.detectChanges();
 
    const image = '/images/logros/cine/' + file + '.webp';
+   const banner = 'url("/images/logros/cine/' + file + '-banner.webp")';
    expect(component.level()).toBe(index + 1);
    expect(panel.querySelector('.material-emblem img')?.getAttribute('src')).toBe(image);
+   expect(panel.querySelector<HTMLElement>('.service-achievements')?.style.getPropertyValue('--cine-banner')).toBe(banner);
    expect(panel.querySelector('app-service-fortress-frame')?.getAttribute('data-tier')).toBe(String(15 + index));
    expect(panel.querySelector('.cine-reveal img')?.getAttribute('src')).toBe(image);
    expect(panel.querySelector('.cine-reveal')?.getAttribute('data-efecto')).toBe(effect);
+   expect(panel.querySelector<HTMLElement>('[role=status]')?.style.getPropertyValue('--cine-banner')).toBe(banner);
    expect(panel.querySelector('[role=status]')?.textContent).toContain(name);
    for (const [upcoming] of cinema.slice(index + 1)) {
     expect(panel.textContent).not.toContain(upcoming);

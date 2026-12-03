@@ -1,6 +1,8 @@
 @if(summary(); as data) {
  @if(available()) {
- <section class="service-achievements" [attr.data-level]="visualLevel()" [class.service-achievements--cine]="cine()" aria-label="Logros personales de Servicio">
+ <section class="service-achievements" [attr.data-level]="visualLevel()"
+  [class.service-achievements--cine]="cine()" [style.--cine-banner]="cine()?.banner"
+  aria-label="Logros personales de Servicio">
   @if(level()>0){<app-service-fortress-frame [level]="visualLevel()" />}
   <div class="achievement-heading"><span>PROGRESO DEL DÍA · {{dayLabel()}}</span><span class="achievement-level">Nivel {{level()}}</span></div>
   <div class="achievement-main">
@@ -123,7 +125,7 @@
   <div class="achievement-progress" role="progressbar" aria-label="Puntos para la próxima meta" [attr.aria-valuemin]="0" [attr.aria-valuemax]="next()?.cantidad || total()" [attr.aria-valuenow]="total()"><span [style.width.%]="progress()"></span></div>
   }
   @for(award of celebration() ? [celebration()!] : [];track award.key) { <aside class="achievement-celebration" role="status" aria-live="polite" [class.achievement-celebration--guantelete]="award.guantelete" [class.achievement-celebration--compass]="award.compass" [class.achievement-celebration--lightsaber]="award.lightsaber" [class.achievement-celebration--ring]="award.ring" [class.achievement-celebration--delorean]="award.delorean" [class.achievement-celebration--stormbreaker]="award.stormbreaker" [class.achievement-celebration--tempad]="award.tempad" [class.achievement-celebration--yggdrasil]="award.yggdrasil" [class.achievement-celebration--doom]="award.doom" [class.achievement-celebration--matrix]="award.matrix" [class.achievement-celebration--edison]="award.edison" [class.achievement-celebration--luna]="award.luna" [class.achievement-celebration--iss]="award.iss" [class.achievement-celebration--voyager]="award.voyager"
-    [class.achievement-celebration--cine]="award.cine">
+    [class.achievement-celebration--cine]="award.cine" [style.--cine-banner]="award.cine?.banner">
     @if (award.cine; as logro) {
      <div class="cine-reveal" [attr.data-efecto]="logro.efecto" aria-hidden="true">
       <img [src]="logro.imagen" width="288" height="288" alt="">

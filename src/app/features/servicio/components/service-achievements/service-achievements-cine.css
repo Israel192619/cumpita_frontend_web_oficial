@@ -1,67 +1,87 @@
 .service-achievements--cine {
- --cine-accent-light: #815318;
- --cine-accent-dark: #f6cc86;
- --achievement-accent: var(--cine-accent-light);
+ --achievement-accent: #ffe2a6;
+ --color-text: #fffaf1;
+ --color-text-secondary: #f3ede2;
+ --color-hover: #101320cc;
+ background:
+  linear-gradient(90deg, #090b13ed 0%, #090b13c9 45%, #090b1340 83%, #090b1370 100%),
+  #101522 var(--cine-banner) 65% center / cover no-repeat;
+ text-shadow: 0 1px 4px #000, 0 1px 12px #000;
 }
 
 .service-achievements--cine:is([data-level='17'], [data-level='18'], [data-level='22'], [data-level='23']) {
- --cine-accent-light: #235e8a;
- --cine-accent-dark: #9bddff;
+ --achievement-accent: #b9e5ff;
 }
 
 .service-achievements--cine:is([data-level='19'], [data-level='20']) {
- --cine-accent-light: #a83d22;
- --cine-accent-dark: #ffad86;
+ --achievement-accent: #ffc7a8;
 }
 
 .service-achievements--cine[data-level='21'] {
- --cine-accent-light: #28613e;
- --cine-accent-dark: #9ce8a6;
+ --achievement-accent: #b6f3ad;
 }
 
-:host-context([data-theme='dark']) .service-achievements--cine {
- --achievement-accent: var(--cine-accent-dark);
+.service-achievements--cine .material-emblem {
+ width: clamp(78px, 27vw, 108px);
+ height: clamp(78px, 24vw, 100px);
 }
 
 .cine-emblem {
+ display: block;
  width: 100%;
  height: 100%;
  object-fit: contain;
- border-radius: 12px;
- background: #0c111e;
+ filter: drop-shadow(0 3px 5px #000d);
 }
 
 .achievement-celebration--cine {
- --achievement-accent: #deaf6b;
- background: #101522;
- color: #fff3dc;
- grid-template-columns: auto minmax(0, 1fr) auto;
  display: grid;
+ justify-items: center;
+ gap: 2px;
+ width: min(420px, calc(100vw - 28px));
+ padding: 8px 20px 16px;
+ background:
+  linear-gradient(180deg, #0a0d1755, #0a0d1728 35%, #080b13ee 100%),
+  #101522 var(--cine-banner) center / cover no-repeat;
+ color: #fff9ef;
+ text-align: center;
+ text-shadow: 0 1px 5px #000, 0 1px 12px #000;
+ box-shadow: 0 12px 32px #0008;
+}
+
+.achievement-celebration--cine .celebration-copy {
+ gap: 1px;
+}
+
+.achievement-celebration--cine strong {
+ font-size: calc(17px * var(--service-text-scale, 1));
 }
 
 .achievement-celebration--cine small {
- color: #c7cfe0;
+ color: #f3ede2;
 }
 
 .achievement-celebration--cine button {
- background: #262e41;
+ position: absolute;
+ top: 10px;
+ right: 10px;
+ background: #101522e6;
  color: #fff3dc;
 }
 
 .cine-reveal {
  position: relative;
  isolation: isolate;
- width: clamp(72px, 28vw, 144px);
+ width: clamp(98px, 36vw, 136px);
  aspect-ratio: 1;
- overflow: hidden;
- border-radius: 12px;
- background: #0c111e;
 }
 
 .cine-reveal img {
  display: block;
  width: 100%;
  height: 100%;
+ object-fit: contain;
+ filter: drop-shadow(0 4px 7px #000e);
  animation: cine-appear .38s ease-out both;
 }
 

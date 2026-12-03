@@ -26,11 +26,15 @@ const LOGROS_CINE = [
  { nombre: 'El tablero de Jumanji', archivo: 'jumanji', efecto: 'energia' },
  { nombre: 'El control remoto universal', archivo: 'control', efecto: 'tiempo' },
  { nombre: 'La lámpara del Genio', archivo: 'lampara', efecto: 'humo' },
-].map((logro, index) => ({
- ...logro,
- nivel: APARIENCIAS.length + index + 1,
- imagen: '/images/logros/cine/' + logro.archivo + '.webp',
-}));
+].map((logro, index) => {
+ const base = '/images/logros/cine/' + logro.archivo;
+ return {
+  ...logro,
+  nivel: APARIENCIAS.length + index + 1,
+  imagen: base + '.webp',
+  banner: 'url("' + base + '-banner.webp")',
+ };
+});
 
 export type LogroCine = (typeof LOGROS_CINE)[number];
 
