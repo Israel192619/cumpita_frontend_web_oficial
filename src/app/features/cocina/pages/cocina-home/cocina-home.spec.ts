@@ -197,6 +197,19 @@ describe('Sincronización del monitor de Cocina', () => {
     expect(component.idsOrdenesSaliendo().has(component.claveOrden(llevar))).toBe(false);
   });
 
+  it('conserva el identificador visible al actualizar una ficha adicional por pedido', () => {
+    const component = Object.create(CocinaHome.prototype) as CocinaHome;
+    const original = { id: 9, numero_orden: 1, ficha_clave: '9-mesa', detalles: [] } as any;
+    const mesa = { ...original, sufijo_ficha: 'A' };
+    const llevar = { ...original, ficha_clave: '9-llevar', sufijo_ficha: 'B' };
+
+    expect(component.numeroVisualFicha(original)).toBe('#1');
+    expect(fusionarPedidosKds([original], [mesa, llevar], [9])
+      .map(ficha => component.numeroVisualFicha(ficha))).toEqual(['#1-A', '#1-B']);
+    expect(fusionarPedidosKds([original], [llevar], [9])
+      .map(ficha => component.numeroVisualFicha(ficha))).toEqual(['#1-B']);
+  });
+
   it('Espacio completa en Cocina también su trabajo bloqueado por Parrilla', () => {
     const component = Object.create(CocinaHome.prototype) as any;
     const pendiente = { id: 11, estado_cocina: 'pendiente', bloqueado: false };

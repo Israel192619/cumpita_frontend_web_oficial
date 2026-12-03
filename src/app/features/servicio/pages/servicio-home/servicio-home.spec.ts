@@ -69,6 +69,31 @@ describe('Asistente de Servicio', () => {
     expect(cola[0].accion).toBe('cubiertos');
   });
 
+  it('conserva los cubiertos por ficha y permite entregar la parte para llevar sin cubiertos', () => {
+    const mesa = ficha({ ficha_clave: '1-mesa', destino_entrega: 'mesa', sufijo_ficha: 'A', todo_listo: true, cubiertos_entregados: true });
+    const llevar = ficha({ ficha_clave: '1-llevar', destino_entrega: 'llevar', sufijo_ficha: 'B', tipo_orden: 'to-go', todo_listo: true,
+      detalles: [{ id: 12, cantidad: 1, producto: 'Pescado para llevar', opciones: [], listo: true, servido: true }] });
+    const entregar = vi.fn(() => of({}));
+    const component = Object.assign(Object.create(ServicioHome.prototype), {
+      misFichas: signal([mesa, llevar]), misEntregadas: signal([]),
+      todasFichas: signal([mesa, llevar]), disponibles: signal([]),
+      requerirSesion: () => ({ token: 'mesero' }), procesando: signal(null),
+      confirmacionesPendientes: signal(new Set()), entregasPendientes: new Set(),
+      registrarActualizacionLocal: vi.fn(), animarSalidaFicha: (_clave: string, terminar: () => void) => terminar(),
+      servicio: { actualizarCubiertos: () => of({}), entregar }, sesionSeleccionada: () => null,
+      toastr: { success: vi.fn() }, cargar: vi.fn(),
+    });
+
+    component.alternarCubiertos(mesa);
+    expect(component.misFichas()[0].cubiertos_entregados).toBe(false);
+    expect(component.misFichas()[1]).toBe(llevar);
+    expect(construirColaAsistenteServicio([llevar], [])[0].accion).toBe('entregar');
+
+    component.entregar(llevar);
+    expect(entregar).toHaveBeenCalledExactlyOnceWith(1, 'llevar', 'mesero');
+    expect(component.misFichas().map((item: typeof mesa) => item.ficha_clave)).toEqual(['1-mesa']);
+  });
+
   it('no selecciona toda la ficha solamente por contener una bebida inmediata', () => {
     const propia = ficha({ detalles: [{ id: 11, cantidad: 1, producto: 'Mocochinchi', categoria: 'Bebidas', opciones: [], listo: false, servido: false }] });
     const cola = construirColaAsistenteServicio([propia], [ficha({ id: 2 })]);
