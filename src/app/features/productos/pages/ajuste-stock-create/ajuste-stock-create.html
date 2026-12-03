@@ -21,6 +21,18 @@
 @if (preparado()) { <div class="quantity-card cut-card"><span class="quantity-tag">PREPARACIÓN</span><app-input-form label="Pescados ya cortados: cantidad final contada" type="number" [control]="control('stock_preparado_final')" placeholder="0"></app-input-form><small>Cantidad cortada y disponible después del ajuste. No modifica los pendientes de preparar.</small></div> }
 </div></section>
 <section class="stock-section note-section"><div class="adjustment-field"><app-input-form label="Motivo del ajuste (opcional)" [control]="control('motivo')" placeholder="Ej.: ingreso de mercadería o conteo de inventario"></app-input-form><small>Una descripción breve te ayudará a reconocer este ajuste en el historial.</small></div></section>
-<footer class="stock-footer"><span>El cambio se registrará al guardar.</span><div><button type="button" class="cancel-button" (click)="cancelar()" [disabled]="loading()">Cancelar</button><button type="submit" class="save-button" [disabled]="loading()">{{ loading() ? 'Guardando…' : 'Guardar ajuste' }} <span aria-hidden="true">→</span></button></div></footer>
+@if (conflictoStock(); as conflicto) {
+  <div class="stock-conflict" role="alert">
+    <strong>Las existencias cambiaron</strong>
+    @if (conflicto.stockAnterior !== conflicto.stockActual) {
+      <p>El stock total pasó de <b>{{ conflicto.stockAnterior }}</b> a <b>{{ conflicto.stockActual }}</b>.</p>
+    }
+    @if (conflicto.cortadosActuales !== null && conflicto.cortadosAnteriores !== conflicto.cortadosActuales) {
+      <p>Los pescados cortados pasaron de <b>{{ conflicto.cortadosAnteriores }}</b> a <b>{{ conflicto.cortadosActuales }}</b>.</p>
+    }
+    <p>Tus cantidades siguen en el formulario. Revísalas y guarda el ajuste cuando estén correctas.</p>
+  </div>
+}
+<footer class="stock-footer"><span>El cambio se registrará al guardar.</span><div><button type="button" class="cancel-button" (click)="cancelar()" [disabled]="loading()">Cancelar</button><button type="submit" class="save-button" [disabled]="loading()">{{ loading() ? 'Guardando…' : (conflictoStock() ? 'Guardar ajuste revisado' : 'Guardar ajuste') }} <span aria-hidden="true">→</span></button></div></footer>
 </form></section><app-error-message [message]="error()"></app-error-message>
 

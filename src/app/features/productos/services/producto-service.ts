@@ -7,6 +7,17 @@ import { Producto, CreateProducto, UpdateProducto } from '../../../core/models/p
 import { resolveProductoAssetUrls } from '../../../core/utils/asset-url';
 
 export type TipoAjusteStock = 'ENTRADA' | 'SALIDA' | 'CORRECCION';
+export interface CrearAjusteStock {
+  producto_id?: number;
+  modificador_opcion_id?: number;
+  tipo: TipoAjusteStock;
+  cantidad: number;
+  motivo: string;
+  stock_esperado?: number;
+  stock_preparado_final?: number;
+  stock_preparado_esperado?: number;
+}
+
 export interface ItemAjusteStockMasivo {
   elemento: 'producto' | 'opcion';
   id: number;
@@ -85,7 +96,7 @@ export class ProductoService {
       .pipe(map(response => response.ajustes ?? []));
   }
 
-  crearAjusteStock(data: { producto_id?: number; modificador_opcion_id?: number; tipo: TipoAjusteStock; cantidad: number; motivo: string }): Observable<AjusteStock> {
+  crearAjusteStock(data: CrearAjusteStock): Observable<AjusteStock> {
     return this.http.post<{ ajuste: AjusteStock }>(`${this.apiUrl}/ajustes-stock`, data)
       .pipe(map(response => response.ajuste));
   }
