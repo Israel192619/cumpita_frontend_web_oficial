@@ -1,17 +1,26 @@
 .service-achievements--cine {
- --achievement-accent: light-dark(#815318, #f6cc86);
+ --cine-accent-light: #815318;
+ --cine-accent-dark: #f6cc86;
+ --achievement-accent: var(--cine-accent-light);
 }
 
 .service-achievements--cine:is([data-level='17'], [data-level='18'], [data-level='22'], [data-level='23']) {
- --achievement-accent: light-dark(#235e8a, #9bddff);
+ --cine-accent-light: #235e8a;
+ --cine-accent-dark: #9bddff;
 }
 
 .service-achievements--cine:is([data-level='19'], [data-level='20']) {
- --achievement-accent: light-dark(#a83d22, #ffad86);
+ --cine-accent-light: #a83d22;
+ --cine-accent-dark: #ffad86;
 }
 
 .service-achievements--cine[data-level='21'] {
- --achievement-accent: light-dark(#28613e, #9ce8a6);
+ --cine-accent-light: #28613e;
+ --cine-accent-dark: #9ce8a6;
+}
+
+:host-context([data-theme='dark']) .service-achievements--cine {
+ --achievement-accent: var(--cine-accent-dark);
 }
 
 .cine-emblem {
