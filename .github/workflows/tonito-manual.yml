@@ -84,7 +84,7 @@ jobs:
           cache: npm
       - name: Instalar y compilar Angular
         run: |
-          npm ci
+          npx --yes npm@11.6.2 ci
           npm run build -- --configuration production --output-path build/frontend
       - name: Preparar paquete sin configuración privada
         run: node .github/scripts/package-release.mjs frontend

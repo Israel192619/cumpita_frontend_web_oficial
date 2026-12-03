@@ -24,6 +24,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
     <span class="time-seal time-west"></span>
     <span class="time-seal time-east"></span>
    </span>
+  } @else if (level() > 14) {
+   <span class="cine-frame"></span>
   } @else if (level() > 0) {
    <span class="fortress-edge"></span><span class="fortress-rivets"></span>
    <span class="fortress-corner top-left"></span><span class="fortress-corner top-right"></span>
