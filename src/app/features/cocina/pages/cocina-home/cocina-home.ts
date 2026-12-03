@@ -384,6 +384,9 @@ export class CocinaHome implements OnInit, OnDestroy {
   });
 
   claveOrden(orden: KdsOrden): string { return orden.ficha_clave ?? String(orden.id); }
+  numeroVisualFicha(orden: KdsOrden): string {
+    return `#${orden.numero_orden || orden.id}${orden.sufijo_ficha ? '-' + orden.sufijo_ficha : ''}`;
+  }
 
   prioridadAsistente(ordenId: number): number {
     return this.prioridadesAsistente().get(ordenId)?.prioridad ?? 0;
@@ -491,7 +494,7 @@ export class CocinaHome implements OnInit, OnDestroy {
         const coincideDetalleActivo = orden.detalles.some((detalle) => {
           const categoriaDetalle = detalle.producto.categoria?.nombre || 'Sin categoría';
           const coincideCategoria = categoria === 'todos' || categoriaDetalle === categoria;
-          const contenido = `${orden.cliente?.nombre || ''} ${orden.numero_orden} ${detalle.producto.nombre}`.toLowerCase();
+          const contenido = `${orden.cliente?.nombre || ''} ${this.numeroVisualFicha(orden)} ${detalle.producto.nombre}`.toLowerCase();
           return !this.esDetalleCompletado(detalle) && coincideCategoria && (!texto || contenido.includes(texto));
         });
         return coincideDetalleActivo || this.tieneCambiosRecientes(orden) || orden.estado === 'cancelado';
@@ -507,7 +510,7 @@ export class CocinaHome implements OnInit, OnDestroy {
       const detallesEnCategoria = orden.detalles.filter((detalle) =>
         categoria === 'todos' || (detalle.producto.categoria?.nombre || 'Sin categoría') === categoria
       );
-      const contenido = `${orden.cliente?.nombre || ''} ${orden.numero_orden} ${orden.detalles.map((detalle) => detalle.producto.nombre).join(' ')}`.toLowerCase();
+      const contenido = `${orden.cliente?.nombre || ''} ${this.numeroVisualFicha(orden)} ${orden.detalles.map((detalle) => detalle.producto.nombre).join(' ')}`.toLowerCase();
       return detallesEnCategoria.length > 0
         && orden.detalles.every((detalle) => this.esDetalleCompletado(detalle))
         && (!texto || contenido.includes(texto));
@@ -519,7 +522,7 @@ export class CocinaHome implements OnInit, OnDestroy {
     const texto = this.busqueda().trim().toLowerCase();
     return this.preordenesProgramadas().filter(orden => orden.detalles.some(detalle => {
       const categoriaDetalle = detalle.producto.categoria?.nombre || 'Sin categoría';
-      const contenido = `${orden.cliente?.nombre || ''} ${orden.numero_orden} ${detalle.producto.nombre}`.toLowerCase();
+      const contenido = `${orden.cliente?.nombre || ''} ${this.numeroVisualFicha(orden)} ${detalle.producto.nombre}`.toLowerCase();
       return (categoria === 'todos' || categoriaDetalle === categoria) && (!texto || contenido.includes(texto));
     }));
   });

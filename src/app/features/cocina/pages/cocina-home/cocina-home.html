@@ -70,7 +70,7 @@
           </select>
           <input type="date" [value]="fechaSeleccionada()" (change)="onFechaChange($event)" aria-label="Fecha de pedidos">
         </div>
-        <input type="search" placeholder="Buscar cliente o producto" [value]="busqueda()" (input)="onBusquedaChange($event)">
+        <input type="search" placeholder="Buscar ficha, cliente o producto" [value]="busqueda()" (input)="onBusquedaChange($event)">
         <button type="button" class="kds-mobile-filter-toggle" [attr.aria-expanded]="mobileFiltersOpen()" (click)="toggleMobileFilters()">
           {{ mobileFiltersOpen() ? 'Ocultar filtros' : 'Filtros · fecha y categoría' }}
         </button>
@@ -141,7 +141,7 @@
   <button *ngIf="estacionActual()?.codigo === 'PARRILLA' && objetivoSeleccionadoId() === (objetivoTeclado() ? claveOrden(objetivoTeclado()!) : null) && objetivoTeclado() as objetivo" type="button" class="keyboard-finish-bar keyboard-finish-bar--grill" [class.is-holding]="objetivoConfirmacionRapidaId() === claveOrden(objetivo)" [disabled]="!!operacionMasivaActualizando()"
     (pointerdown)="$event.preventDefault(); iniciarConfirmacionRapida(objetivo)" (pointerup)="cancelarConfirmacionRapida()" (pointercancel)="cancelarConfirmacionRapida()" (pointerleave)="cancelarConfirmacionRapida()">
     <span class="keyboard-finish-bar__key"><span class="keyboard-key-desktop">MANTÉN ESPACIO</span><span class="keyboard-key-mobile">MANTÉN</span></span>
-    <span><b>{{ objetivoConfirmacionRapidaId() === claveOrden(objetivo) ? 'Sigue presionando' : 'Terminar ficha' }} #{{ objetivo.numero_orden || objetivo.id }}{{ objetivo.sufijo_ficha ? '-' + objetivo.sufijo_ficha : '' }}</b><small>Mantén pulsado para confirmar</small></span>
+    <span><b>{{ objetivoConfirmacionRapidaId() === claveOrden(objetivo) ? 'Sigue presionando' : 'Terminar ficha' }} {{ numeroVisualFicha(objetivo) }}</b><small>Mantén pulsado para confirmar</small></span>
 
   </button>
 
@@ -236,7 +236,7 @@
         <button type="button" class="served-summary" (click)="toggleFichaServida(orden)"
           [attr.aria-expanded]="fichasServidasAbiertas().has(claveOrden(orden))" [attr.aria-controls]="'served-products-' + claveOrden(orden)">
           <span class="served-summary__status">✓ Servido · pendiente de entrega</span>
-          <span class="served-summary__identity"><b>#{{ orden.numero_orden || orden.id }}{{ orden.sufijo_ficha ? '-' + orden.sufijo_ficha : '' }}</b><strong>{{ orden.cliente?.nombre || 'Cliente sin nombre' }}</strong><span class="served-summary__chevron" aria-hidden="true">{{ fichasServidasAbiertas().has(claveOrden(orden)) ? '−' : '+' }}</span></span>
+          <span class="served-summary__identity"><b>{{ numeroVisualFicha(orden) }}</b><strong>{{ orden.cliente?.nombre || 'Cliente sin nombre' }}</strong><span class="served-summary__chevron" aria-hidden="true">{{ fichasServidasAbiertas().has(claveOrden(orden)) ? '−' : '+' }}</span></span>
           <span class="served-summary__meta"><span>{{ etiquetaTipoOrden(orden) }}</span><span>Mesero: <b>{{ orden.mesero?.name || 'Sin asignar' }}</b></span></span>
         </button>
         @if (fichasServidasAbiertas().has(claveOrden(orden))) {
@@ -270,7 +270,7 @@
       </header>
 
       <div class="ticket-meta" [class.ticket-meta--inactive]="esPreordenProgramada(orden)">
-        <strong>#{{ orden.numero_orden || orden.id }}<ng-container *ngIf="orden.sufijo_ficha">-{{ orden.sufijo_ficha }}</ng-container></strong>
+        <strong>{{ numeroVisualFicha(orden) }}</strong>
         <span>{{ etiquetaTipoOrden(orden) }}</span>
         <span *ngIf="orden.es_mixta" class="ticket-preorder-badge">PEDIDO MIXTO</span>
         <span *ngIf="orden.tipo_flujo === 'preorden'" class="ticket-preorder-badge">Preorden</span>

@@ -69,6 +69,14 @@ export interface OfertaAsistenteMesero {
   detalle?: ServicioDetalle;
 }
 
+function esFichaDeMesa(ficha: ServicioFicha): boolean {
+  return ficha.destino_entrega ? ficha.destino_entrega === 'mesa' : ficha.tipo_orden === 'dine-in';
+}
+
+function faltanCubiertos(ficha: ServicioFicha): boolean {
+  return esFichaDeMesa(ficha) && !ficha.cubiertos_entregados;
+}
+
 export function construirColaAsistenteServicio(
   misFichas: ServicioFicha[],
   disponibles: ServicioFicha[],
@@ -86,10 +94,11 @@ export function construirColaAsistenteServicio(
   };
   const propias = vigentes(misFichas).flatMap<TareaAsistenteServicio>(ficha => {
     const { puntos } = extras(ficha);
-    if (ficha.todo_listo && ficha.cubiertos_entregados && !ficha.detalles.some(detalle => !!detalle.llevando_por_id)) {
-      return [{ ficha, accion: 'entregar', titulo: 'LLEVAR PEDIDO COMPLETO', motivo: 'Todos los productos y cubiertos están listos.', prioridad: 1, puntaje: puntos + 100 }];
+    if (ficha.todo_listo && !faltanCubiertos(ficha) && !ficha.detalles.some(detalle => !!detalle.llevando_por_id)) {
+      const motivo = esFichaDeMesa(ficha) ? 'Todos los productos y cubiertos están listos.' : 'Todos los productos están listos.';
+      return [{ ficha, accion: 'entregar', titulo: 'LLEVAR PEDIDO COMPLETO', motivo, prioridad: 1, puntaje: puntos + 100 }];
     }
-    if (ficha.todo_listo && !ficha.cubiertos_entregados) {
+    if (ficha.todo_listo && faltanCubiertos(ficha)) {
       return [{ ficha, accion: 'cubiertos', titulo: 'Llevar cubiertos', motivo: 'La comida está lista; faltan los cubiertos para entregar.', prioridad: 2, puntaje: puntos + 100 }];
     }
     return [{
@@ -1769,13 +1778,17 @@ export class ServicioHome implements OnInit, OnDestroy {
     });
   }
 
+  readonly esFichaDeMesa = esFichaDeMesa;
+  readonly faltanCubiertos = faltanCubiertos;
+
   alternarCubiertos(ficha: ServicioFicha): void {
     const sesion = this.requerirSesion();
-    if (!sesion || this.procesando() === `cubiertos-${ficha.id}`) return;
+    if (!sesion || !esFichaDeMesa(ficha) || this.procesando() === `cubiertos-${ficha.id}`) return;
     const anterior = !!ficha.cubiertos_entregados;
     const siguiente = !anterior;
+    const clave = this.claveFicha(ficha);
     this.registrarActualizacionLocal(ficha.id);
-    this.actualizarCubiertosLocal(ficha.id, siguiente);
+    this.actualizarCubiertosLocal(clave, siguiente);
     this.procesando.set(`cubiertos-${ficha.id}`);
     this.servicio.actualizarCubiertos(ficha.id, siguiente, sesion.token).subscribe({
       next: () => {
@@ -1785,7 +1798,7 @@ export class ServicioHome implements OnInit, OnDestroy {
       },
       error: error => {
         this.descartarActualizacionLocal(ficha.id);
-        this.actualizarCubiertosLocal(ficha.id, anterior);
+        this.actualizarCubiertosLocal(clave, anterior);
         this.procesando.set(null);
         this.toastr.warning(error?.error?.message || 'No se pudo actualizar el estado de los cubiertos.');
         this.cargar(false);
@@ -1981,7 +1994,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     const sesion = this.requerirSesion();
     const clave = this.claveFicha(ficha);
     if (this.entregasPendientes.has(clave) || ficha.detalles.some(detalle => this.confirmacionesPendientes().has(detalle.id))) return;
-    if (!sesion || !ficha.todo_listo || !ficha.cubiertos_entregados || this.tieneProductosEnCamino(ficha) || this.procesando() === `entregar-${ficha.id}`) return;
+    if (!sesion || !ficha.todo_listo || faltanCubiertos(ficha) || this.tieneProductosEnCamino(ficha) || this.procesando() === `entregar-${ficha.id}`) return;
     const entregada: ServicioFicha = { ...ficha, entregada_en: new Date().toISOString() };
     this.entregasPendientes.add(clave);
     this.registrarActualizacionLocal(ficha.id);
@@ -1993,7 +2006,7 @@ export class ServicioHome implements OnInit, OnDestroy {
         this.todasFichas.update(fichas => fichas.filter(item => this.claveFicha(item) !== clave));
         this.misEntregadas.update(fichas => fichas.some(item => this.claveFicha(item) === clave) ? fichas : [entregada, ...fichas]);
         this.procesando.set(null);
-        this.toastr.success(`Ficha #${ficha.numero_orden} entregada.`);
+        this.toastr.success(`Ficha ${this.numeroVisualFicha(ficha)} entregada.`);
         this.cargar(false);
       }),
       error: error => {
@@ -2138,7 +2151,7 @@ export class ServicioHome implements OnInit, OnDestroy {
         this.todasFichas.update(fichas => fichas.filter(item => this.claveFicha(item) !== clave));
         this.misEntregadas.update(fichas => fichas.some(item => this.claveFicha(item) === clave) ? fichas : [entregada, ...fichas]);
         this.procesando.set(null);
-        this.toastr.success(`Ficha #${ficha.numero_orden}: productos, cubiertos y entrega confirmados.`);
+        this.toastr.success(`Ficha ${this.numeroVisualFicha(ficha)} entregada.`);
         this.cargar(false);
       }),
       error: error => {
@@ -2587,9 +2600,9 @@ export class ServicioHome implements OnInit, OnDestroy {
     if (sesion) this.guardarTableroSesion(sesion);
   }
 
-  private actualizarCubiertosLocal(ordenId: number, entregados: boolean): void {
+  private actualizarCubiertosLocal(clave: string, entregados: boolean): void {
     const actualizar = (fichas: ServicioFicha[]): ServicioFicha[] => fichas.map(ficha =>
-      ficha.id === ordenId ? { ...ficha, cubiertos_entregados: entregados } : ficha);
+      this.claveFicha(ficha) === clave ? { ...ficha, cubiertos_entregados: entregados } : ficha);
     this.misFichas.update(actualizar);
     this.misEntregadas.update(actualizar);
     this.todasFichas.update(actualizar);
