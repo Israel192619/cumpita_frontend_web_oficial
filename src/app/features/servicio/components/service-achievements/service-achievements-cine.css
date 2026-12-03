@@ -1,0 +1,122 @@
+.service-achievements--cine {
+ --achievement-accent: light-dark(#815318, #f6cc86);
+}
+
+.service-achievements--cine:is([data-level='17'], [data-level='18'], [data-level='22'], [data-level='23']) {
+ --achievement-accent: light-dark(#235e8a, #9bddff);
+}
+
+.service-achievements--cine:is([data-level='19'], [data-level='20']) {
+ --achievement-accent: light-dark(#a83d22, #ffad86);
+}
+
+.service-achievements--cine[data-level='21'] {
+ --achievement-accent: light-dark(#28613e, #9ce8a6);
+}
+
+.cine-emblem {
+ width: 100%;
+ height: 100%;
+ object-fit: contain;
+ border-radius: 12px;
+ background: #0c111e;
+}
+
+.achievement-celebration--cine {
+ --achievement-accent: #deaf6b;
+ background: #101522;
+ color: #fff3dc;
+ grid-template-columns: auto minmax(0, 1fr) auto;
+ display: grid;
+}
+
+.achievement-celebration--cine small {
+ color: #c7cfe0;
+}
+
+.achievement-celebration--cine button {
+ background: #262e41;
+ color: #fff3dc;
+}
+
+.cine-reveal {
+ position: relative;
+ isolation: isolate;
+ width: clamp(72px, 28vw, 144px);
+ aspect-ratio: 1;
+ overflow: hidden;
+ border-radius: 12px;
+ background: #0c111e;
+}
+
+.cine-reveal img {
+ display: block;
+ width: 100%;
+ height: 100%;
+ animation: cine-appear .38s ease-out both;
+}
+
+.cine-reveal__effect {
+ position: absolute;
+ inset: 0;
+ pointer-events: none;
+}
+
+.cine-reveal[data-efecto='vuelo'] img { animation: cine-flight .65s ease-out both; }
+.cine-reveal[data-efecto='velo'] img { animation: cine-appear .8s ease-out both; }
+
+.cine-reveal[data-efecto='destello'] .cine-reveal__effect {
+ background: radial-gradient(ellipse at 50% 17%, #ffb6a06e, transparent 62%);
+ animation: cine-light .6s ease-out both;
+}
+
+.cine-reveal[data-efecto='energia'] .cine-reveal__effect {
+ background: radial-gradient(ellipse at 50% 64%, #ffb36e65, transparent 68%);
+ animation: cine-light .85s ease-out both;
+}
+
+.cine-reveal[data-efecto='tiempo'] .cine-reveal__effect {
+ border: 2px solid #72dfff;
+ border-radius: 50%;
+ inset: 14%;
+ animation: cine-ring 1s ease-out both;
+}
+
+.cine-reveal[data-efecto='humo'] img { animation: cine-appear 1.05s ease-out both; }
+.cine-reveal[data-efecto='humo'] .cine-reveal__effect {
+ background: radial-gradient(ellipse at 68% 29%, #83ecff80, #2374e760 24%, transparent 68%);
+ mix-blend-mode: screen;
+ animation: cine-smoke 1.65s ease-out both;
+}
+
+@keyframes cine-appear {
+ from { opacity: 0; transform: scale(.92); }
+ to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes cine-flight {
+ from { opacity: 0; transform: translate(-15%, 15%); }
+ to { opacity: 1; transform: translate(0); }
+}
+
+@keyframes cine-light {
+ from { opacity: .65; }
+ to { opacity: 0; }
+}
+
+@keyframes cine-ring {
+ from { opacity: .75; transform: scale(.35); }
+ to { opacity: 0; transform: scale(1.4); }
+}
+
+@keyframes cine-smoke {
+ 0% { opacity: 0; transform: translate(-6%, 24%) scale(.5); }
+ 38% { opacity: .8; }
+ 100% { opacity: 0; transform: translate(5%, -13%) scale(1.3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+ .cine-reveal[data-efecto] img,
+ .cine-reveal[data-efecto] .cine-reveal__effect { animation: none; }
+ .cine-reveal__effect { display: none; }
+}

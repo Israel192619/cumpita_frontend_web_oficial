@@ -1,4 +1,4 @@
-import { nivelVisualLogro } from './service-achievement-appearance';
+import { aparienciaLogroCine, nivelVisualLogro, type LogroCine } from './service-achievement-appearance';
 import { ServiceFortressFrame } from '../service-fortress-frame/service-fortress-frame';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { ServicioLogrosResumen } from '../../services/servicio-service';
@@ -7,7 +7,7 @@ import { ThemeService } from '../../../../core/services/theme-service';
 
 @Component({
  selector: 'app-service-achievements', imports: [ServiceFortressFrame], changeDetection: ChangeDetectionStrategy.OnPush,
- templateUrl: './service-achievements.html', styleUrls: ['./service-achievements.css', './service-achievements-space.css']
+ templateUrl: './service-achievements.html', styleUrls: ['./service-achievements.css', './service-achievements-space.css', './service-achievements-cine.css']
 })
 export class ServiceAchievements {
  readonly summary = input<ServicioLogrosResumen | null>(null);
@@ -21,11 +21,12 @@ export class ServiceAchievements {
  readonly level = computed(() => this.goals().filter(g => this.total() >= g.cantidad).length);
  readonly current = computed<ServicioLogrosResumen['metas'][number] | undefined>(() => this.goals()[this.level()-1]);
  readonly visualLevel = computed(() => nivelVisualLogro(this.current()));
+ readonly cine = computed(() => aparienciaLogroCine(this.current()));
  readonly material = computed(() => this.current()?.nombre ?? '');
  readonly next = computed<ServicioLogrosResumen['metas'][number] | undefined>(() => this.goals()[this.level()]);
  readonly progress = computed(() => this.next() ? Math.min(100, this.total()/this.next()!.cantidad*100) : 100);
  readonly dayLabel = computed(() => this.summary()?.fecha.split('-').reverse().join('/') || '');
- readonly celebration = signal<{ key: string; name: string; cantidad: number; guantelete: boolean; compass: boolean; lightsaber: boolean; ring: boolean; delorean: boolean; stormbreaker: boolean; tempad: boolean; yggdrasil: boolean; doom: boolean; matrix: boolean; edison: boolean; luna: boolean; iss: boolean; voyager: boolean; message: string } | null>(null);
+ readonly celebration = signal<{ key: string; name: string; cantidad: number; guantelete: boolean; compass: boolean; lightsaber: boolean; ring: boolean; delorean: boolean; stormbreaker: boolean; tempad: boolean; yggdrasil: boolean; doom: boolean; matrix: boolean; edison: boolean; luna: boolean; iss: boolean; voyager: boolean; cine?: LogroCine; message: string } | null>(null);
  private readonly destroy = inject(DestroyRef);
  private readonly themeService = inject(ThemeService);
  private readonly storageKey = 'servicio_logros_avisados_v2';
@@ -65,7 +66,7 @@ export class ServiceAchievements {
   if(level>known && this.current()) {
    this.dismissCelebration();
    const goal=this.current()!, appearance=this.visualLevel();
-   this.celebration.set({key:key+':'+level,name:goal.nombre,cantidad:goal.cantidad,guantelete:appearance===6,compass:appearance===1,lightsaber:appearance===2,ring:appearance===3,delorean:appearance===4,stormbreaker:appearance===5,tempad:appearance===7,yggdrasil:appearance===8,doom:appearance===9,matrix:appearance===10,edison:appearance===11,luna:appearance===12,iss:appearance===13,voyager:appearance===14,message:appearance===12?'¡Un gran salto: llegaste a la Luna!':appearance===13?'¡Alcanzaste la Estación Espacial Internacional!':appearance===14?'¡Alcanzaste Voyager 1!':appearance===10?'¡Alcanzaste las Pastillas Roja y Azul!':'¡Alcanzaste '+(appearance===5?'':(appearance===1 || appearance===9 || appearance===11)?'la ':'el ')+this.material()+'!'});
+   this.celebration.set({key:key+':'+level,name:goal.nombre,cantidad:goal.cantidad,guantelete:appearance===6,compass:appearance===1,lightsaber:appearance===2,ring:appearance===3,delorean:appearance===4,stormbreaker:appearance===5,tempad:appearance===7,yggdrasil:appearance===8,doom:appearance===9,matrix:appearance===10,edison:appearance===11,luna:appearance===12,iss:appearance===13,voyager:appearance===14,cine:this.cine(),message:appearance===12?'¡Un gran salto: llegaste a la Luna!':appearance===13?'¡Alcanzaste la Estación Espacial Internacional!':appearance===14?'¡Alcanzaste Voyager 1!':appearance===10?'¡Alcanzaste las Pastillas Roja y Azul!':'¡Alcanzaste '+(appearance===5?'':(appearance===1 || appearance===9 || appearance===11)?'la ':'el ')+this.material()+'!'});
    this.timer=setTimeout(()=>{this.timer=undefined;this.celebration.set(null);},2800);
   }
   if(!(key in seen) || level>known) {

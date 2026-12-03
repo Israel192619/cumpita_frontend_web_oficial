@@ -134,4 +134,47 @@ describe('Insignias personales de Servicio',()=>{
   expect(component.level()).toBe(1);expect(component.visualLevel()).toBe(6);expect(component.celebration()?.guantelete).toBe(true);expect(component.celebration()?.compass).toBe(false);expect(component.total()).toBe(5);expect(component.next()?.cantidad).toBe(10);
   vi.advanceTimersByTime(2800);expect(component.celebration()).toBeNull();fixture.detectChanges();expect(component.celebration()).toBeNull();
  });
+
+ it('revela los nueve logros de cine con su imagen y su nivel sin revelar las metas futuras', () => {
+  vi.setSystemTime(new Date('2026-12-04T16:00:00Z'));
+  const cinema = [
+   ['Wilson', 'wilson', 'suave'],
+   ['El boleto dorado', 'boleto', 'suave'],
+   ['La bicicleta voladora', 'bicicleta', 'vuelo'],
+   ['La capa de invisibilidad', 'capa', 'velo'],
+   ['El neuralizador', 'neuralizador', 'destello'],
+   ['La mochila de protones', 'protones', 'energia'],
+   ['El tablero de Jumanji', 'jumanji', 'energia'],
+   ['El control remoto universal', 'control', 'tiempo'],
+   ['La lámpara del Genio', 'lampara', 'humo'],
+  ];
+  const metas = cinema.map(([nombre], index) => ({ nombre, cantidad: (index + 1) * 5 }));
+  const fixture = TestBed.createComponent(ServiceAchievements);
+  const component = fixture.componentInstance;
+  const panel: HTMLElement = fixture.nativeElement;
+
+  for (const [index, [name, file, effect]] of cinema.entries()) {
+   fixture.componentRef.setInput('summary', {
+    usuario_id: 1, fecha: '2026-12-04', es_historial: false,
+    fichas_cerradas: (index + 1) * 5, metas,
+   });
+   fixture.detectChanges();
+
+   const image = '/images/logros/cine/' + file + '.webp';
+   expect(component.level()).toBe(index + 1);
+   expect(panel.querySelector('.material-emblem img')?.getAttribute('src')).toBe(image);
+   expect(panel.querySelector('app-service-fortress-frame')?.getAttribute('data-tier')).toBe(String(15 + index));
+   expect(panel.querySelector('.cine-reveal img')?.getAttribute('src')).toBe(image);
+   expect(panel.querySelector('.cine-reveal')?.getAttribute('data-efecto')).toBe(effect);
+   expect(panel.querySelector('[role=status]')?.textContent).toContain(name);
+   for (const [upcoming] of cinema.slice(index + 1)) {
+    expect(panel.textContent).not.toContain(upcoming);
+   }
+  }
+
+  expect(component.next()).toBeUndefined();
+  component.dismissCelebration();
+  fixture.detectChanges();
+  expect(panel.querySelector('[role=status]')).toBeNull();
+ });
 });
