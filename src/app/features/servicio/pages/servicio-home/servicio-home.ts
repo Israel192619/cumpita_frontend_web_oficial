@@ -1402,6 +1402,10 @@ export class ServicioHome implements OnInit, OnDestroy {
   cargar(mostrarCarga = true): void {
     this.cancelarRecargaTablero();
     if (this.cerrandoSesion || (!this.sesionSeleccionada() && this.esAccesoPrincipal())) return;
+    if (this.fichasSaliendo().size) {
+      this.programarRecargaTablero();
+      return;
+    }
     if (mostrarCarga) this.loading.set(true);
     const sesion = this.sesionSeleccionada();
     this.cargaSub?.unsubscribe();
@@ -2611,7 +2615,10 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   private animarSalidaFicha(ordenId: number | string, finalizar: () => void): void {
     if (this.fichasSaliendo().has(ordenId)) return;
+    // Una consulta iniciada antes de cerrar la ficha puede devolverla como pendiente.
+    this.cargaSub?.unsubscribe();
     this.fichasSaliendo.update(actuales => new Set(actuales).add(ordenId));
+    this.programarRecargaTablero();
     const temporizador = setTimeout(() => {
       finalizar();
       this.fichasSaliendo.update(actuales => {

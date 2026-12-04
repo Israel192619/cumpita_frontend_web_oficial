@@ -558,6 +558,26 @@
   box-shadow: none;
 }
 
+.kds-ticket.kds-ticket--ready-attention {
+  border: 6px solid #00ddff !important;
+  background: color-mix(in srgb, #00ddff 7%, var(--color-surface));
+  box-shadow: 0 0 10px rgb(0 221 255 / .9), 0 0 28px rgb(0 221 255 / .6) !important;
+}
+
+.kds-ticket--cocina-confirmando {
+  outline: 4px solid #0077d8;
+  outline-offset: 2px;
+}
+
+.ticket-ready-attention {
+  padding: .45rem .8rem;
+  background: #073b54;
+  color: #86f1ff;
+  text-align: center;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
 .ticket-item--ready-attention {
   border: 0;
   background: color-mix(in srgb, var(--color-success) 9%, var(--color-surface));

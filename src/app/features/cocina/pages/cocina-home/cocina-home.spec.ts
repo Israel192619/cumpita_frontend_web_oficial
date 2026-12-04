@@ -93,6 +93,25 @@ describe('Asistente de Cocina y Parrilla', () => {
     expect([normal, llegada].sort(compararLlegadaKds).map(item => item.id)).toEqual([2, 1]);
   });
 
+  it('resalta la ficha desde que Parrilla libera una guarnición hasta que Cocina la sirve', () => {
+    const component = Object.create(CocinaHome.prototype) as CocinaHome;
+    Object.assign(component, {
+      estacionActual: () => ({ id: 1, codigo: 'COCINA' }),
+      verServidos: () => false,
+    });
+    const ficha = orden(12, '2026-09-25T11:00:00');
+    const pescado = ficha.detalles[0];
+    pescado.bloqueado = true;
+    ficha.detalles.push({ ...pescado, id: pescado.id + 1 });
+
+    expect(component.requiereAtencionDeCocina(ficha)).toBe(false);
+    pescado.bloqueado = false;
+    pescado.listo_para_atender = true;
+    expect(component.requiereAtencionDeCocina(ficha)).toBe(true);
+    pescado.estado_cocina = 'servido';
+    expect(component.requiereAtencionDeCocina(ficha)).toBe(false);
+  });
+
   it('mantiene la ficha en la cola prevista mientras espera Parrilla', () => {
     const mixta = orden(1, '2026-09-25T11:00:00');
     mixta.detalles = [
@@ -313,7 +332,7 @@ describe('Sincronización del monitor de Cocina', () => {
     expect(component.marcarServido).toHaveBeenCalledWith(sopa, true, true);
   });
 
-  it('ignora Espacio al escribir y exige mantenerlo durante 600 ms', () => {
+  it('en Cocina exige elegir con clic y mantener Espacio durante 600 ms', () => {
     vi.useFakeTimers();
     try {
       const component = Object.create(CocinaHome.prototype) as any;
@@ -341,11 +360,18 @@ describe('Sincronización del monitor de Cocina', () => {
 
       component.completarConBarraEspaciadora(evento('INPUT'));
       component.completarConBarraEspaciadora(evento('BODY'));
+      expect(component.objetivoConfirmacionRapidaId()).toBeNull();
+      component.seleccionarObjetivoDesdeTarjeta(orden, { target: null } as unknown as Event);
+      component.completarConBarraEspaciadora(evento('INPUT'));
+      expect(component.objetivoConfirmacionRapidaId()).toBeNull();
+      component.completarConBarraEspaciadora(evento('BODY'));
+      expect(component.objetivoConfirmacionRapidaId()).toBe('1');
       vi.advanceTimersByTime(300);
       expect(component.completarFichaConTeclado).not.toHaveBeenCalled();
       component.soltarBarraEspaciadora(evento('BODY'));
       vi.advanceTimersByTime(400);
       expect(component.completarFichaConTeclado).not.toHaveBeenCalled();
+      expect(component.objetivoConfirmacionRapidaId()).toBeNull();
 
       component.completarConBarraEspaciadora(evento('BODY'));
       component.completarConBarraEspaciadora(evento('BODY', true));
@@ -592,14 +618,15 @@ describe('Sincronización del monitor de Cocina', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('acepta respuestas lentas sin acumular sondeos y anima la ficha completada', () => {
+  it('acepta respuestas lentas sin acumular sondeos ni reabrir una ficha completada', () => {
     const component = Object.create(CocinaHome.prototype) as any;
-    const respuesta = new Subject<any>();
+    const consultasPendientes = [new Subject<any>(), new Subject<any>()];
     let consultas = 0;
     const salidas: number[] = [];
     const orden = { id: 12, detalles: [{ id: 421, estado_cocina: 'pendiente' }] };
     component.subscriptions = [];
     component.ordenes = signal([orden]);
+    component.detallesActualizando = signal(new Set());
     component.ordenesVisibles = () => component.ordenes().filter((o: any) => o.detalles.some((d: any) => d.estado_cocina !== 'servido'));
     component.ordenesTablero = () => component.ordenesVisibles();
     component.verServidos = signal(false);
@@ -616,16 +643,25 @@ describe('Sincronización del monitor de Cocina', () => {
     component.tieneCambiosRecientes = () => false;
     component.iniciarSesionKds = () => {};
     component.animarSalidaOrden = (o: any) => salidas.push(o.id);
-    component.cocinaService = { obtenerPedidos: () => { consultas++; return respuesta; } };
+    component.cocinaService = { obtenerPedidos: () => consultasPendientes[consultas++] };
     component.cargarPedidos(false);
     component.cargarPedidos(false);
     component.cargarPedidos(false);
     expect(consultas).toBe(1);
-    respuesta.next({ estacion: { id: 2, codigo: 'COCINA' }, ordenes: [{ ...orden, detalles: [{ id: 421, estado_cocina: 'servido' }] }] });
+    const estacion = { id: 2, codigo: 'COCINA' };
+    consultasPendientes[0].next({ estacion, ordenes: [{ ...orden, detalles: [{ id: 421, estado_cocina: 'servido' }] }] });
+    consultasPendientes[0].complete();
     expect(component.ordenesVisibles()).toEqual([]);
     expect(salidas).toEqual([12]);
+    component.ordenes.set([orden]);
     component.cargarPedidos(false);
     expect(consultas).toBe(2);
+    component.marcarDetallesActualizando([421], true);
+    component.establecerEstadoDetalleLocal(12, 421, 'servido');
+    component.marcarDetallesActualizando([421], false);
+    consultasPendientes[1].next({ estacion, ordenes: [orden] });
+    expect(component.ordenesVisibles()).toEqual([]);
+    expect(salidas).toEqual([12]);
   });
 });
 
