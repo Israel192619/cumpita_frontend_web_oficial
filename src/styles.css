@@ -275,7 +275,15 @@ app-data-table .empty-state strong { color: var(--table-text); font-size: 13px; 
 app-data-table .empty-state button { margin-top: 12px; border: 0; color: var(--table-accent); background: transparent; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 @keyframes table-spin { to { transform: rotate(360deg); } }
 @keyframes table-shimmer { to { background-position: -220% 0; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+/* El APK inserta el anillo fuera de los estilos encapsulados de Parrilla. */
+.tonito-tv-remote .kds-ticket .tv-ring-progress {
+  transition: stroke-dashoffset 30ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .tonito-tv-remote .kds-ticket .tv-ring-progress { transition-property: none; }
+}
 @media print {
   @page { size: Letter portrait; margin: 12mm; }
   body:has(.report-page) { color: #000; background: #fff; }

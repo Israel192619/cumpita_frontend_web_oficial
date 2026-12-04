@@ -233,23 +233,25 @@
       [class.kds-ticket--attention-call]="fichasLlamadas().has(claveOrden(orden))"
       [class.kds-ticket--ready-attention]="orden.detalles.some(detalle => detalle.listo_para_atender)">
       @if (!verServidos() && esFichaServidaParrilla(orden) && !idsOrdenesSaliendo().has(claveOrden(orden))) {
+        @let plegada = fichasServidasPlegadas().has(claveOrden(orden));
         <button type="button" class="served-summary" (click)="toggleFichaServida(orden)"
-          [attr.aria-expanded]="fichasServidasAbiertas().has(claveOrden(orden))" [attr.aria-controls]="'served-products-' + claveOrden(orden)">
+          [attr.aria-expanded]="!plegada" [attr.aria-controls]="'served-products-' + claveOrden(orden)"
+          [title]="plegada ? 'Desplegar productos servidos' : 'Plegar productos servidos'">
           <span class="served-summary__status">✓ Servido · pendiente de entrega</span>
-          <span class="served-summary__identity"><b>{{ numeroVisualFicha(orden) }}</b><strong>{{ orden.cliente?.nombre || 'Cliente sin nombre' }}</strong><span class="served-summary__chevron" aria-hidden="true">{{ fichasServidasAbiertas().has(claveOrden(orden)) ? '−' : '+' }}</span></span>
+          <span class="served-summary__identity"><b>{{ numeroVisualFicha(orden) }}</b><strong>{{ orden.cliente?.nombre || 'Cliente sin nombre' }}</strong><span class="served-summary__chevron" aria-hidden="true">{{ plegada ? '+' : '−' }}</span></span>
           <span class="served-summary__meta"><span>{{ etiquetaTipoOrden(orden) }}</span><span>Mesero: <b>{{ orden.mesero?.name || 'Sin asignar' }}</b></span></span>
         </button>
-        @if (fichasServidasAbiertas().has(claveOrden(orden))) {
-          <div class="served-products" [id]="'served-products-' + claveOrden(orden)">
+        <div class="served-products" [id]="'served-products-' + claveOrden(orden)" [hidden]="plegada">
+          @if (!plegada) {
             <p *ngIf="orden.observaciones" class="served-products__note">{{ orden.observaciones }}</p>
             <div *ngFor="let grupo of gruposCompletados(orden)" class="served-products__item">
-              <strong>{{ grupo.cantidad }} × {{ grupo.producto.nombre }}</strong>
+              <strong>{{ grupo.cantidad }} × {{ grupo.producto.nombre }} <em class="ticket-item__price">{{ formatearPrecio(grupo.precioUnitario) }}</em></strong>
               <small *ngIf="grupo.nota">{{ grupo.nota }}</small>
               <small *ngIf="grupo.combinacionResumen || grupo.combinacionNombre">{{ grupo.combinacionResumen || grupo.combinacionNombre }}</small>
               <small *ngFor="let opcion of grupo.opciones">{{ opcion.nombre }}</small>
             </div>
-          </div>
-        }
+          }
+        </div>
       } @else {
       <div *ngIf="objetivoConfirmacionRapidaId() === claveOrden(orden)" class="ticket-hold-fill"
         [class.ticket-hold-fill--grill]="estacionActual()?.codigo === 'PARRILLA'"

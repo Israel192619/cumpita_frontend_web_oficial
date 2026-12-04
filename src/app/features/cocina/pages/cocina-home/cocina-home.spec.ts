@@ -719,16 +719,31 @@ describe('Cancelaciones aceptadas en Cocina', () => {
     expect(component.esFichaServidaParrilla(ficha)).toBe(false);
   });
 
-  it('despliega por clave de ficha sin mezclar los destinos de un pedido mixto', () => {
+  it('las fichas servidas empiezan desplegadas y se pliegan por destino', () => {
     const component = Object.create(CocinaHome.prototype) as any;
-    component.fichasServidasAbiertas = signal(new Set());
+    component.fichasServidasPlegadas = signal(new Set());
     const mesa = { id: 18, ficha_clave: '18:mesa' } as any;
     const llevar = { id: 18, ficha_clave: '18:llevar' } as any;
+
+    expect(component.fichasServidasPlegadas().size).toBe(0);
     component.toggleFichaServida(mesa);
-    expect(component.fichasServidasAbiertas().has('18:mesa')).toBe(true);
-    expect(component.fichasServidasAbiertas().has('18:llevar')).toBe(false);
+    expect(component.fichasServidasPlegadas().has('18:mesa')).toBe(true);
+    expect(component.fichasServidasPlegadas().has('18:llevar')).toBe(false);
     component.toggleFichaServida(llevar);
     component.toggleFichaServida(mesa);
-    expect([...component.fichasServidasAbiertas()]).toEqual(['18:llevar']);
+    expect([...component.fichasServidasPlegadas()]).toEqual(['18:llevar']);
+  });
+
+  it('conserva el precio unitario registrado para los productos servidos', () => {
+    const component = Object.create(CocinaHome.prototype) as CocinaHome;
+    const producto = { id: 5, nombre: 'Pescado grande', categoria: { id: 1, nombre: 'Pescados' } };
+    const base = { estado_cocina: 'servido', cantidad: 1, producto, incluye_producto: true };
+    const ficha = { detalles: [
+      { ...base, id: 1, cantidad: 2, precio_unitario: '50.00' },
+      { ...base, id: 2, precio_unitario: '45.00' },
+    ] } as Parameters<CocinaHome['gruposCompletados']>[0];
+    component.estacionActual = signal({ id: 2, codigo: 'PARRILLA', nombre: 'Parrilla' });
+
+    expect(component.gruposCompletados(ficha).map(grupo => [grupo.cantidad, grupo.precioUnitario])).toEqual([[2, 50], [1, 45]]);
   });
 });
