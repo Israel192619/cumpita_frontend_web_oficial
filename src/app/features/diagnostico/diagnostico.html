@@ -37,7 +37,14 @@
           <div>
             @if (seccion() === 'incidencias') {
               <strong>{{ registro.origen }} · {{ tipos[registro.tipo || ''] }}</strong>
-              <span>{{ registro.operacion }} @if (registro.estado) { · HTTP {{ registro.estado }} }</span>
+              @if (registro.detalle; as detalle) {
+                <span>{{ detalle.dispositivo === 'tv' ? 'Toñito TV' : 'Navegador' }} · {{ clasesError[detalle.clase] }}</span>
+                @if (detalle.referencia) { <span>Referencia técnica · {{ detalle.referencia }}</span> }
+              } @else if (registro.tipo === 'interfaz') {
+                <span>Esta incidencia se registró sin detalle técnico.</span>
+              } @else {
+                <span>{{ registro.operacion }} @if (registro.estado) { · HTTP {{ registro.estado }} }</span>
+              }
             } @else {
               <strong>{{ registro.nombre || '#' + registro.id }}</strong>
               <span>{{ registro.campo === 'stock_preparado' ? 'Pescados cortados' : 'Stock' }} · {{ registro.anterior ?? '—' }} → {{ registro.actual ?? '—' }} · {{ registro.operacion }}</span>

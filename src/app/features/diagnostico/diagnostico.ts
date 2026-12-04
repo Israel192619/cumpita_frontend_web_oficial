@@ -7,6 +7,7 @@ import { firstValueFrom, interval } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { isAdministrator } from '../../core/auth/role-access';
 import { AuthService } from '../../core/services/auth-service';
+import type { DetalleErrorInterfaz } from '../../core/services/diagnostico-reporter';
 
 type Seccion = 'incidencias' | 'productos' | 'modificadores';
 
@@ -15,6 +16,7 @@ interface Registro {
   operacion: string;
   origen?: string;
   tipo?: string;
+  detalle?: DetalleErrorInterfaz;
   estado?: number;
   id?: number;
   nombre?: string;
@@ -59,6 +61,14 @@ export class Diagnostico implements OnInit {
   readonly tipos: Record<string, string> = {
     servidor: 'Error del servidor', interfaz: 'Error de pantalla', conexion: 'Conexión interrumpida',
     conflicto: 'Stock actualizado durante la operación',
+  };
+  readonly clasesError: Record<DetalleErrorInterfaz['clase'], string> = {
+    modulo: 'Falló la carga de una parte de la aplicación',
+    peticion: 'Falló una solicitud de la pantalla',
+    tipo: 'La pantalla encontró un dato inesperado',
+    referencia: 'La pantalla no encontró un elemento que esperaba',
+    sintaxis: 'La pantalla encontró código que no pudo interpretar',
+    otra: 'Error de la aplicación',
   };
 
   ngOnInit(): void {
