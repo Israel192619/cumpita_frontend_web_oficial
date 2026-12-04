@@ -909,13 +909,12 @@ export class CocinaHome implements OnInit, OnDestroy {
       .filter(([clave]) => !this.preordenesAlertadas.has(clave));
     if (!nuevas.length) return;
 
+    const esParrilla = this.estacionActual()?.codigo === 'PARRILLA';
     let huboAvisoGeneral = false;
     nuevas.forEach(([clave, orden]) => {
       const hora = orden.fecha_programada ? new Date(orden.fecha_programada).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) : '';
-      if (this.estacionActual()?.codigo === 'PARRILLA' && this.encolarAlertaParrilla(orden, true, hora)) {
+      if (esParrilla && this.encolarAlertaParrilla(orden, true, hora)) {
         this.preordenesAlertadas.add(clave);
-        this.reproducirTono([784, 1046, 1318, 1046], .32);
-        if ('vibrate' in navigator) navigator.vibrate([300, 120, 300, 120, 650]);
         return;
       }
       this.preordenesAlertadas.add(clave);
@@ -927,7 +926,7 @@ export class CocinaHome implements OnInit, OnDestroy {
       );
     });
     this.guardarAlertasPreordenMostradas();
-    if (huboAvisoGeneral) this.reproducirAlertaPreorden();
+    if (huboAvisoGeneral && !esParrilla) this.reproducirAlertaPreorden();
   }
 
   private avisarNuevaOrden(ordenes: KdsOrden[], ordenId: number, estacion: KdsEstacion): void {
@@ -940,21 +939,19 @@ export class CocinaHome implements OnInit, OnDestroy {
     };
 
     const clavePreorden = orden.tipo_flujo === 'preorden' ? this.claveAlertaPreorden(orden) : null;
+    this.ordenesAlertadas.add(ordenId);
     if (clavePreorden && this.preordenesAlertadas.has(clavePreorden)) {
-      // La llegada debe activar y priorizar la ficha, no volver a ordenar que
-      // se cocinen pescados cuyo aviso ya se mostro en la ventana anticipada.
-      this.ordenesAlertadas.add(ordenId);
+      // La preorden ya tiene aviso visual. En Parrilla el tono se reserva para su activación.
+      if (estacion.codigo === 'PARRILLA') this.reproducirLlegadaParrilla();
       return;
     }
 
-    this.ordenesAlertadas.add(ordenId);
     if (clavePreorden) {
       this.preordenesAlertadas.add(clavePreorden);
       this.guardarAlertasPreordenMostradas();
     }
     if (estacion.codigo === 'PARRILLA' && this.encolarAlertaParrilla(orden)) {
-      this.reproducirTono([784, 1046, 1318, 1046], .32);
-      if ('vibrate' in navigator) navigator.vibrate([300, 120, 300, 120, 650]);
+      this.reproducirLlegadaParrilla();
       return;
     }
     const cantidad = orden.detalles.reduce((total, detalle) => total + detalle.cantidad, 0);
@@ -1176,6 +1173,11 @@ export class CocinaHome implements OnInit, OnDestroy {
 
   private reproducirAlertaPreorden(): void {
     this.reproducirTono([784, 1046]);
+  }
+
+  private reproducirLlegadaParrilla(): void {
+    this.reproducirTono([784, 1046, 1318, 1046], .32);
+    if ('vibrate' in navigator) navigator.vibrate([300, 120, 300, 120, 650]);
   }
 
   private reproducirTono(frecuencias: number[], intensidad = .13): void {
@@ -1618,7 +1620,7 @@ export class CocinaHome implements OnInit, OnDestroy {
     if (this.idsOrdenesSaliendo().has(clave)) return;
     if (!this.ordenesSaliendo().length) this.tableroDuranteSalida.set(tablero);
     this.ordenesSaliendo.update(actuales => [...actuales, orden]);
-    this.reproducirTono([660, 880, 1175], .32);
+    if (this.estacionActual()?.codigo !== 'PARRILLA') this.reproducirTono([660, 880, 1175], .32);
     const temporizador = setTimeout(() => {
       this.ordenesSaliendo.update(actuales => actuales.filter(item => this.claveOrden(item) !== clave));
       if (!this.ordenesSaliendo().length) this.tableroDuranteSalida.set([]);
