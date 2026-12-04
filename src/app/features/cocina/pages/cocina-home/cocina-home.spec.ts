@@ -530,6 +530,8 @@ describe('Sincronización del monitor de Cocina', () => {
     ]);
     expect(component.encolarAlertaParrilla).toHaveBeenCalledTimes(1);
     expect(component.encolarAlertaParrilla.mock.calls[0][0].detalles).toHaveLength(2);
+    expect(component.reproducirTono).not.toHaveBeenCalled();
+    expect(component.reproducirAlertaPreorden).not.toHaveBeenCalled();
 
     component.avisarPreordenesTempranas([
       { ...base, preorden_temprana: true, preorden_cliente_no_llego: true, detalles: [detalle(1, 'Pescado mediano')] },
@@ -540,6 +542,7 @@ describe('Sincronización del monitor de Cocina', () => {
 
     expect(component.encolarAlertaParrilla).toHaveBeenCalledTimes(1);
     expect(component.ordenesAlertadas.has(65)).toBe(true);
+    expect(component.reproducirTono).toHaveBeenCalledExactlyOnceWith([784, 1046, 1318, 1046], .32);
   });
 
   it('avisa una vez cuando el cliente llega antes de que exista alerta anticipada', () => {
@@ -565,6 +568,28 @@ describe('Sincronización del monitor de Cocina', () => {
 
     expect(component.encolarAlertaParrilla).toHaveBeenCalledTimes(1);
     expect(component.preordenesAlertadas.size).toBe(1);
+    expect(component.reproducirTono).toHaveBeenCalledExactlyOnceWith([784, 1046, 1318, 1046], .32);
+  });
+
+  it.each([['PARRILLA', 0], ['COCINA', 1]])('anima la salida en %s y reproduce el tono %s veces', (codigo, llamadas) => {
+    vi.useFakeTimers();
+    try {
+      const component = Object.create(CocinaHome.prototype) as any;
+      const orden = { id: 12, detalles: [] };
+      component.estacionActual = () => ({ codigo });
+      component.idsOrdenesSaliendo = () => new Set();
+      component.ordenesSaliendo = signal([]);
+      component.tableroDuranteSalida = signal([]);
+      component.temporizadoresSalida = new Set();
+      component.reproducirTono = vi.fn();
+
+      component.animarSalidaOrden(orden, [orden]);
+
+      expect(component.ordenesSaliendo()).toEqual([orden]);
+      expect(component.reproducirTono).toHaveBeenCalledTimes(llamadas);
+      vi.advanceTimersByTime(440);
+      expect(component.ordenesSaliendo()).toEqual([]);
+    } finally { vi.useRealTimers(); }
   });
 
   it('acepta respuestas lentas sin acumular sondeos y anima la ficha completada', () => {
