@@ -343,7 +343,7 @@ export class CocinaHome implements OnInit, OnDestroy {
   private suscripcionPushActual: PushSubscription | null = null;
   private endpointPushRegistrado: string | null = null;
   verServidos = signal(false);
-  fichasServidasAbiertas = signal<Set<string>>(new Set());
+  fichasServidasPlegadas = signal<Set<string>>(new Set());
 
   esFichaServidaParrilla(orden: KdsOrden): boolean {
     return this.estacionActual()?.codigo === 'PARRILLA'
@@ -355,7 +355,7 @@ export class CocinaHome implements OnInit, OnDestroy {
 
   toggleFichaServida(orden: KdsOrden): void {
     const clave = this.claveOrden(orden);
-    this.fichasServidasAbiertas.update(actuales => {
+    this.fichasServidasPlegadas.update(actuales => {
       const siguientes = new Set(actuales);
       if (siguientes.has(clave)) siguientes.delete(clave); else siguientes.add(clave);
       return siguientes;
