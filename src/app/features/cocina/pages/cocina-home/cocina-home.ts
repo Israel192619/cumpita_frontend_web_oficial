@@ -183,6 +183,8 @@ export class CocinaHome implements OnInit, OnDestroy {
     if (this.document.querySelector('[aria-modal="true"]')) return;
     const objetivo = this.objetivoTeclado();
     if (!objetivo || this.isLoading() || this.verServidos() || this.operacionMasivaActualizando()) return;
+    if (this.estacionActual()?.codigo === 'COCINA'
+      && (!this.objetivoSeleccionadoConClick || this.objetivoSeleccionadoId() !== this.claveOrden(objetivo))) return;
     teclado.preventDefault();
     this.espacioPresionado = true;
     this.iniciarConfirmacionRapida(objetivo);
@@ -215,6 +217,7 @@ export class CocinaHome implements OnInit, OnDestroy {
   private actualizacionPreordenTimer?: ReturnType<typeof setInterval>;
   private sincronizacionTableroTimer?: ReturnType<typeof setInterval>;
   private cargaPedidosEnCurso = false;
+  private detallesProtegidosEnConsulta?: Set<number>;
   private eventosPendientes = new Map<number, ActualizacionKds>();
   private sincronizacionCompletaPendiente = false;
   private eventosTimer?: ReturnType<typeof setTimeout>;
@@ -225,6 +228,7 @@ export class CocinaHome implements OnInit, OnDestroy {
   private readonly duracionConfirmacionRapidaMs = 600;
   private temporizadorConfirmacionRapida?: ReturnType<typeof setInterval>;
   private espacioPresionado = false;
+  private objetivoSeleccionadoConClick = false;
   private estacionSesionId: number | null = null;
   private readonly claveAlertasPreorden = 'tonito-kds-preordenes-alertadas';
   private readonly claveCancelacionesAceptadas = 'tonito-kds-cancelaciones-aceptadas-v1';
@@ -741,6 +745,8 @@ export class CocinaHome implements OnInit, OnDestroy {
       return;
     }
     this.cargaPedidosEnCurso = true;
+    const detallesProtegidos = new Set(this.detallesActualizando());
+    this.detallesProtegidosEnConsulta = detallesProtegidos;
     if (mostrarCarga) this.isLoading.set(true);
     const bloqueadosAntes = new Set(this.ordenes().flatMap(orden =>
       orden.detalles.filter(detalle => detalle.bloqueado).map(detalle => detalle.id)
@@ -768,7 +774,19 @@ export class CocinaHome implements OnInit, OnDestroy {
         }
         // Si un servidor anterior no devuelve orden_ids, tratar la respuesta como completa.
         const parciales = res.orden_ids ?? undefined;
-        const ordenes = fusionarPedidosKds(this.ordenes(), res.ordenes || [], parciales)
+        // La respuesta puede haberse leído antes de marcar el producto en esta pantalla.
+        let recibidas = res.ordenes ?? [];
+        if (detallesProtegidos.size) {
+          const estadosLocales = new Map(this.ordenes().flatMap(orden => orden.detalles)
+            .filter(detalle => detallesProtegidos.has(detalle.id))
+            .map(detalle => [detalle.id, detalle.estado_cocina]));
+          recibidas = recibidas.map(orden => ({
+            ...orden,
+            detalles: orden.detalles.map(detalle => estadosLocales.has(detalle.id)
+              ? { ...detalle, estado_cocina: estadosLocales.get(detalle.id)! } : detalle),
+          }));
+        }
+        const ordenes = fusionarPedidosKds(this.ordenes(), recibidas, parciales)
           .map(orden => ({
             ...orden,
             asignacion: res.asignaciones ? res.asignaciones[orden.id] ?? null : orden.asignacion,
@@ -824,6 +842,7 @@ export class CocinaHome implements OnInit, OnDestroy {
 
   private finalizarCargaPedidos(): void {
     this.cargaPedidosEnCurso = false;
+    this.detallesProtegidosEnConsulta = undefined;
     const recargar = this.recargaPedidosPendiente;
     this.recargaPedidosPendiente = undefined;
     recargar?.();
@@ -1205,6 +1224,15 @@ export class CocinaHome implements OnInit, OnDestroy {
     }
   }
 
+  requiereAtencionDeCocina(orden: KdsOrden): boolean {
+    return this.estacionActual()?.codigo === 'COCINA'
+      && !this.verServidos()
+      && orden.estado !== 'cancelado'
+      && !this.esPreordenProgramada(orden)
+      && orden.detalles.some(detalle => detalle.listo_para_atender === true
+        && !detalle.bloqueado && !this.esDetalleCompletado(detalle));
+  }
+
   gruposPorCategoria(orden: KdsOrden): Array<{ categoria: string; grupos: KdsDetalleAgrupado[] }> {
     const grupos = new Map<string, KdsDetalle[]>();
     orden.detalles.filter((detalle) => !!detalle.producto && (this.verServidos()
@@ -1479,6 +1507,7 @@ export class CocinaHome implements OnInit, OnDestroy {
     this.cancelarConfirmacionRapida();
     const clave = this.claveOrden(orden);
     this.objetivoSeleccionadoId.update(actual => actual === clave ? null : clave);
+    this.objetivoSeleccionadoConClick = this.objetivoSeleccionadoId() !== null;
   }
 
   navegarEntreFichas(teclado: KeyboardEvent): void {
@@ -1544,6 +1573,7 @@ export class CocinaHome implements OnInit, OnDestroy {
   }
 
   private seleccionarObjetivoNavegacion(item: { orden: KdsOrden; tarjeta: HTMLElement }): void {
+    this.objetivoSeleccionadoConClick = false;
     this.objetivoSeleccionadoId.set(this.claveOrden(item.orden));
     item.tarjeta.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
   }
@@ -1601,6 +1631,7 @@ export class CocinaHome implements OnInit, OnDestroy {
   }
 
   private marcarDetallesActualizando(ids: number[], activo: boolean): void {
+    if (activo) ids.forEach(id => this.detallesProtegidosEnConsulta?.add(id));
     this.detallesActualizando.update(actuales => {
       const siguientes = new Set(actuales);
       ids.forEach(id => activo ? siguientes.add(id) : siguientes.delete(id));

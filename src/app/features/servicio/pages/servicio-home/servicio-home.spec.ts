@@ -94,6 +94,39 @@ describe('Asistente de Servicio', () => {
     expect(component.misFichas().map((item: typeof mesa) => item.ficha_clave)).toEqual(['1-mesa']);
   });
 
+  it('invalida la consulta anterior y espera a que la ficha entregada termine de salir', () => {
+    vi.useFakeTimers();
+    try {
+      const atrasada = new Subject();
+      const listar = vi.fn().mockReturnValueOnce(atrasada).mockReturnValue(new Subject());
+      const component = Object.assign(Object.create(ServicioHome.prototype), {
+        servicio: { listar },
+        fichasSaliendo: signal(new Set()),
+        temporizadoresSalida: new Set(),
+        sesionSeleccionada: () => ({ token: 'mesero' }),
+        fechaTablero: () => '2026-09-25',
+      });
+      const terminar = vi.fn();
+      component.cargar(false);
+      expect(atrasada.observed).toBe(true);
+
+      component.animarSalidaFicha('1-llevar', terminar);
+      expect(atrasada.observed).toBe(false);
+      component.cargar(false);
+      vi.advanceTimersByTime(439);
+      expect(listar).toHaveBeenCalledTimes(1);
+      expect(terminar).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(61);
+      expect(terminar).toHaveBeenCalledOnce();
+      expect(listar).toHaveBeenCalledTimes(2);
+      expect(component.fichasSaliendo().size).toBe(0);
+      component.cargaSub.unsubscribe();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('no selecciona toda la ficha solamente por contener una bebida inmediata', () => {
     const propia = ficha({ detalles: [{ id: 11, cantidad: 1, producto: 'Mocochinchi', categoria: 'Bebidas', opciones: [], listo: false, servido: false }] });
     const cola = construirColaAsistenteServicio([propia], [ficha({ id: 2 })]);
