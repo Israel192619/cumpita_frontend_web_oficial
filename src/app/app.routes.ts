@@ -54,6 +54,11 @@ export const routes: Routes = [
           import('./features/dashboard/pages/dashboard/dashboard').then(m => m.Dashboard)
       },
       {
+        path: 'diagnostico',
+        canActivate: [moduleAccessGuard], data: { access: 'diagnostico' },
+        loadComponent: () => import('./features/diagnostico/diagnostico').then(m => m.Diagnostico)
+      },
+      {
         path: 'logros-servicio',
         canActivate: [moduleAccessGuard], data: { access: 'admin' },
         loadComponent: () => import('./features/servicio-logros-admin/servicio-logros-admin').then(m => m.ServicioLogrosAdmin)

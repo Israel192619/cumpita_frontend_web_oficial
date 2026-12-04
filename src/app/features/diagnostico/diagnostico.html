@@ -1,0 +1,50 @@
+<section class="diagnostico">
+  <h1>Diagnóstico</h1>
+  <p>Errores de operación y cambios de stock registrados desde que se activó el diagnóstico. Hora de Bolivia.</p>
+
+  <div class="controles">
+    <label>Fecha <input type="date" [value]="fecha()" [max]="hoy" (change)="seleccionarFecha($any($event.target).value)"></label>
+    <button type="button" (click)="cargar()" [disabled]="cargando() || !fecha()">Actualizar</button>
+    @if (admin()) {
+      <button type="button" (click)="prepararSoporte()" [disabled]="preparandoSoporte()">Crear usuario de soporte</button>
+      <button type="button" (click)="cambiarAvisos()" [disabled]="actualizandoAvisos()">
+        {{ avisos() ? 'Desactivar avisos en este dispositivo' : 'Activar avisos en este dispositivo' }}
+      </button>
+    }
+  </div>
+  @if (resultadoAvisos()) { <p role="status">{{ resultadoAvisos() }}</p> }
+
+  <div class="controles" aria-label="Tipo de registro">
+    @for (opcion of secciones; track opcion.valor) {
+      <button type="button" [attr.aria-pressed]="seccion() === opcion.valor" (click)="seleccionarSeccion(opcion.valor)">
+        {{ opcion.nombre }}
+      </button>
+    }
+  </div>
+
+  @if (cargando()) {
+    <p role="status">Cargando registros…</p>
+  } @else if (error()) {
+    <p role="alert">{{ error() }}</p>
+  } @else if (!registros().length) {
+    <p>Sin registros de este tipo para la fecha seleccionada.</p>
+  } @else {
+    @if (limitado()) { <p>Se muestran los registros más recientes de esta fecha.</p> }
+    <ul class="registros">
+      @for (registro of registros(); track $index) {
+        <li>
+          <time [attr.datetime]="registro.fecha">{{ fechaHora(registro.fecha) }}</time>
+          <div>
+            @if (seccion() === 'incidencias') {
+              <strong>{{ registro.origen }} · {{ tipos[registro.tipo || ''] }}</strong>
+              <span>{{ registro.operacion }} @if (registro.estado) { · HTTP {{ registro.estado }} }</span>
+            } @else {
+              <strong>{{ registro.nombre || '#' + registro.id }}</strong>
+              <span>{{ registro.campo === 'stock_preparado' ? 'Pescados cortados' : 'Stock' }} · {{ registro.anterior ?? '—' }} → {{ registro.actual ?? '—' }} · {{ registro.operacion }}</span>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

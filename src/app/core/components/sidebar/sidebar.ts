@@ -24,6 +24,7 @@ export class Sidebar implements OnInit {
   readonly directLinks = computed<NavChild[]>(() => {
     const user = this.user();
     if (!user || isAdministrator(user)) return [];
+    if (userCanAccess(user, 'diagnostico')) return [{ label: 'Diagnóstico', route: '/app/diagnostico' }];
     if (userCanAccess(user, 'pos')) return [{ label: 'POS', route: '/pos' }];
     if (userCanAccess(user, 'kds')) return [{ label: `KDS ${kdsStation(user) === 'parrilla' ? 'Parrilla' : 'Cocina'}`, route: `/cocina/${kdsStation(user)}` }];
     if (userCanAccess(user, 'servicio')) {
@@ -55,7 +56,7 @@ export class Sidebar implements OnInit {
     ]},
     { key: 'compras', label: 'Compras', icon: 'shopping-cart', children: [{ label: 'Compras recibidas', route: '/app/compras' }] },
     { key: 'contactos', label: 'Contactos', icon: 'users', children: [{ label: 'Clientes', route: '/app/clientes' }] },
-    { key: 'usuarios', label: 'Administración', icon: 'settings', children: [{ label: 'Usuarios', route: '/app/users' }, { label: 'Configuración', route: '/app/configuracion' }, { label: 'Logros de meseros', route: '/app/logros-servicio' }] },
+    { key: 'usuarios', label: 'Administración', icon: 'settings', children: [{ label: 'Usuarios', route: '/app/users' }, { label: 'Configuración', route: '/app/configuracion' }, { label: 'Logros de meseros', route: '/app/logros-servicio' }, { label: 'Diagnóstico', route: '/app/diagnostico' }] },
     { key: 'reportes', label: 'Reportes', icon: 'report', children: [
       { label: 'Ventas', route: '/app/reportes/ventas' }, { label: 'Productos', route: '/app/reportes/productos' }, { label: 'Rentabilidad', route: '/app/reportes/rentabilidad' }, { label: 'Caja', route: '/app/reportes/caja' }
     ]},
