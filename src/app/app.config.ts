@@ -1,4 +1,4 @@
-import { ApplicationConfig, importProvidersFrom, LOCALE_ID, provideBrowserGlobalErrorListeners, isDevMode } from '@angular/core';
+import { ApplicationConfig, ErrorHandler, importProvidersFrom, LOCALE_ID, provideBrowserGlobalErrorListeners, isDevMode } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeEsBo from '@angular/common/locales/es-BO';
 import { provideRouter } from '@angular/router';
@@ -15,12 +15,14 @@ import { continuityInterceptor } from './core/interceptors/continuity-intercepto
 import { errorInterceptor } from './core/interceptors/error-interceptor';
 import { tvSessionInterceptor } from './core/interceptors/tv-session-interceptor';
 import { provideServiceWorker } from '@angular/service-worker';
+import { DiagnosticoErrorHandler } from './core/services/diagnostico-reporter';
 
 registerLocaleData(localeEsBo);
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    { provide: ErrorHandler, useClass: DiagnosticoErrorHandler },
     { provide: LOCALE_ID, useValue: 'es-BO' },
     provideRouter(routes),
     provideHttpClient(

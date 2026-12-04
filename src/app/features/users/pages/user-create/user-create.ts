@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { UserService } from '../../services/user-service';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ErrorMessage, FormCard, InputForm, Select } from '../../../../shared/components';
 import { EstacionTrabajoService } from '../../../estaciones/services/estacion-trabajo-service';
 
@@ -28,7 +28,8 @@ export class UserCreate {
     private estacionTrabajoService: EstacionTrabajoService,
     private fb: FormBuilder,
     private toastr: ToastrService,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute
   ) {
     this.form = this.fb.group({
       name: ['', Validators.required],
@@ -51,6 +52,9 @@ export class UserCreate {
         this.roles.set(
           roles.map(role => ({ label: role.nombre, value: role.id }))
         );
+        const solicitado = Number(this.route.snapshot.queryParamMap.get('soporte'));
+        const soporte = roles.find(role => role.id === solicitado && role.nombre.trim().toLowerCase() === 'soporte');
+        if (soporte) this.form.get('role_id')?.setValue(soporte.id);
         this.ajustarEstacionesAlRol();
       }
     });
@@ -74,6 +78,7 @@ export class UserCreate {
     return this.roles().some(role => Number(role.value) === roleId && role.label.trim().toLowerCase() === 'mesero');
   }
   permitePin(): boolean { return ['mesero', 'admin', 'administrador', 'gerente', 'encargado', 'supervisor', 'cocinero', 'cocina', 'parrilla'].includes(this.nombreRol()); }
+  esRolSoporte(): boolean { return this.nombreRol() === 'soporte'; }
   esRolKds(): boolean { return ['cocinero', 'cocina', 'parrilla'].includes(this.nombreRol()); }
   esRolCocinero(): boolean { return this.nombreRol() === 'cocinero'; }
   estacionAutomatica(): string { return this.esRolMesero() ? 'Meseros' : ''; }
@@ -83,6 +88,11 @@ export class UserCreate {
   }
   private ajustarEstacionesAlRol(): void {
     const rol = this.nombreRol();
+    for (const campo of ['direccion', 'numero_celular']) {
+      const personal = this.form.get(campo);
+      personal?.setValidators(rol === 'soporte' ? null : Validators.required);
+      personal?.updateValueAndValidity({ emitEvent: false });
+    }
     const control = this.form.get('estacion_id');
     if (rol === 'mesero') {
       const estacion = this.todasEstaciones.find(item => item.codigo === 'MESEROS');

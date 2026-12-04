@@ -5,8 +5,10 @@ import { inject } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
 import { Router } from '@angular/router';
 import { connectivityFailure } from '../services/connection-state';
+import { REPORTE_DIAGNOSTICO } from '../services/diagnostico-reporter';
 
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
+  if (req.context.get(REPORTE_DIAGNOSTICO)) return next(req);
   const toastr = inject(ToastrService);
   const router = inject(Router);
   const authRoutes = [

@@ -7,10 +7,10 @@
   <app-input-form label="Nombre de usuario" [required]="true" [control]="getControl('username')" placeholder="Ej. juan.perez">
   </app-input-form>
 
-  <app-input-form label="Dirección" [required]="true" [control]="getControl('direccion')" placeholder="Av.">
+  <app-input-form label="Dirección" [required]="!esRolSoporte()" [control]="getControl('direccion')" placeholder="Av.">
   </app-input-form>
 
-  <app-input-form label="Numero de celular" [required]="true" type="number" [control]="getControl('numero_celular')" placeholder="Ej. 65784***">
+  <app-input-form label="Numero de celular" [required]="!esRolSoporte()" type="number" [control]="getControl('numero_celular')" placeholder="Ej. 65784***">
   </app-input-form>
 
   <app-input-form label="Avatar" type="file" [control]="getControl('avatar')">

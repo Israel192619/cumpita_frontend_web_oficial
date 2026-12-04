@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError } from 'rxjs/operators';
 import { throwError } from 'rxjs';
+import { REPORTE_DIAGNOSTICO } from '../services/diagnostico-reporter';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
@@ -20,7 +21,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   }
   return next(authReq).pipe(
     catchError((error) => {
-      if (error.status === 401 && !esSesionServicio) {
+      if (error.status === 401 && !esSesionServicio && !req.context.get(REPORTE_DIAGNOSTICO)) {
         localStorage.removeItem('auth_token');
         //router.navigate(['/login']); 
       }
