@@ -354,7 +354,7 @@
         </button>
       </div>
       <div class="modifier-modal-body">
-        <div class="modifier-group" *ngFor="let group of displayedModifierGroups()">
+        <div class="modifier-group" *ngFor="let group of displayedModifierGroups(); trackBy: trackModifierGroup">
           <div class="modifier-group-header">
             <div class="modifier-group-title">
               <strong>{{ group.nombre || 'Opciones' }}</strong>
@@ -386,7 +386,7 @@
               />
             </div>
             <div class="modifier-options">
-              <div class="modifier-option-with-restock" *ngFor="let option of getDefaultOptions(group)">
+              <div class="modifier-option-with-restock" *ngFor="let option of getDefaultOptions(group); trackBy: trackModifierOption">
               <button
                 type="button"
                 class="modifier-option-btn"
@@ -423,7 +423,7 @@
               />
             </div>
             <div class="modifier-options">
-              <div class="modifier-option-with-restock" *ngFor="let option of getAdditionalOptions(group)">
+              <div class="modifier-option-with-restock" *ngFor="let option of getAdditionalOptions(group); trackBy: trackModifierOption">
               <button
                 type="button"
                 class="modifier-option-btn"

@@ -1571,6 +1571,11 @@ export class CartPanelComponent {
     return [...groups].sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length));
   });
 
+  // El catálogo puede reemplazar los objetos durante una reserva de stock.
+  // Mantén las mismas filas y botones montados para no perder foco ni scroll.
+  readonly trackModifierGroup = (_index: number, group: ModificadorEstructurado) => group.id;
+  readonly trackModifierOption = (_index: number, option: ModificadorOpcion) => option.id;
+
   private loadModifierGroupOrder(productId: number): void {
     try {
       const stored: unknown = JSON.parse(localStorage.getItem(`tonito-pos-modifier-order-v1:${productId}`) ?? 'null');
