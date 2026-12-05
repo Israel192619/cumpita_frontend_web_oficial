@@ -36,6 +36,7 @@ export interface KdsDetalle {
   estado_estacion_id?: number;
   incluye_producto?: boolean;
   bloqueado?: boolean;
+  entrega_deshecha?: boolean;
   listo_para_atender?: boolean;
   destino_entrega?: 'mesa' | 'llevar' | 'delivery';
   opciones?: KdsDetalleOpcion[];

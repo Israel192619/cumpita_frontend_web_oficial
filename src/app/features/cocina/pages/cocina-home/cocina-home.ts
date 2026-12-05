@@ -183,8 +183,7 @@ export class CocinaHome implements OnInit, OnDestroy {
     if (this.document.querySelector('[aria-modal="true"]')) return;
     const objetivo = this.objetivoTeclado();
     if (!objetivo || this.isLoading() || this.verServidos() || this.operacionMasivaActualizando()) return;
-    if (this.estacionActual()?.codigo === 'COCINA'
-      && (!this.objetivoSeleccionadoConClick || this.objetivoSeleccionadoId() !== this.claveOrden(objetivo))) return;
+    if (this.estacionActual()?.codigo === 'COCINA' && !this.esFichaSeleccionadaConClick(objetivo)) return;
     teclado.preventDefault();
     this.espacioPresionado = true;
     this.iniciarConfirmacionRapida(objetivo);
@@ -1508,6 +1507,10 @@ export class CocinaHome implements OnInit, OnDestroy {
     const clave = this.claveOrden(orden);
     this.objetivoSeleccionadoId.update(actual => actual === clave ? null : clave);
     this.objetivoSeleccionadoConClick = this.objetivoSeleccionadoId() !== null;
+  }
+
+  esFichaSeleccionadaConClick(orden: KdsOrden): boolean {
+    return this.objetivoSeleccionadoConClick && this.objetivoSeleccionadoId() === this.claveOrden(orden);
   }
 
   navegarEntreFichas(teclado: KeyboardEvent): void {

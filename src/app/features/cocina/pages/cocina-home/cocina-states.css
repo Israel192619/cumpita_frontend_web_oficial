@@ -118,3 +118,7 @@
 .grill-alert { max-height: 94dvh; overflow-y: auto; }
 .grill-alert__note, .grill-alert__modifiers { margin: .5rem 0 0; padding: .65rem .8rem; border-radius: 10px; background: var(--color-hover); color: var(--color-text); font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; text-align: left; }
 .grill-alert__note b, .grill-alert__modifiers b { font-weight: 750; }
+.ticket-ready-attention.ticket-ready-attention--reabierta {
+  background: #a91832;
+  color: #fff;
+}

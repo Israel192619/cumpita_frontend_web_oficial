@@ -127,6 +127,27 @@ describe('Asistente de Servicio', () => {
     }
   });
 
+  it('pide confirmación antes de deshacer la entrega del destino seleccionado', () => {
+    const entregada = ficha({ estado: 'entregado', ficha_clave: '1-llevar', destino_entrega: 'llevar',
+      sufijo_ficha: 'B', mesero_id: 7, cerrada_por_id: 7, cierre_entrega_id: 35 });
+    const decision = new Subject<boolean>();
+    const deshacerEntrega = vi.fn(() => of({}));
+    const component = Object.assign(Object.create(ServicioHome.prototype), {
+      sesionSeleccionada: signal({ session_id: 'mesero-7', token: 'mesero', user: { id: 7 } }),
+      procesando: signal(null), fichaAcciones: signal(entregada), viendoEntregadas: signal(true),
+      viendoTodas: signal(false), confirmDialog: { confirm: vi.fn(() => decision) },
+      servicio: { deshacerEntrega }, toastr: { success: vi.fn() }, cargar: vi.fn(),
+    });
+    expect(component.puedeDeshacerEntrega({ ...entregada, mesero_id: 8, cerrada_por_id: 8 })).toBe(false);
+    component.confirmarDeshacerEntrega(entregada);
+    expect(component.confirmDialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmColor: 'danger' }));
+    expect(deshacerEntrega).not.toHaveBeenCalled();
+    decision.next(true);
+    expect(deshacerEntrega).toHaveBeenCalledExactlyOnceWith(1, 'llevar', 35, 'mesero');
+    expect(component.viendoEntregadas()).toBe(false);
+    expect(component.cargar).toHaveBeenCalledWith(false);
+  });
+
   it('no selecciona toda la ficha solamente por contener una bebida inmediata', () => {
     const propia = ficha({ detalles: [{ id: 11, cantidad: 1, producto: 'Mocochinchi', categoria: 'Bebidas', opciones: [], listo: false, servido: false }] });
     const cola = construirColaAsistenteServicio([propia], [ficha({ id: 2 })]);

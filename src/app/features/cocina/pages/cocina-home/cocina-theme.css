@@ -564,7 +564,7 @@
   box-shadow: 0 0 10px rgb(0 221 255 / .9), 0 0 28px rgb(0 221 255 / .6) !important;
 }
 
-.kds-ticket--cocina-confirmando {
+.kds-ticket--cocina-seleccionada {
   outline: 4px solid #0077d8;
   outline-offset: 2px;
 }
