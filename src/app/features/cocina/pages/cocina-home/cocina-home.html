@@ -230,7 +230,7 @@
       [class.kds-ticket--assistant-next]="prioridadAsistente(orden.id) > 1"
       [class.kds-ticket--keyboard-target]="estacionActual()?.codigo !== 'COCINA' && objetivoTeclado() && claveOrden(objetivoTeclado()!) === claveOrden(orden)"
       [class.kds-ticket--selected-target]="estacionActual()?.codigo !== 'COCINA' && objetivoSeleccionadoId() === claveOrden(orden)"
-      [class.kds-ticket--cocina-confirmando]="estacionActual()?.codigo === 'COCINA' && objetivoConfirmacionRapidaId() === claveOrden(orden)"
+      [class.kds-ticket--cocina-seleccionada]="estacionActual()?.codigo === 'COCINA' && esFichaSeleccionadaConClick(orden)"
       [class.kds-ticket--attention-call]="fichasLlamadas().has(claveOrden(orden))"
       [class.kds-ticket--ready-attention]="requiereAtencionDeCocina(orden)">
       @if (!verServidos() && esFichaServidaParrilla(orden) && !idsOrdenesSaliendo().has(claveOrden(orden))) {
@@ -299,6 +299,9 @@
       </div>
       @if (requiereAtencionDeCocina(orden)) {
         <div class="ticket-ready-attention">Parrilla lista · Servir guarnición</div>
+      }
+      @if (orden.detalles.some(detalle => detalle.entrega_deshecha && (detalle.estado_cocina === 'pendiente' || detalle.estado_cocina === 'en_preparacion'))) {
+        <div class="ticket-ready-attention ticket-ready-attention--reabierta">Entrega deshecha · Revisar ficha</div>
       }
 
       <aside *ngIf="orden.observaciones" class="order-general-comment">

@@ -237,7 +237,16 @@
             [class.work-ticket--delivery]="ficha.tipo_orden === 'delivery'"
             [class.work-ticket--preorden]="ficha.tipo_flujo === 'preorden'">
             @if(nivelLogros()>0 && ficha.mesero_id===sesionSeleccionada()?.user?.id){<app-service-fortress-frame [level]="nivelLogros()" />}
-            <div class="ticket-head"><div><span>FICHA ENTREGADA</span><h3>#{{ ficha.numero_orden }}@if (ficha.sufijo_ficha) { -{{ ficha.sufijo_ficha }} }</h3><small class="ticket-table">{{ etiquetaUbicacion(ficha) }}</small></div><div class="delivered-badge">✓ Entregada</div></div>
+            <div class="ticket-head">
+              <div><span>FICHA ENTREGADA</span><h3>#{{ ficha.numero_orden }}@if (ficha.sufijo_ficha) { -{{ ficha.sufijo_ficha }} }</h3><small class="ticket-table">{{ etiquetaUbicacion(ficha) }}</small></div>
+              <div class="ticket-head-actions">
+                <div class="delivered-badge">✓ Entregada</div>
+                @if (puedeDeshacerEntrega(ficha)) {
+                  <button type="button" class="ticket-more-button" aria-label="Más acciones de la ficha entregada"
+                    (click)="abrirAccionesFicha(ficha)">•••</button>
+                }
+              </div>
+            </div>
             <div class="ticket-detail-meta"><span class="ticket-client-name"><b>{{ ficha.cliente || 'Cliente no registrado' }}</b></span><span>{{ ficha.total_items }} producto(s)</span><span>{{ ficha.entregada_en | date:'HH:mm' }}</span></div>
             @let grupos = agruparDetalles(ficha);
             <div class="items delivered-items" [style.--items-estimated-height]="(24 + grupos.length * 82) + 'px'">@for (grupo of grupos; track grupo.clave) {
@@ -546,6 +555,12 @@
           @if (fichaMenu.tipo_orden === 'delivery') { <button type="button" (click)="cerrarAccionesFicha(); abrirUbicacion(fichaMenu)"><span class="sheet-action-icon"><app-icon name="map-pin" [size]="21" /></span><span><b>Ver ubicación</b><small>Dirección y referencia del delivery</small></span><strong>›</strong></button> }
           @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'entregado') { <button type="button" class="sheet-release" [disabled]="procesando() === 'liberar-' + fichaMenu.id" (click)="cerrarAccionesFicha(); solicitarLiberacion(fichaMenu)"><span class="sheet-action-icon"><app-icon name="log-out" [size]="21" /></span><span><b>Liberar ficha</b><small>Otro mesero podrá atenderla; el pedido se conserva</small></span><strong>›</strong></button> }
           @if (fichaMenu.mesero_id === sesionSeleccionada()?.user?.id && fichaMenu.estado !== 'cancelado' && fichaMenu.estado !== 'entregado') { <div class="sensitive-actions-label">Requiere autorización</div><button type="button" class="sheet-danger" (click)="cerrarAccionesFicha(); solicitarCancelacionOrden(fichaMenu)"><span class="sheet-action-icon"><app-icon name="trash" [size]="21" /></span><span><b>Solicitar cancelación</b><small>Exige motivo y PIN de un encargado</small></span><strong>›</strong></button> }
+          @if (puedeDeshacerEntrega(fichaMenu)) {
+            <button type="button" class="sheet-danger" [disabled]="!!procesando()" (click)="confirmarDeshacerEntrega(fichaMenu)">
+              <span class="sheet-action-icon" aria-hidden="true">↶</span>
+              <span><b>Deshacer entrega</b><small>Devuelve esta ficha a Servicio</small></span><strong>›</strong>
+            </button>
+          }
         </div>
         <button type="button" class="sheet-cancel" (click)="cerrarAccionesFicha()">Cerrar menú</button>
       </section>

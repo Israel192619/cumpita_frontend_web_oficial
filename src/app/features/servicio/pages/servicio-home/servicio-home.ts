@@ -2045,6 +2045,46 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   cerrarAccionesFicha(): void { this.fichaAcciones.set(null); }
 
+  puedeDeshacerEntrega(ficha: ServicioFicha): boolean {
+    const meseroId = this.sesionSeleccionada()?.user.id;
+    return ficha.estado === 'entregado' && !!ficha.cierre_entrega_id && !!meseroId
+      && (ficha.mesero_id === meseroId || ficha.cerrada_por_id === meseroId);
+  }
+
+  confirmarDeshacerEntrega(ficha: ServicioFicha): void {
+    const sesion = this.sesionSeleccionada();
+    const cierreId = ficha.cierre_entrega_id;
+    const destino = ficha.destino_entrega;
+    if (!sesion || !cierreId || !destino || !this.puedeDeshacerEntrega(ficha) || this.procesando()) return;
+    this.cerrarAccionesFicha();
+    this.confirmDialog.confirm({
+      title: `¿Deshacer la entrega de la ficha ${this.numeroVisualFicha(ficha)}?`,
+      message: 'La ficha volverá a Servicio. Los productos que se marcaron al cerrarla recuperarán su estado anterior.',
+      confirmText: 'Sí, deshacer entrega',
+      cancelText: 'Volver',
+      confirmColor: 'danger',
+    }).subscribe(confirmado => {
+      if (!confirmado || this.procesando() || this.sesionSeleccionada()?.session_id !== sesion.session_id) return;
+      this.procesando.set(`deshacer-entrega-${this.claveFicha(ficha)}`);
+      this.servicio.deshacerEntrega(ficha.id, destino, cierreId, sesion.token).subscribe({
+        next: () => {
+          this.procesando.set(null);
+          if (this.sesionSeleccionada()?.session_id === sesion.session_id) {
+            this.viendoEntregadas.set(false);
+            this.viendoTodas.set(false);
+          }
+          this.toastr.success(`Entrega de la ficha ${this.numeroVisualFicha(ficha)} deshecha.`);
+          this.cargar(false);
+        },
+        error: error => {
+          this.procesando.set(null);
+          this.toastr.error(error?.error?.message || 'No se pudo deshacer la entrega.');
+          if (error?.status === 409) this.cargar(false);
+        },
+      });
+    });
+  }
+
   confirmarLiberacion(): void {
     const ficha = this.fichaALiberar();
     const sesion = this.requerirSesion();
@@ -2453,6 +2493,10 @@ export class ServicioHome implements OnInit, OnDestroy {
         // La respuesta HTTP controla la animación de nuestra propia entrega.
         if (evento.accion === 'entregada' && this.entregasPendientes.has(claveEvento)) return;
         if (evento.accion === 'entregada') this.retirarFichaDeColas(ordenId, evento.destino_entrega || evento.ficha?.destino_entrega);
+        if (evento.accion === 'entrega_deshecha') {
+          this.cargar(false);
+          return;
+        }
         const sesion = this.sesionSeleccionada();
         if (evento.actividad && sesion && sesion.user.id === evento.mesero_id && evento.actividad.user_id !== sesion.user.id) {
           this.toastr.info(evento.actividad.mensaje);
