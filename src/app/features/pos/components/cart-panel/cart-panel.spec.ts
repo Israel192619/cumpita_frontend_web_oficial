@@ -8,7 +8,7 @@ import { CartItem, PosService } from '../../services/pos-service';
 import { CartPanelComponent } from './cart-panel';
 import { ModificadorEstructurado, ModificadorOpcion } from '@app/core/models/producto';
 
-function crearComponente() {
+function crearComponente(renderizar = false) {
   TestBed.configureTestingModule({
     imports: [CartPanelComponent],
     providers: [
@@ -16,11 +16,59 @@ function crearComponente() {
       { provide: ProductoService, useValue: {} },
       { provide: ConfirmDialogService, useValue: {} },
       { provide: ToastrService, useValue: { success: () => {}, warning: () => {}, info: () => {}, error: () => {} } },
-      { provide: ConfiguracionService, useValue: { cargar: () => of({}) } },
+      { provide: ConfiguracionService, useValue: { cargar: () => of({}), permiteFechaTrabajo: () => false } },
     ],
-  }).overrideComponent(CartPanelComponent, { set: { template: '', imports: [], styles: [], styleUrls: [] } });
+  });
+  if (!renderizar) TestBed.overrideComponent(CartPanelComponent, { set: { template: '', imports: [], styles: [], styleUrls: [] } });
   return TestBed.createComponent(CartPanelComponent);
 }
+
+describe('Scroll del modal de modificadores', () => {
+  it.each([
+    { producto: 'Pescado', grupo: 'Guarniciones', opcion: 'Yuca', predeterminado: true, manejaStock: false },
+    { producto: 'Pollo', grupo: 'Presas', opcion: 'Pecho', predeterminado: false, manejaStock: true },
+  ])('conserva la opción enfocada tras seleccionar y refrescar $grupo', ({ producto, grupo, opcion, predeterminado, manejaStock }) => {
+    const fixture = crearComponente(true);
+    const component = fixture.componentInstance;
+    const option: ModificadorOpcion = {
+      id: 21, nombre: opcion, activo: true, precio_extra: 0, predeterminado, maneja_stock: manejaStock,
+      stock_disponible: manejaStock ? 5 : undefined,
+    };
+    const group: ModificadorEstructurado = {
+      id: 51, nombre: grupo, tipo: 'multiple', requerido: false, activo: true, opciones: [option],
+    };
+    const item: CartItem = {
+      id: 1, cantidad: 1, precio_unitario: 45, subtotal: 45,
+      producto: { id: 7, categoria_id: 1, nombre: producto, precio: 45, activo: true,
+        maneja_stock: false, modificadores: [group] },
+    };
+    fixture.componentRef.setInput('items', [item]);
+    fixture.detectChanges();
+    const editButton: HTMLButtonElement = fixture.nativeElement.querySelector('.modifier-edit-btn');
+    editButton.click();
+    fixture.detectChanges();
+    const groupElement: HTMLElement = fixture.nativeElement.querySelector('.modifier-group');
+    const button = groupElement.querySelector<HTMLButtonElement>('.modifier-option-btn')!;
+    component.modifierReservationRequested.subscribe(request => request.accept());
+    button.focus();
+    button.click();
+    fixture.detectChanges();
+    expect(button.classList.contains('active')).toBe(true);
+
+    // El catálogo puede devolver nuevos objetos para los mismos IDs
+    // mientras el modal sigue abierto (incluidos los cambios de stock).
+    const actualizada = { ...option, nombre: opcion + ' actualizado', stock_disponible: manejaStock ? 4 : undefined };
+    component.refreshModifierModalProduct({ ...item.producto, modificadores: [{ ...group, opciones: [actualizada] }] });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.modifier-group')).toBe(groupElement);
+    expect(groupElement.querySelector('.modifier-option-btn')).toBe(button);
+    expect(button.ownerDocument.activeElement).toBe(button);
+    expect(button.textContent).toContain(actualizada.nombre);
+    expect(button.classList.contains('active')).toBe(true);
+    fixture.destroy();
+  });
+});
 
 describe('Stock de productos al editar una orden', () => {
   it('permite conservar la unidad ya vendida y cuenta las líneas de todos los destinos al aumentar', () => {
