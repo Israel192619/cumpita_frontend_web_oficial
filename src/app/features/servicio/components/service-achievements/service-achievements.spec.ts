@@ -180,4 +180,36 @@ describe('Insignias personales de Servicio',()=>{
   fixture.detectChanges();
   expect(panel.querySelector('[role=status]')).toBeNull();
  });
+
+ it('usa los objetos y fondos de la nueva edición en la ficha y la celebración', () => {
+  vi.setSystemTime(new Date('2026-12-10T16:00:00Z'));
+  const cinema = [
+   ['El látigo de Indiana Jones', 'latigo-indiana', 'suave'],
+   ['El paraguas volador de Mary Poppins', 'paraguas-poppins', 'vuelo'],
+   ['El Sombrero Seleccionador', 'sombrero-seleccionador', 'velo'],
+   ['La kryptonita de Superman', 'kryptonita-superman', 'energia'],
+   ['La máscara de Stanley', 'mascara-stanley', 'destello'],
+  ];
+  const metas = cinema.map(([nombre], index) => ({ nombre, cantidad: (index + 1) * 5 }));
+  const fixture = TestBed.createComponent(ServiceAchievements);
+  const panel: HTMLElement = fixture.nativeElement;
+
+  for (const [index, [name, file, effect]] of cinema.entries()) {
+   fixture.componentRef.setInput('summary', {
+    usuario_id: 1, fecha: '2026-12-10', es_historial: false,
+    fichas_cerradas: (index + 1) * 5, metas,
+   });
+   fixture.detectChanges();
+
+   const image = '/images/logros/cine/' + file + '.webp';
+   const banner = 'url("/images/logros/cine/' + file + '-banner.webp")';
+   expect(panel.querySelector('.material-emblem img')?.getAttribute('src')).toBe(image);
+   expect(panel.querySelector<HTMLElement>('.service-achievements')?.style.getPropertyValue('--cine-banner')).toBe(banner);
+   expect(panel.querySelector('app-service-fortress-frame')?.getAttribute('data-tier')).toBe(String(15 + index));
+   expect(panel.querySelector('.cine-reveal img')?.getAttribute('src')).toBe(image);
+   expect(panel.querySelector('.cine-reveal')?.getAttribute('data-efecto')).toBe(effect);
+   expect(panel.querySelector<HTMLElement>('[role=status]')?.style.getPropertyValue('--cine-banner')).toBe(banner);
+   expect(panel.querySelector('[role=status]')?.textContent).toContain(name);
+  }
+ });
 });
