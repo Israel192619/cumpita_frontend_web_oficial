@@ -14,6 +14,7 @@ export class ConfirmDialogService {
       width: 'min(440px, calc(100vw - 24px))',
       maxWidth: 'calc(100vw - 24px)',
       disableClose: true,
+      ariaLabel: data.title,
       panelClass: 'confirm-dialog-panel',
       data
     });
