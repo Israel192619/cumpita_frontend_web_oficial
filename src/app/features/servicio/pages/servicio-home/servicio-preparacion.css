@@ -1,0 +1,38 @@
+.service-page .work-ticket .item > .item-progress {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.station-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid var(--service-border, #a6a6a6);
+  border-radius: 8px;
+  color: var(--service-muted, #6b655f);
+  font-size: .72em;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.station-badge--cocina { --neon: #67e8ff; --neon-fondo: #092630; }
+.station-badge--parrilla { --neon: #ffc369; --neon-fondo: #33200d; }
+
+.station-badge--lista {
+  color: var(--neon);
+  border-color: var(--neon);
+  background: var(--neon-fondo);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--neon) 55%, transparent),
+    inset 0 0 6px color-mix(in srgb, var(--neon) 28%, transparent);
+}
+
+.service-page .work-ticket .item.item--preparado > .check {
+  border: 2px solid #67e8ff;
+  background: #092630;
+  box-shadow: 0 0 10px #67e8ff99, inset 0 0 5px #67e8ff55;
+}

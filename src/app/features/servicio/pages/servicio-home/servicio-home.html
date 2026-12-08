@@ -170,13 +170,25 @@
               <button type="button" class="view-location" (click)="abrirUbicacion(ficha)"><app-icon name="map-pin" [size]="17" /> Ver ubicación</button>
             }
             @let grupos = agruparDetalles(ficha);
-            <div class="items" [style.--items-estimated-height]="(24 + grupos.length * 82) + 'px'">
+            <div class="items" [style.--items-estimated-height]="(24 + grupos.length * 106) + 'px'">
               @for (grupo of grupos; track grupo.clave) {
                 @if (grupo.inicioCategoria) { <h4 class="service-category">{{ grupo.categoria }}</h4> }
-                <button type="button" class="item" [class.ready]="grupo.detalles[0].servido || ficha.estado === 'entregado'" [class.item--immediate]="esGrupoSalidaInmediataServicio(grupo, ficha)" [attr.aria-label]="ayuda ? (grupo.detalles[0].servido ? 'Corregir entrega de ' : 'Confirmar ayuda con ') + grupo.producto : null" [disabled]="!sesionSeleccionada() || ficha.estado === 'entregado' || confirmacionesPendientes().has(grupo.detalles[0].id) || (!!grupo.detalles[0].llevando_por_id && grupo.detalles[0].llevando_por_id !== sesionSeleccionada()?.user?.id) || (ayuda && !grupo.detalles[0].servido && !puedeMarcarAyuda(ficha, grupo.detalles[0]))" (click)="confirmar(grupo.detalles[0].id, grupo.detalles[0].servido)">
-                  <span class="check">{{ grupo.detalles[0].servido || ficha.estado === 'entregado' ? '✓' : '' }}</span>
+                @let detalle = grupo.detalles[0];
+                @let entregado = detalle.servido || ficha.estado === 'entregado';
+                <button type="button" class="item" [class.ready]="entregado" [class.item--preparado]="grupo.listo && !entregado" [class.item--immediate]="esGrupoSalidaInmediataServicio(grupo, ficha)" [attr.aria-label]="ayuda ? (detalle.servido ? 'Corregir entrega de ' : 'Confirmar ayuda con ') + grupo.producto : null" [disabled]="!sesionSeleccionada() || ficha.estado === 'entregado' || confirmacionesPendientes().has(detalle.id) || (!!detalle.llevando_por_id && detalle.llevando_por_id !== sesionSeleccionada()?.user?.id) || (ayuda && !detalle.servido && !puedeMarcarAyuda(ficha, detalle))" (click)="confirmar(detalle.id, detalle.servido)">
+                  <span class="check">{{ entregado ? '✓' : '' }}</span>
                   <app-service-product-image [url]="grupo.imagenUrl" /><span class="item-copy"><b><em>{{ grupo.cantidad }}×</em> {{ grupo.producto }} <i *ngIf="grupo.precioUnitario > 0" class="service-item-price">{{ formatearPrecio(grupo.precioUnitario) }}</i></b>@if (grupo.opcionesEstilo.length) { <small class="modifier-compact-list">@for (opcion of grupo.opcionesEstilo; track $index) { <span>{{ opcion.nombre }}</span> }</small> }@if (grupo.nota) { <small class="item-note">Nota: {{ grupo.nota }}</small> }@if (grupo.detalles[0].entregado_por) { <small class="service-delivered-by">Entregado por {{ grupo.detalles[0].entregado_por }}</small> }</span>
-                  <span class="state">{{ esGrupoSalidaInmediataServicio(grupo, ficha) ? 'SERVIR PRIMERO' : grupo.detalles[0].llevando_por ? grupo.detalles[0].llevando_por + ' lo lleva' : grupo.detalles[0].servido || ficha.estado === 'entregado' ? 'Entregado' : grupo.listo ? 'Listo' : grupo.cantidad > 1 ? grupo.cantidad + ' pendientes' : 'Pendiente' }}</span>
+                  <span class="item-progress">
+                    @if (!entregado && detalle.preparacion; as preparacion) {
+                      @if (preparacion.cocina !== null) {
+                        <span class="station-badge station-badge--cocina" [class.station-badge--lista]="preparacion.cocina">{{ preparacion.cocina ? 'Cocina lista' : 'Cocina pendiente' }}</span>
+                      }
+                      @if (preparacion.parrilla !== null) {
+                        <span class="station-badge station-badge--parrilla" [class.station-badge--lista]="preparacion.parrilla">{{ preparacion.parrilla ? 'Parrilla lista' : 'Parrilla pendiente' }}</span>
+                      }
+                    }
+                    <span class="state">{{ entregado ? 'Entregado' : esGrupoSalidaInmediataServicio(grupo, ficha) ? 'SERVIR PRIMERO' : detalle.llevando_por ? detalle.llevando_por + ' lo lleva' : grupo.listo ? 'Listo para llevar' : grupo.cantidad > 1 ? grupo.cantidad + ' pendientes' : 'Pendiente' }}</span>
+                  </span>
                 </button>
                 @if (grupo.detalles[0].llevando_por_id && (grupo.detalles[0].llevando_por_id === sesionSeleccionada()?.user?.id || ficha.mesero_id === sesionSeleccionada()?.user?.id)) { <button type="button" class="collaboration-link" [disabled]="!!procesando()" (click)="colaborar(grupo.detalles[0].id, 'cancelar')">Cancelar traslado de {{ grupo.detalles[0].llevando_por }}</button> }
               }

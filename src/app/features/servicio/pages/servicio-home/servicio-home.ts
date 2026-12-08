@@ -1,5 +1,5 @@
 import { ServiceStationQueue } from '../../components/service-station-queue/service-station-queue';
-import type { ServicioColaEstacion } from '../../services/servicio-service';
+import type { ServicioColaEstacion, ServicioPreparacion } from '../../services/servicio-service';
 import { ServiceFortressFrame } from '../../components/service-fortress-frame/service-fortress-frame';
 import { nivelVisualLogro } from '../../components/service-achievements/service-achievement-appearance';
 import { ServiceAchievements } from '../../components/service-achievements/service-achievements';
@@ -176,7 +176,7 @@ export function seleccionarOfertaAsistenteMesero(
   selector: 'app-servicio-home',
   imports: [ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
   templateUrl: './servicio-home.html',
-  styleUrls: ['./servicio-home.css', './servicio-theme.css', './servicio-assistant.css', './servicio-tickets-redesign.css', './servicio-minimal.css', './servicio-header-modern.css', './servicio-ticket-modern.css', './servicio-preordenes.css', './servicio-dark-palette.css', './servicio-actions-modern.css', './servicio-text-size.css', './servicio-product-images.css', './servicio-fortress.css', './servicio-station-queue.css', './servicio-performance.css', './servicio-ayudar.css']
+  styleUrls: ['./servicio-home.css', './servicio-theme.css', './servicio-assistant.css', './servicio-tickets-redesign.css', './servicio-minimal.css', './servicio-header-modern.css', './servicio-ticket-modern.css', './servicio-preordenes.css', './servicio-dark-palette.css', './servicio-actions-modern.css', './servicio-text-size.css', './servicio-product-images.css', './servicio-fortress.css', './servicio-station-queue.css', './servicio-performance.css', './servicio-ayudar.css', './servicio-preparacion.css']
 })
 export class ServicioHome implements OnInit, OnDestroy {
   readonly modifierColorStyle = modifierColorStyle;
@@ -1735,7 +1735,7 @@ export class ServicioHome implements OnInit, OnDestroy {
       });
       return;
     }
-    const estadoAnterior = { listo: detalle.listo, servido: detalle.servido };
+    const estadoAnterior = { listo: detalle.listo, servido: !!detalle.servido };
     this.cargaSub?.unsubscribe();
     this.registrarActualizacionLocal(ficha.id);
     this.actualizarDetalleLocal(detalleId, true, true);
@@ -1767,7 +1767,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.servicio.desconfirmar(detalle.id, token).subscribe({
       next: estado => {
         this.cargaSub?.unsubscribe();
-        this.actualizarDetalleLocal(detalle.id, estado.listo, false);
+        this.actualizarDetalleLocal(detalle.id, estado.listo, false, estado.preparacion);
         this.marcarConfirmacionPendiente(detalle.id, false);
         const sesionActual = this.sesionSeleccionada();
         if (sesionActual) this.guardarTableroSesion(sesionActual);
@@ -1900,7 +1900,9 @@ export class ServicioHome implements OnInit, OnDestroy {
       const nota = detalle.nota?.trim() || null;
       const precioUnitario = Number(detalle.precio_unitario ?? 0);
       const categoria = detalle.categoria?.trim() || 'Sin categoría';
-      const clave = JSON.stringify([detalle.producto_id ?? null, categoria, detalle.producto.trim().toLocaleLowerCase(), precioUnitario.toFixed(2), opciones.map(opcion => opcion.toLocaleLowerCase()), detalle.opciones_resumen ?? null, nota?.toLocaleLowerCase() || '', separarPorEstado ? detalle.listo : null, separarPorEstado ? detalle.llevando_por_id : null, separarPorEstado ? detalle.servido : null, separarPorEstado ? detalle.entregado_por : null]);
+      const estado = separarPorEstado ? [detalle.listo, detalle.llevando_por_id, detalle.servido, detalle.entregado_por,
+        detalle.preparacion?.cocina, detalle.preparacion?.parrilla] : null;
+      const clave = JSON.stringify([detalle.producto_id ?? null, categoria, detalle.producto.trim().toLocaleLowerCase(), precioUnitario.toFixed(2), opciones.map(opcion => opcion.toLocaleLowerCase()), detalle.opciones_resumen ?? null, nota?.toLocaleLowerCase() || '', estado]);
       const grupo: GrupoDetalleServicio = grupos.get(clave) || {
         clave,
         categoria,
@@ -2551,12 +2553,13 @@ export class ServicioHome implements OnInit, OnDestroy {
         // También sirve de respaldo si una versión antigua del servidor no envía la ficha.
         this.cargar(false);
       }),
-      this.reverb.escucharCanal('canal-ordenes', '.OrdenCocinaActualizada').subscribe((evento: { orden_id?: number; origen?: string | null; detalles?: { id: number; listo: boolean; servido: boolean }[] }) => {
+      this.reverb.escucharCanal('canal-ordenes', '.OrdenCocinaActualizada').subscribe((evento: { orden_id?: number; origen?: string | null; detalles?: { id: number; listo: boolean; preparacion?: ServicioPreparacion }[] }) => {
         // Los cambios de Servicio llegan por el evento liviano anterior. Evita una
         // segunda descarga completa del tablero en cada toma de ficha.
         if (evento.origen === 'servicio') return;
         const pendientes = this.confirmacionesPendientes();
-        const detalles = (evento.detalles ?? []).filter(detalle => !pendientes.has(detalle.id));
+        const detalles = (evento.detalles ?? []).filter(detalle => !pendientes.has(detalle.id))
+          .map(({ id, listo, preparacion }) => ({ id, listo, preparacion }));
         this.actualizarDetallesLocales(detalles, evento.orden_id);
         // La cola y los cambios que no trae el evento aún se concilian con el tablero.
         this.programarRecargaTablero();
@@ -2606,11 +2609,11 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.actualizacionesLocales.set(ordenId, { cantidad: cantidad + 1, fecha: Date.now() });
   }
 
-  private actualizarDetalleLocal(detalleId: number, listo: boolean, servido?: boolean): void {
-    this.actualizarDetallesLocales([{ id: detalleId, listo, servido }]);
+  private actualizarDetalleLocal(detalleId: number, listo: boolean, servido: boolean, preparacion?: ServicioPreparacion): void {
+    this.actualizarDetallesLocales([{ id: detalleId, listo, servido, preparacion }]);
   }
 
-  private actualizarDetallesLocales(cambios: { id: number; listo: boolean; servido?: boolean }[], ordenId?: number): void {
+  private actualizarDetallesLocales(cambios: { id: number; listo: boolean; servido?: boolean; preparacion?: ServicioPreparacion }[], ordenId?: number): void {
     if (!cambios.length) return;
     const porId = new Map(cambios.map(cambio => [cambio.id, cambio]));
     const actualizarFichas = (fichas: ServicioFicha[]): ServicioFicha[] => {
@@ -2621,9 +2624,14 @@ export class ServicioHome implements OnInit, OnDestroy {
         let cambioFicha = false;
         const detalles = ficha.detalles.map(detalle => {
           const cambio = porId.get(detalle.id);
-          if (!cambio || (detalle.listo === cambio.listo && detalle.servido === cambio.servido)) return detalle;
+          if (!cambio || (cambio.servido === undefined && detalle.servido)) return detalle;
+          const servido = cambio.servido ?? detalle.servido;
+          const preparacion = cambio.preparacion ?? detalle.preparacion;
+          if (detalle.listo === cambio.listo && detalle.servido === servido
+            && detalle.preparacion?.cocina === preparacion?.cocina
+            && detalle.preparacion?.parrilla === preparacion?.parrilla) return detalle;
           cambioFicha = true;
-          return { ...detalle, listo: cambio.listo, servido: cambio.servido };
+          return { ...detalle, listo: cambio.listo, servido, preparacion };
         });
         if (!cambioFicha) return;
         const listos = detalles.filter(detalle => detalle.listo).length;
