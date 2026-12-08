@@ -131,3 +131,8 @@
   padding-block: 6px;
   color: var(--color-text-secondary);
 }
+
+.service-page .work-ticket > app-service-ticket-changes {
+  display: block;
+  z-index: 3;
+}
