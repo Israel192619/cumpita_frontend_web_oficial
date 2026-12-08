@@ -10,10 +10,11 @@ import type { ServicioCambioFicha, ServicioDetalleCambio } from '../../services/
 export class ServiceTicketChanges {
   readonly cambios = input.required<ServicioCambioFicha[]>();
   readonly ficha = input.required<string>();
-  readonly mesero = input.required<number>();
+  readonly mesero = input<number | null>(null);
+  readonly estacion = input<number | null>(null);
   readonly abierto = signal(false);
   private readonly revisado = signal<{ clave: string; id: number } | null>(null);
-  private readonly clave = computed(() => `servicio_cambios_revisados:${this.mesero()}:${this.ficha()}`);
+  private readonly clave = computed(() => `servicio_cambios_revisados:${this.estacion() === null ? this.mesero() : 'kds:' + this.estacion()}:${this.ficha()}`);
   readonly panelId = computed(() => 'cambios-ficha-' + this.ficha());
 
   readonly pendientes = computed(() => {
@@ -21,7 +22,7 @@ export class ServiceTicketChanges {
     const revision = this.revisado();
     let ultimo = revision?.clave === clave ? revision.id : 0;
     try { ultimo = Math.max(ultimo, Number(localStorage.getItem(clave)) || 0); } catch {}
-    return this.cambios().filter(cambio => cambio.id > ultimo && cambio.usuario_id !== this.mesero());
+    return this.cambios().filter(cambio => cambio.id > ultimo && (this.mesero() === null || cambio.usuario_id !== this.mesero()));
   });
 
   marcarRevisado(): void {

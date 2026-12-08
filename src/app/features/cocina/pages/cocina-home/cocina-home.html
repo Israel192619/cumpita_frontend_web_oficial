@@ -233,6 +233,12 @@
       [class.kds-ticket--cocina-seleccionada]="estacionActual()?.codigo === 'COCINA' && esFichaSeleccionadaConClick(orden)"
       [class.kds-ticket--attention-call]="fichasLlamadas().has(claveOrden(orden))"
       [class.kds-ticket--ready-attention]="requiereAtencionDeCocina(orden)">
+      <ng-template #avisoCambiosEstacion>
+        @if (orden.cambios?.length && estacionActual(); as estacion) {
+          <app-service-ticket-changes [cambios]="orden.cambios!" [ficha]="claveOrden(orden)"
+            [estacion]="estacion.id" (click)="$event.stopPropagation()" />
+        }
+      </ng-template>
       @if (!verServidos() && esFichaServidaParrilla(orden) && !idsOrdenesSaliendo().has(claveOrden(orden))) {
         @let plegada = fichasServidasPlegadas().has(claveOrden(orden));
         <button type="button" class="served-summary" (click)="toggleFichaServida(orden)"
@@ -242,6 +248,7 @@
           <span class="served-summary__identity"><b>{{ numeroVisualFicha(orden) }}</b><strong>{{ orden.cliente?.nombre || 'Cliente sin nombre' }}</strong><span class="served-summary__chevron" aria-hidden="true">{{ plegada ? '+' : '−' }}</span></span>
           <span class="served-summary__meta"><span>{{ etiquetaTipoOrden(orden) }}</span><span>Mesero: <b>{{ orden.mesero?.name || 'Sin asignar' }}</b></span></span>
         </button>
+        <ng-container *ngTemplateOutlet="avisoCambiosEstacion" />
         <div class="served-products" [id]="'served-products-' + claveOrden(orden)" [hidden]="plegada">
           @if (!plegada) {
             <p *ngIf="orden.observaciones" class="served-products__note">{{ orden.observaciones }}</p>
@@ -285,6 +292,7 @@
         <span *ngIf="orden.asignacion" class="ticket-assignment">Para {{ orden.asignacion.nombre }}</span>
       </header>
 
+      <ng-container *ngTemplateOutlet="avisoCambiosEstacion" />
       <div class="ticket-meta" [class.ticket-meta--inactive]="esPreordenProgramada(orden)">
         <strong>{{ numeroVisualFicha(orden) }}</strong>
         <span>{{ etiquetaTipoOrden(orden) }}</span>
@@ -309,7 +317,7 @@
         <p>{{ orden.observaciones }}</p>
       </aside>
 
-      <section *ngIf="tieneCambiosRecientes(orden)" class="ticket-changes">
+      <section *ngIf="(!orden.cambios?.length || orden.estado === 'cancelado') && tieneCambiosRecientes(orden)" class="ticket-changes">
         <strong>Cambio en POS</strong>
         <span class="change-summary" [ngClass]="claseCambio(orden.cambios_recientes![0])">
           {{ etiquetaCambio(orden.cambios_recientes![0]) }}

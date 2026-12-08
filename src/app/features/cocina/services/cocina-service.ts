@@ -1,3 +1,4 @@
+import type { ServicioCambioFicha } from '../../servicio/services/servicio-service';
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../../../../environments/environment';
@@ -74,6 +75,7 @@ export interface KdsOrden {
   mesa?: { id: number; numero: string } | null;
   detalles: KdsDetalle[];
   cambios_recientes?: KdsCambioOrden[];
+  cambios?: ServicioCambioFicha[];
   fecha_programada?: string | null;
   preorden_activada_en?: string | null;
   tipo_flujo?: 'normal' | 'preorden';

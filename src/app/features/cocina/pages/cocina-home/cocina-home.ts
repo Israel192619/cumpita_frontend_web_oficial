@@ -1,3 +1,4 @@
+import { ServiceTicketChanges } from '../../../servicio/components/service-ticket-changes/service-ticket-changes';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { Component, ElementRef, HostListener, Inject, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
@@ -142,7 +143,7 @@ export function construirColaAsistenteKds(ordenes: KdsOrden[], ahora = Date.now(
 
 @Component({
   selector: 'app-cocina-home',
-  imports: [RouterLink, CommonModule, Icon, ParrillaVoz],
+  imports: [RouterLink, CommonModule, Icon, ParrillaVoz, ServiceTicketChanges],
   templateUrl: './cocina-home.html',
   styleUrls: ['./cocina-home.css', './cocina-states.css', './cocina-theme.css', './cocina-assistant.css', './cocina-dark-palette.css', './cocina-served.css'],
 })
