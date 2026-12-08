@@ -29,7 +29,7 @@ const LOGROS_CINE = [
  { nombre: 'El paraguas volador de Mary Poppins', archivo: 'paraguas-poppins', efecto: 'vuelo', escalon: 2 },
  { nombre: 'El Sombrero Seleccionador', archivo: 'sombrero-seleccionador', efecto: 'velo', escalon: 3 },
  { nombre: 'La kryptonita de Superman', archivo: 'kryptonita-superman', efecto: 'energia', escalon: 4 },
- { nombre: 'La máscara de Stanley', archivo: 'mascara-stanley', efecto: 'destello', escalon: 5 },
+ { nombre: 'La Máscara', archivo: 'mascara-stanley', efecto: 'destello', escalon: 5 },
 ].map((logro, index) => {
  const base = '/images/logros/cine/' + logro.archivo;
  return {

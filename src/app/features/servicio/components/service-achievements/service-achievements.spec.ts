@@ -188,7 +188,7 @@ describe('Insignias personales de Servicio',()=>{
    ['El paraguas volador de Mary Poppins', 'paraguas-poppins', 'vuelo'],
    ['El Sombrero Seleccionador', 'sombrero-seleccionador', 'velo'],
    ['La kryptonita de Superman', 'kryptonita-superman', 'energia'],
-   ['La máscara de Stanley', 'mascara-stanley', 'destello'],
+   ['La Máscara', 'mascara-stanley', 'destello'],
   ];
   const metas = cinema.map(([nombre], index) => ({ nombre, cantidad: (index + 1) * 5 }));
   const fixture = TestBed.createComponent(ServiceAchievements);
