@@ -1,4 +1,3 @@
-// La apariencia pertenece al objeto, no a su posición en una edición.
 const APARIENCIAS = [
   "Brújula de Jack Sparrow",
   "Sable de luz",
@@ -26,11 +25,16 @@ const LOGROS_CINE = [
  { nombre: 'El tablero de Jumanji', archivo: 'jumanji', efecto: 'energia' },
  { nombre: 'El control remoto universal', archivo: 'control', efecto: 'tiempo' },
  { nombre: 'La lámpara del Genio', archivo: 'lampara', efecto: 'humo' },
+ { nombre: 'El látigo de Indiana Jones', archivo: 'latigo-indiana', efecto: 'suave', escalon: 1 },
+ { nombre: 'El paraguas volador de Mary Poppins', archivo: 'paraguas-poppins', efecto: 'vuelo', escalon: 2 },
+ { nombre: 'El Sombrero Seleccionador', archivo: 'sombrero-seleccionador', efecto: 'velo', escalon: 3 },
+ { nombre: 'La kryptonita de Superman', archivo: 'kryptonita-superman', efecto: 'energia', escalon: 4 },
+ { nombre: 'La Máscara', archivo: 'mascara-stanley', efecto: 'destello', escalon: 5 },
 ].map((logro, index) => {
  const base = '/images/logros/cine/' + logro.archivo;
  return {
   ...logro,
-  nivel: APARIENCIAS.length + index + 1,
+  nivel: APARIENCIAS.length + (logro.escalon ?? index + 1),
   imagen: base + '.webp',
   banner: 'url("' + base + '-banner.webp")',
  };
