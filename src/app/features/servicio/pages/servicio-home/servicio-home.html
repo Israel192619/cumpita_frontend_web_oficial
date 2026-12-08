@@ -181,13 +181,19 @@
                   <span class="item-progress">
                     @if (!entregado && detalle.preparacion; as preparacion) {
                       @if (preparacion.cocina !== null) {
-                        <span class="station-badge station-badge--cocina" [class.station-badge--lista]="preparacion.cocina">{{ preparacion.cocina ? 'Cocina lista' : 'Cocina pendiente' }}</span>
+                        <span class="station-badge station-badge--cocina" [class.station-badge--lista]="preparacion.cocina" [title]="preparacion.cocina ? 'Cocina lista' : 'Cocina en preparación'">Cocina</span>
                       }
                       @if (preparacion.parrilla !== null) {
-                        <span class="station-badge station-badge--parrilla" [class.station-badge--lista]="preparacion.parrilla">{{ preparacion.parrilla ? 'Parrilla lista' : 'Parrilla pendiente' }}</span>
+                        <span class="station-badge station-badge--parrilla" [class.station-badge--lista]="preparacion.parrilla" [title]="preparacion.parrilla ? 'Parrilla lista' : 'Parrilla en preparación'">Parrilla</span>
                       }
                     }
-                    <span class="state">{{ entregado ? 'Entregado' : esGrupoSalidaInmediataServicio(grupo, ficha) ? 'SERVIR PRIMERO' : detalle.llevando_por ? detalle.llevando_por + ' lo lleva' : grupo.listo ? 'Listo para llevar' : grupo.cantidad > 1 ? grupo.cantidad + ' pendientes' : 'Pendiente' }}</span>
+                    @if (entregado) {
+                      <span class="state">Entregado</span>
+                    } @else if (esGrupoSalidaInmediataServicio(grupo, ficha)) {
+                      <span class="state">Servir primero</span>
+                    } @else if (detalle.llevando_por) {
+                      <span class="state">{{ detalle.llevando_por }} lo lleva</span>
+                    }
                   </span>
                 </button>
                 @if (grupo.detalles[0].llevando_por_id && (grupo.detalles[0].llevando_por_id === sesionSeleccionada()?.user?.id || ficha.mesero_id === sesionSeleccionada()?.user?.id)) { <button type="button" class="collaboration-link" [disabled]="!!procesando()" (click)="colaborar(grupo.detalles[0].id, 'cancelar')">Cancelar traslado de {{ grupo.detalles[0].llevando_por }}</button> }

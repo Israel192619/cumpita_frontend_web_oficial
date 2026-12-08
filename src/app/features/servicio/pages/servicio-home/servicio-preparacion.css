@@ -4,31 +4,32 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
+
+.service-page .work-ticket .item > .item-progress:empty { display: none; }
 
 .station-badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 8px;
+  padding: 2px 6px;
   border: 1px solid var(--service-border, #a6a6a6);
-  border-radius: 8px;
+  border-radius: 4px;
   color: var(--service-muted, #6b655f);
-  font-size: .72em;
+  font-size: .68em;
   font-weight: 750;
   line-height: 1.2;
 }
 
-.station-badge--cocina { --neon: #67e8ff; --neon-fondo: #092630; }
-.station-badge--parrilla { --neon: #ffc369; --neon-fondo: #33200d; }
+.station-badge--cocina { --neon: #67e8ff; }
+.station-badge--parrilla { --neon: #ffc369; }
 
 .station-badge--lista {
-  color: var(--neon);
+  color: #102129;
   border-color: var(--neon);
-  background: var(--neon-fondo);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--neon) 55%, transparent),
-    inset 0 0 6px color-mix(in srgb, var(--neon) 28%, transparent);
+  background: var(--neon);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--neon) 50%, transparent);
 }
 
 .service-page .work-ticket .item.item--preparado > .check {
