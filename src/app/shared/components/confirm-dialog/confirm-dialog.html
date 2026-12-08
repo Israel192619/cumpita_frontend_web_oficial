@@ -1,33 +1,23 @@
-<div class="dialog-container">
-  <div class="dialog-accent"
-    [class.primary]="data.confirmColor === 'primary'"
-    [class.success]="data.confirmColor === 'success'"
-    [class.warning]="data.confirmColor === 'warning'"
-    [class.danger]="!data.confirmColor || data.confirmColor === 'danger'"></div>
-
-  <div class="dialog-header">
-    <span class="dialog-icon"
-      [class.primary]="data.confirmColor === 'primary'"
-      [class.success]="data.confirmColor === 'success'"
-      [class.warning]="data.confirmColor === 'warning'"
-      [class.danger]="!data.confirmColor || data.confirmColor === 'danger'">!</span>
-    <div>
-      <small>CONFIRMACIÓN</small>
-      <h2>{{ data.title }}</h2>
-    </div>
+<div class="confirm-layout" [attr.data-tone]="data.confirmColor ?? 'danger'">
+  <div class="confirm-heading">
+    <span class="confirm-symbol" aria-hidden="true">
+      @switch (data.confirmColor) {
+        @case ('success') { ✓ }
+        @case ('primary') { → }
+        @case ('warning') { ! }
+        @default { ! }
+      }
+    </span>
+    <h2>{{ data.title }}</h2>
   </div>
 
-  <p class="content">{{ data.message }}</p>
+  <p class="confirm-message">{{ data.message }}</p>
 
-  <div class="actions">
+  <div class="confirm-actions">
     <button type="button" class="cancel-button" (click)="onCancel()">
       {{ data.cancelText || 'Cancelar' }}
     </button>
-    <button type="button" class="confirm-button" (click)="onConfirm()"
-      [class.primary]="data.confirmColor === 'primary'"
-      [class.success]="data.confirmColor === 'success'"
-      [class.warning]="data.confirmColor === 'warning'"
-      [class.danger]="!data.confirmColor || data.confirmColor === 'danger'">
+    <button type="button" class="confirm-button" (click)="onConfirm()">
       {{ data.confirmText || 'Confirmar' }}
     </button>
   </div>

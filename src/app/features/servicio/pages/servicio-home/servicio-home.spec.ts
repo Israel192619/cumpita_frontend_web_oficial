@@ -55,6 +55,35 @@ describe('Asistente de Servicio', () => {
     }
   });
 
+  it('muestra la preparación de cada estación sin marcar ni quitar la entrega por Reverb', () => {
+    const inicial = ficha();
+    const segundo = { ...inicial.detalles[0], id: 12, preparacion: { cocina: false, parrilla: false } };
+    inicial.detalles = [{ ...segundo, id: 11 }, segundo];
+    inicial.total_items = 2;
+    const cocina = new Subject();
+    const component = Object.assign(Object.create(ServicioHome.prototype), {
+      misFichas: signal([inicial]), todasFichas: signal([inicial]), disponibles: signal([]),
+      confirmacionesPendientes: signal(new Set()), subs: [], programarRecargaTablero: vi.fn(),
+      reverb: { escucharCanal: (_: string, evento: string) => evento === '.OrdenCocinaActualizada' ? cocina : new Subject() },
+    });
+    component.activarTiempoReal();
+    const emitir = (listo: boolean, parrilla: boolean, cocinaLista: boolean) => cocina.next({
+      orden_id: 1, origen: 'kds', detalles: [{ id: 11, listo, servido: listo, preparacion: { cocina: cocinaLista, parrilla } }],
+    });
+    const actual = () => component.misFichas()[0];
+
+    expect(component.agruparDetalles(actual())).toHaveLength(1);
+    emitir(false, true, false);
+    expect(actual().detalles[0]).toMatchObject({ listo: false, servido: false, preparacion: { cocina: false, parrilla: true } });
+    expect(component.agruparDetalles(actual())).toHaveLength(2);
+    emitir(true, true, true);
+    expect(actual().detalles[0]).toMatchObject({ listo: true, servido: false });
+    component.actualizarDetalleLocal(11, true, true);
+    emitir(false, true, false);
+    expect(actual().detalles[0]).toMatchObject({ listo: true, servido: true });
+    expect(component.programarRecargaTablero).toHaveBeenCalledTimes(3);
+  });
+
   it('prioriza una ficha propia completa antes de tomar otra ficha', () => {
     const propia = ficha({ id: 1, numero_orden: 20, todo_listo: true, cubiertos_entregados: true, detalles: [{ id: 11, cantidad: 1, producto: 'Pescado', opciones: [], listo: true, servido: true }] });
     const disponible = ficha({ id: 2, numero_orden: 10, tiempo_espera_minutos: 30 });

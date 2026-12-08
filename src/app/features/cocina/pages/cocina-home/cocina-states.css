@@ -122,3 +122,9 @@
   background: #a91832;
   color: #fff;
 }
+
+.kds-ticket > app-service-ticket-changes {
+  position: relative;
+  z-index: 6;
+  display: block;
+}

@@ -1,0 +1,26 @@
+@let lista = pendientes();
+@if (lista.length) {
+  <div class="change-notice" [class.is-open]="abierto()" (keydown.escape)="abierto.set(false); $event.stopPropagation()">
+    <button type="button" class="change-toggle" [attr.aria-expanded]="abierto()" [attr.aria-controls]="panelId()"
+      (click)="abierto.update(valor => !valor)">
+      <strong>Cambios en la ficha · {{ lista.length }}</strong><span aria-hidden="true">⌄</span>
+    </button>
+    <section class="change-panel" [id]="panelId()" aria-label="Detalle de cambios">
+      <ul>
+        @for (cambio of lista; track cambio.id) {
+          <li>
+            @if (cambio.antes && cambio.despues) {
+              <b>Modificado</b><span><small>Antes</small> {{ describir(cambio.antes) }}</span>
+              <span><small>Ahora</small> {{ describir(cambio.despues) }}</span>
+            } @else if (cambio.despues) {
+              <b>Añadido</b><span>{{ describir(cambio.despues) }}</span>
+            } @else if (cambio.antes) {
+              <b>Quitado</b><span>{{ describir(cambio.antes) }}</span>
+            }
+          </li>
+        }
+      </ul>
+      <button type="button" class="review-button" (click)="marcarRevisado()">Marcar como revisado</button>
+    </section>
+  </div>
+}
