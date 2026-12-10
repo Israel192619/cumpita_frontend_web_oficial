@@ -1,4 +1,5 @@
 import { EntregaSostenida } from './entrega-sostenida';
+import { DeliveryBoard } from '../../components/delivery-board/delivery-board';
 import { ServiceTicketChanges } from '../../components/service-ticket-changes/service-ticket-changes';
 import { ServiceStationQueue } from '../../components/service-station-queue/service-station-queue';
 import type { ServicioColaEstacion, ServicioPreparacion } from '../../services/servicio-service';
@@ -177,11 +178,13 @@ export function seleccionarOfertaAsistenteMesero(
 
 @Component({
   selector: 'app-servicio-home',
-  imports: [EntregaSostenida, ServiceTicketChanges, ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
+  imports: [EntregaSostenida, DeliveryBoard, ServiceTicketChanges, ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
   templateUrl: './servicio-home.html',
   styleUrls: ['./servicio-home.css', './servicio-theme.css', './servicio-assistant.css', './servicio-tickets-redesign.css', './servicio-minimal.css', './servicio-header-modern.css', './servicio-ticket-modern.css', './servicio-preordenes.css', './servicio-dark-palette.css', './servicio-actions-modern.css', './servicio-text-size.css', './servicio-product-images.css', './servicio-fortress.css', './servicio-station-queue.css', './servicio-performance.css', './servicio-ayudar.css', './servicio-preparacion.css', './servicio-panel-ficha.css']
 })
 export class ServicioHome implements OnInit, OnDestroy {
+  readonly tableroDeliveryHabilitado = signal(false);
+  readonly viendoTableroDelivery = signal(false);
   readonly modifierColorStyle = modifierColorStyle;
   menuUsuarioAbierto = signal(false);
   avatarFallido = signal(false);
@@ -275,7 +278,7 @@ export class ServicioHome implements OnInit, OnDestroy {
       || !!this.fichaACancelar()
       || this.salidaInmediataFichaId() !== null || this.accionesRapidasAbiertas() || this.estacionColaSeleccionada() !== null;
     if (!this.confirmacionesAsistenteActivas || !this.esMesero() || !sesion
-      || this.fechaTablero() !== this.fechaHoy || this.loading() || interfazOcupada) return null;
+      || this.fechaTablero() !== this.fechaHoy || this.loading() || this.viendoTableroDelivery() || interfazOcupada) return null;
     return seleccionarOfertaAsistenteMesero(
       this.misFichas(), this.disponibles(), this.todasFichas(), sesion.user.id, this.ofertasPasadas(), this.relojOfertas(),
     );
@@ -1421,6 +1424,8 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.cargaSub?.unsubscribe();
     this.cargaSub = this.servicio.listar(sesion?.token, this.fechaTablero()).subscribe({
       next: tablero => {
+        this.tableroDeliveryHabilitado.set(tablero.tablero_delivery_habilitado === true);
+        if (!this.tableroDeliveryHabilitado()) this.viendoTableroDelivery.set(false);
         // Una lectura iniciada antes del guardado no debe deshacer el check optimista.
         const confirmaciones = this.confirmacionesPendientes();
         if (confirmaciones.size) {
@@ -1483,6 +1488,8 @@ export class ServicioHome implements OnInit, OnDestroy {
     if (anterior?.session_id === sesion.session_id) return;
     if (anterior) this.guardarTableroSesion(anterior);
     this.sesiones401Notificadas.delete(sesion.session_id);
+    this.viendoTableroDelivery.set(false);
+    this.tableroDeliveryHabilitado.set(false);
     this.sesionSeleccionada.set(sesion);
     this.reiniciarPaginaHistorial();
     this.viendoAyuda.set(false);

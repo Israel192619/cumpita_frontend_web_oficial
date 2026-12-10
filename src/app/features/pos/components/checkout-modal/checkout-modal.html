@@ -1,5 +1,9 @@
-<app-modal [open]="isOpen()" [title]="isRefundMode() ? 'Devolución' : 'Pago y cierre'" size="large" panelClass="checkout-modal" [busy]="isProcessing() || parteProductosAbierta() !== null" [closeOnEscape]="parteProductosAbierta() === null" [closeOnOverlay]="parteProductosAbierta() === null" [attr.inert]="parteProductosAbierta() !== null ? '' : null" [attr.aria-hidden]="parteProductosAbierta() !== null ? 'true' : null" (closed)="onCancel()">
+<app-modal [open]="isOpen()" [title]="titulo() || (isRefundMode() ? 'Devolución' : 'Pago y cierre')" size="large" panelClass="checkout-modal" [busy]="isProcessing() || parteProductosAbierta() !== null" [closeOnEscape]="parteProductosAbierta() === null" [closeOnOverlay]="parteProductosAbierta() === null" [attr.inert]="parteProductosAbierta() !== null ? '' : null" [attr.aria-hidden]="parteProductosAbierta() !== null ? 'true' : null" (closed)="onCancel()">
     <div class="modal-body">
+      @if (errorPago()) { <p class="split-context split-context--notice" role="alert">{{ errorPago() }}</p> }
+      @if (!efectivoHabilitado()) {
+        <p class="split-context split-context--notice">La caja de delivery no está disponible. Puedes registrar el pago por QR.</p>
+      }
       <div class="payment-mode-switch" *ngIf="!isRefundMode()">
         <button type="button" [class.active]="!modoPagoDividido()" (click)="activarPagoDividido(false)" [disabled]="isProcessing()">Pago único</button>
         <button type="button" [class.active]="modoPagoDividido()" (click)="activarPagoDividido(true)" [disabled]="isProcessing()">Dividir pago</button>

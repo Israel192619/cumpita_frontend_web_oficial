@@ -78,6 +78,23 @@
     </header>
   }
 
+  @if (tableroDeliveryHabilitado() && sesionSeleccionada(); as sesionDelivery) {
+    @if (viendoTableroDelivery()) {
+      @for (sesion of [sesionDelivery]; track sesion.session_id) {
+        @defer (when viendoTableroDelivery()) {
+          <app-delivery-board [sesion]="sesion" [fecha]="fechaTablero()" (cerrar)="viendoTableroDelivery.set(false)" (cobrado)="cargar(false)" />
+        } @loading {
+          <p role="status">Cargando tablero…</p>
+        }
+      }
+    } @else {
+      <button type="button" class="servicio-delivery-entry" (click)="viendoTableroDelivery.set(true)">
+        <app-icon name="map-pin" [size]="19" /> Tablero de delivery
+      </button>
+    }
+  }
+
+  @if (!viendoTableroDelivery() || !sesionSeleccionada()) {
   @if (esMesero() && configuracion.modoLogrosHabilitado() && sesionSeleccionada() && logros()?.usuario_id === sesionSeleccionada()?.user?.id) { <app-service-achievements [summary]="logros()" /> }
 
   <app-service-station-queue [queues]="colasEstaciones()" [userId]="sesionSeleccionada()?.user?.id || null" [selected]="estacionColaSeleccionada()" [focusedKey]="fichaColaSeleccionada()" (select)="abrirColaEstacion($event)" (close)="cerrarColaEstacion()" />
@@ -351,6 +368,8 @@
       } @empty { <div class="empty-card">No hay fichas disponibles.</div> }
     </div>
   </section>
+  }
+
   }
 
   <app-modal [open]="notificacionesAbiertas()" title="Notificaciones de Servicio" size="large" (closed)="notificacionesAbiertas.set(false)">
