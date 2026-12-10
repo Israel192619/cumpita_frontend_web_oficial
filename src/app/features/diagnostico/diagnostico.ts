@@ -9,7 +9,21 @@ import { isAdministrator } from '../../core/auth/role-access';
 import { AuthService } from '../../core/services/auth-service';
 import type { DetalleErrorInterfaz } from '../../core/services/diagnostico-reporter';
 
-type Seccion = 'incidencias' | 'productos' | 'modificadores';
+type Seccion = 'incidencias' | 'productos' | 'modificadores' | 'presas';
+
+interface ConteoPresas {
+  vendidas: number;
+  sin_pago: number;
+  pago_parcial: number;
+  programadas: number;
+}
+
+interface ReportePresas {
+  totales: ConteoPresas;
+  presas: (ConteoPresas & { presa: string; stock_actual: number | null })[];
+}
+
+type RespuestaDiagnostico = { registros: Registro[]; limitado: boolean } | { reporte: ReportePresas };
 
 interface Registro {
   fecha: string;
@@ -48,8 +62,10 @@ export class Diagnostico implements OnInit {
   readonly secciones: { valor: Seccion; nombre: string }[] = [
     { valor: 'incidencias', nombre: 'Incidencias' }, { valor: 'productos', nombre: 'Productos' },
     { valor: 'modificadores', nombre: 'Modificadores' },
+    { valor: 'presas', nombre: 'Presas de pollo' },
   ];
   readonly registros = signal<Registro[]>([]);
+  readonly reportePresas = signal<ReportePresas | null>(null);
   readonly limitado = signal(false);
   readonly cargando = signal(true);
   readonly error = signal('');
@@ -104,17 +120,23 @@ export class Diagnostico implements OnInit {
     this.error.set('');
     if (!this.fecha()) {
       this.registros.set([]);
+      this.reportePresas.set(null);
       this.cargando.set(false);
       return;
     }
     if (mostrarCarga) this.cargando.set(true);
-    this.http.get<{ registros: Registro[]; limitado: boolean }>(this.url, {
+    this.http.get<RespuestaDiagnostico>(this.url, {
       params: { seccion: this.seccion(), fecha: this.fecha() },
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         if (pedido !== this.pedido) return;
-        this.registros.set(res.registros);
-        this.limitado.set(res.limitado);
+        if ('reporte' in res) {
+          this.reportePresas.set(res.reporte);
+        } else {
+          this.registros.set(res.registros);
+          this.limitado.set(res.limitado);
+          this.reportePresas.set(null);
+        }
         this.cargando.set(false);
       },
       error: () => {
