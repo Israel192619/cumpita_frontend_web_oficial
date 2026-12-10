@@ -1767,8 +1767,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     if (!sesion || ficha.mesero_id !== sesion.user.id || ficha.estado === 'entregado' || ficha.estado === 'cancelado'
       || ficha.version == null || !ficha.destino_entrega || this.viendoAyuda()) return [];
     const detalles = ficha.detalles.filter(detalle => detalle.categoria_directa_id === categoriaId && !detalle.servido);
-    return detalles.length >= 2 && detalles.every(detalle => detalle.listo
-      && (!detalle.llevando_por_id || detalle.llevando_por_id === sesion.user.id)
+    return detalles.length >= 2 && detalles.every(detalle => (!detalle.llevando_por_id || detalle.llevando_por_id === sesion.user.id)
       && !this.confirmacionesPendientes().has(detalle.id)) ? detalles : [];
   }
 
