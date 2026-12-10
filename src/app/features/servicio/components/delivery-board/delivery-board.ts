@@ -31,6 +31,7 @@ export class DeliveryBoard {
   private lectura?: Subscription;
 
   readonly tablero = signal<TableroDelivery | null>(null);
+  readonly tarjetaAbierta = signal<number | null>(null);
   readonly columnas = computed<ColumnaDelivery[]>(() => {
     const tablero = this.tablero();
     const grupos = new Map<number | null, TarjetaDelivery[]>();
@@ -51,13 +52,14 @@ export class DeliveryBoard {
   readonly errorPago = signal('');
   readonly cobro = signal<{ tarjeta: TarjetaDelivery; detalle: DetalleCobroDelivery; items: CartItem[] } | null>(null);
   readonly moneda = formatCurrency;
-  readonly etiquetasPago = { pagado: 'Pagado', pendiente: 'Sin pagar', parcial: 'Pago parcial' } as const;
+  readonly etiquetasPago = { pagado: 'Pagado', pendiente: 'Sin pagar', parcial: 'Parcial' } as const;
 
   constructor() {
     effect(() => {
       this.fecha();
       this.sesion().session_id;
       untracked(() => {
+        this.tarjetaAbierta.set(null);
         this.tablero.set(null);
         this.cargar();
       });

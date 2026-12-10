@@ -44,38 +44,49 @@
             <article class="delivery-card" cdkDrag [cdkDragData]="tarjeta" [cdkDragStartDelay]="{ touch: 160, mouse: 0 }"
               [cdkDragDisabled]="ocupado() || procesandoPago() || columnas().length < 2">
               <div class="card-top">
-                <span class="order-number">#{{ tarjeta.numero_orden }}</span>
-                <span class="payment-label" [attr.data-pago]="tarjeta.pago">{{ etiquetasPago[tarjeta.pago] }}</span>
+                <button type="button" class="card-toggle" [attr.aria-expanded]="tarjetaAbierta() === tarjeta.id"
+                  [attr.aria-controls]="tarjetaAbierta() === tarjeta.id ? 'delivery-detalle-' + tarjeta.id : null"
+                  (click)="tarjetaAbierta.set(tarjetaAbierta() === tarjeta.id ? null : tarjeta.id)">
+                  <span class="card-name">{{ tarjeta.cliente || 'Cliente sin nombre' }}</span>
+                  <span class="payment-label" [attr.data-pago]="tarjeta.pago">{{ etiquetasPago[tarjeta.pago] }}</span>
+                  <app-icon [name]="tarjetaAbierta() === tarjeta.id ? 'chevron-up' : 'chevron-down'" [size]="14" aria-hidden="true" />
+                </button>
                 @if (columnas().length > 1) {
                   <span class="drag-grip" cdkDragHandle aria-hidden="true" title="Arrastrar a otra ubicación">⠿</span>
                 }
               </div>
-              <h4>{{ tarjeta.cliente || 'Cliente sin nombre' }}</h4>
-              @if (tarjeta.direccion) {
-                <p class="card-address"><app-icon name="map-pin" [size]="15" />{{ tarjeta.direccion }}</p>
-              }
-              <label class="return-check">
-                <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado() || procesandoPago()"
-                  [attr.aria-label]="'Platos devueltos, pedido ' + tarjeta.numero_orden"
-                  (change)="marcarPlatos(tarjeta, $any($event.target).checked)">
-                Platos devueltos
-              </label>
-              <div class="card-actions">
-                @if (columnas().length > 1) {
-                  <select [attr.aria-label]="'Mover pedido ' + tarjeta.numero_orden + ' a otra ubicación'"
-                    [disabled]="ocupado() || procesandoPago()" (change)="moverTarjeta(tarjeta, $any($event.target).value ? +$any($event.target).value : null)">
-                    <option value="" [selected]="tarjeta.ubicacion_id === null">Sin ubicación</option>
-                    @for (ubicacion of tablero()?.ubicaciones ?? []; track ubicacion.id) {
-                      <option [value]="ubicacion.id" [selected]="tarjeta.ubicacion_id === ubicacion.id">{{ ubicacion.nombre }}</option>
+              @if (tarjetaAbierta() === tarjeta.id) {
+                <div class="card-detail" [id]="'delivery-detalle-' + tarjeta.id">
+                  <div class="card-meta">
+                    <span class="order-number">#{{ tarjeta.numero_orden }}</span>
+                    @if (tarjeta.direccion) {
+                      <p class="card-address"><app-icon name="map-pin" [size]="14" />{{ tarjeta.direccion }}</p>
                     }
-                  </select>
-                }
-                @if (tarjeta.saldo > 0) {
-                  <button type="button" class="charge" (click)="abrirCobro(tarjeta)" [disabled]="ocupado() || procesandoPago()">
-                    Cobrar {{ moneda(tarjeta.saldo) }}
-                  </button>
-                }
-              </div>
+                  </div>
+                  <label class="return-check">
+                    <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado() || procesandoPago()"
+                      [attr.aria-label]="'Platos devueltos, pedido ' + tarjeta.numero_orden"
+                      (change)="marcarPlatos(tarjeta, $any($event.target).checked)">
+                    Platos devueltos
+                  </label>
+                  <div class="card-actions">
+                    @if (columnas().length > 1) {
+                      <select [attr.aria-label]="'Mover pedido ' + tarjeta.numero_orden + ' a otra ubicación'"
+                        [disabled]="ocupado() || procesandoPago()" (change)="moverTarjeta(tarjeta, $any($event.target).value ? +$any($event.target).value : null)">
+                        <option value="" [selected]="tarjeta.ubicacion_id === null">Sin ubicación</option>
+                        @for (ubicacion of tablero()?.ubicaciones ?? []; track ubicacion.id) {
+                          <option [value]="ubicacion.id" [selected]="tarjeta.ubicacion_id === ubicacion.id">{{ ubicacion.nombre }}</option>
+                        }
+                      </select>
+                    }
+                    @if (tarjeta.saldo > 0) {
+                      <button type="button" class="charge" (click)="abrirCobro(tarjeta)" [disabled]="ocupado() || procesandoPago()">
+                        Cobrar {{ moneda(tarjeta.saldo) }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
             </article>
           } @empty {
             <p class="empty-column">{{ columna.id === null ? 'No hay pedidos sin ubicación.' : 'Arrastra pedidos aquí.' }}</p>
