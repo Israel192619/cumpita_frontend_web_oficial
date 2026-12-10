@@ -4,14 +4,16 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { debounceTime, filter, interval, merge, Subscription } from 'rxjs';
+import { debounceTime, filter, firstValueFrom, fromEvent, interval, merge, Subscription } from 'rxjs';
+import { ConnectionState, connectivityFailure } from '../../../../core/services/connection-state';
 import { formatCurrency } from '../../../../core/config/currency.config';
 import { ReverbService } from '../../../../core/services/reverb-service';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { Modal } from '../../../../shared/components/modal/modal';
 import { CheckoutModalComponent, PaymentMethodType, SplitPaymentInput } from '../../../pos/components/checkout-modal/checkout-modal';
 import type { CartItem } from '../../../pos/services/pos-service';
-import { DetalleCobroDelivery, ProductosDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
+import { DeliveryLocal, EstadoDeliveryLocal, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
+import { CambioDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
 
 type ColumnaDelivery = UbicacionDelivery & { tarjetas: TarjetaDelivery[] };
 
@@ -30,7 +32,17 @@ export class DeliveryBoard {
 
   private readonly servicio = inject(ServicioService);
   private readonly destroyRef = inject(DestroyRef);
-  private lectura?: Subscription;
+  private readonly local = inject(DeliveryLocal);
+  private readonly conexion = inject(ConnectionState);
+  private cicloActivo = false;
+  private releer = false;
+  private destruido = false;
+  readonly sinConexion = signal(!navigator.onLine);
+  readonly pendientes = signal(0);
+  readonly sincronizando = signal(false);
+  readonly bloqueadosSync = signal<OperacionDelivery[]>([]);
+  readonly comentarioAbierto = signal<number | null>(null);
+  readonly borrador = signal('');
   private lecturaProductos?: Subscription;
   private readonly productosFicha = signal<number | null>(null);
 
@@ -41,7 +53,7 @@ export class DeliveryBoard {
   readonly tarjetaAbierta = signal<number | null>(null);
   readonly columnas = computed<ColumnaDelivery[]>(() => {
     const tablero = this.tablero();
-    const grupos = new Map<number | null, TarjetaDelivery[]>();
+    const grupos = new Map<UbicacionDelivery['id'], TarjetaDelivery[]>();
     for (const pedido of tablero?.pedidos ?? []) {
       if (!grupos.has(pedido.ubicacion_id)) grupos.set(pedido.ubicacion_id, []);
       grupos.get(pedido.ubicacion_id)!.push(pedido);
@@ -62,12 +74,15 @@ export class DeliveryBoard {
   readonly etiquetasPago = { pagado: 'Pagado', pendiente: 'Sin pagar', parcial: 'Parcial' } as const;
 
   constructor() {
+    this.conexion.deliveryOfflineActivo.set(true);
+    this.destroyRef.onDestroy(() => { this.destruido = true; this.conexion.deliveryOfflineActivo.set(false); });
     effect(() => {
       this.fecha();
       this.sesion().session_id;
       untracked(() => {
         this.cerrarProductos();
         this.tarjetaAbierta.set(null);
+        this.comentarioAbierto.set(null);
         this.tablero.set(null);
         this.cargar();
       });
@@ -78,6 +93,10 @@ export class DeliveryBoard {
       reverb.escucharCanal('canal-ordenes', '.ServicioFichaActualizada'),
       reverb.escucharCanal('canal-configuracion', '.ConfiguracionActualizada'),
       interval(25_000),
+      fromEvent(window, 'online'),
+      fromEvent(window, 'offline'),
+      fromEvent(window, 'tonito:reconnected'),
+      fromEvent(document, 'visibilitychange'),
     ).pipe(
       debounceTime(300),
       filter(() => document.visibilityState === 'visible' && !this.ocupado() && !this.procesandoPago()),
@@ -86,62 +105,109 @@ export class DeliveryBoard {
   }
 
   cargar(): void {
-    this.lectura?.unsubscribe();
-    this.lectura = this.servicio.tableroDelivery(this.fecha(), this.sesion().token)
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: tablero => {
-          this.tablero.set(tablero);
-          if (this.productosFicha() !== null && !this.tarjetaProductos()) this.cerrarProductos();
-          this.falloCarga.set(false);
-        },
-        error: (error: HttpErrorResponse) => {
-          if (error.status === 401 || error.status === 403) {
-            this.cerrarProductos();
-            this.tablero.set(null);
-          }
-          this.falloCarga.set(true);
-        },
-      });
+    void this.actualizarTablero();
   }
 
-  crearUbicacion(evento: Event): void {
+  private async actualizarTablero(): Promise<void> {
+    if (this.cicloActivo) { this.releer = true; return; }
+    this.cicloActivo = true;
+    const sesion = this.sesion();
+    const fecha = this.fecha();
+    const cuenta = sesion.user.id;
+    try {
+      let estado = await this.local.leer(cuenta);
+      this.presentar(estado, fecha);
+      if (!navigator.onLine) { this.sinConexion.set(true); return; }
+
+      this.sincronizando.set(!!siguienteOperacion(estado));
+      estado = await this.local.sincronizar(sesion, estado,
+        () => !this.destruido && this.sesion().session_id === sesion.session_id,
+        actual => this.presentar(actual, fecha));
+      if (this.destruido || this.fecha() !== fecha || this.sesion().session_id !== sesion.session_id) return;
+      const inicio = Date.now();
+      const tablero = await firstValueFrom(this.servicio.tableroDelivery(fecha, sesion.token));
+      estado = await this.local.guardar(cuenta, datos => {
+        if ((datos.tableros[fecha]?.actualizado ?? 0) <= inicio) datos.tableros[fecha] = { datos: tablero, actualizado: inicio };
+        for (const antigua of Object.keys(datos.tableros).sort().reverse().slice(14)) delete datos.tableros[antigua];
+      });
+      this.sinConexion.set(false);
+      this.falloCarga.set(false);
+      this.presentar(estado, fecha);
+    } catch (error) {
+      if (this.destruido) return;
+      if (error instanceof HttpErrorResponse && [401, 403].includes(error.status)) {
+        this.cerrarProductos();
+        this.tablero.set(null);
+        this.error.set('Vuelve a ingresar para sincronizar tus cambios guardados.');
+      } else if (connectivityFailure(error) || (error instanceof Error && error.name === 'TimeoutError')) {
+        this.sinConexion.set(true);
+      } else {
+        this.error.set('No se pudo actualizar el tablero de delivery. Los cambios pendientes se conservan.');
+      }
+      this.falloCarga.set(!this.tablero());
+    } finally {
+      this.sincronizando.set(false);
+      this.cicloActivo = false;
+      if (this.releer && !this.destruido) { this.releer = false; this.cargar(); }
+    }
+  }
+
+  private presentar(estado: EstadoDeliveryLocal, fecha: string): void {
+    if (this.destruido || this.fecha() !== fecha) return;
+    this.tablero.set(proyectarDelivery(estado, fecha));
+    this.pendientes.set(estado.pendientes.length);
+    this.bloqueadosSync.set(estado.pendientes.filter(op => op.bloqueado));
+    if (this.productosFicha() !== null && !this.tarjetaProductos()) this.cerrarProductos();
+  }
+
+  async reintentarSync(): Promise<void> {
+    try {
+      await this.local.guardar(this.sesion().user.id, estado => {
+        for (const item of estado.pendientes) delete item.bloqueado;
+      });
+      this.cargar();
+    } catch {
+      this.error.set('No se pudieron leer los cambios guardados. Intenta nuevamente.');
+    }
+  }
+
+  async crearUbicacion(evento: Event): Promise<void> {
     evento.preventDefault();
     const nombre = this.nuevoNombre().trim();
     if (!nombre || this.ocupado()) return;
-    this.iniciarCambio();
-    this.servicio.crearUbicacionDelivery(nombre, this.sesion().token)
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.nuevoNombre.set('');
-          this.mostrandoFormulario.set(false);
-          this.terminarCambio('Ubicación creada.');
-        },
-        error: error => this.fallarCambio(error, 'No se pudo crear la ubicación.'),
-      });
+    if (await this.encolar({ tipo: 'ubicacion', nombre })) {
+      this.nuevoNombre.set('');
+      this.mostrandoFormulario.set(false);
+    }
   }
 
   soltar(evento: CdkDragDrop<ColumnaDelivery, ColumnaDelivery, TarjetaDelivery>): void {
     if (evento.previousContainer !== evento.container && evento.isPointerOverContainer) {
-      this.moverTarjeta(evento.item.data, evento.container.data.id);
+      this.moverTarjeta(evento.item.data, String(evento.container.data.id ?? ''));
     }
   }
 
-  moverTarjeta(tarjeta: TarjetaDelivery, ubicacion: number | null): void {
-    if (tarjeta.ubicacion_id !== ubicacion) {
-      this.actualizarTarjeta(tarjeta, { ubicacion_id: ubicacion }, 'Ubicación guardada.');
-    }
+  moverTarjeta(tarjeta: TarjetaDelivery, ubicacion: string): void {
+    const id = ubicacion === '' ? null : /^\d+$/.test(ubicacion) ? Number(ubicacion) : ubicacion;
+    if (tarjeta.ubicacion_id !== id) void this.encolar({ tipo: 'mover', orden_id: tarjeta.id, ubicacion_id: id });
   }
 
-  marcarPlatos(tarjeta: TarjetaDelivery, devueltos: boolean): void {
-    this.actualizarTarjeta(tarjeta, { platos_devueltos: devueltos }, devueltos ? 'Platos marcados como devueltos.' : 'Devolución desmarcada.');
+  async marcarPlatos(tarjeta: TarjetaDelivery, casilla: HTMLInputElement): Promise<void> {
+    if (!await this.encolar({ tipo: 'platos', orden_id: tarjeta.id, platos_devueltos: casilla.checked })) {
+      casilla.checked = tarjeta.platos_devueltos;
+    }
   }
 
   abrirProductos(id: number): void {
     this.lecturaProductos?.unsubscribe();
     this.productosFicha.set(id);
-    this.resumenProductos.set(null);
+    this.resumenProductos.set(this.tarjetaProductos()?.resumen_productos ?? null);
     this.errorProductos.set('');
     this.error.set('');
+    if (this.sinConexion()) {
+      if (!this.resumenProductos()) this.errorProductos.set('Este pedido todavía no tiene productos guardados en el celular.');
+      return;
+    }
     this.servicio.productosDelivery(id, this.sesion().token)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: resumen => this.resumenProductos.set(resumen),
@@ -155,23 +221,52 @@ export class DeliveryBoard {
     this.productosFicha.set(null);
   }
 
-  private actualizarTarjeta(tarjeta: TarjetaDelivery, cambio: Partial<Pick<TarjetaDelivery, 'ubicacion_id' | 'platos_devueltos'>>, mensaje: string): void {
-    if (this.ocupado()) return;
+  async alternarComentario(id: number): Promise<void> {
+    if (this.comentarioAbierto() === id) { this.comentarioAbierto.set(null); return; }
+    this.comentarioAbierto.set(id);
+    this.borrador.set('');
+    try {
+      const estado = await this.local.leer(this.sesion().user.id);
+      if (this.comentarioAbierto() === id && !this.borrador()) this.borrador.set(estado.borradores[id] ?? '');
+    } catch { this.error.set('No se pudo recuperar el borrador en este celular.'); }
+  }
+
+  escribirComentario(id: number, texto: string): void {
+    this.borrador.set(texto);
+    void this.local.guardar(this.sesion().user.id, estado => { estado.borradores[id] = texto; })
+      .catch(() => this.error.set('El borrador quedó en pantalla. El celular no pudo guardarlo.'));
+  }
+
+  async guardarComentario(evento: Event, orden: number): Promise<void> {
+    evento.preventDefault();
+    const texto = this.borrador().trim();
+    if (texto && await this.encolar({ tipo: 'comentario', orden_id: orden, texto })
+        && this.comentarioAbierto() === orden && this.borrador().trim() === texto) this.borrador.set('');
+  }
+
+  private async encolar(cambio: CambioDelivery): Promise<boolean> {
+    if (this.ocupado()) return false;
     this.iniciarCambio();
-    this.cambiarTarjeta(tarjeta.id, cambio);
-    this.servicio.actualizarTarjetaDelivery(tarjeta.id, cambio, this.sesion().token)
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => this.terminarCambio(mensaje),
-        error: error => {
-          this.cambiarTarjeta(tarjeta.id, tarjeta);
-          this.fallarCambio(error, 'No se pudo guardar el cambio.');
-          this.cargar();
-        },
+    const fecha = this.fecha();
+    try {
+      const op: OperacionDelivery = { ...cambio, id: crypto.randomUUID() };
+      const estado = await this.local.guardar(this.sesion().user.id, datos => {
+        datos.pendientes.push(op);
+        if (op.tipo === 'comentario' && datos.borradores[op.orden_id]?.trim() === op.texto) delete datos.borradores[op.orden_id];
       });
+      this.presentar(estado, fecha);
+      this.cargar();
+      return true;
+    } catch {
+      this.error.set('El celular no pudo guardar el cambio. Intenta nuevamente.');
+      return false;
+    } finally {
+      this.ocupado.set(false);
+    }
   }
 
   abrirCobro(tarjeta: TarjetaDelivery): void {
-    if (this.ocupado() || this.procesandoPago()) return;
+    if (this.ocupado() || this.procesandoPago() || this.sinConexion() || !navigator.onLine) return;
     this.iniciarCambio();
     this.servicio.detalleCobroDelivery(tarjeta.id, this.sesion().token)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -199,6 +294,10 @@ export class DeliveryBoard {
   confirmarCobro(datos: { metodoPago: PaymentMethodType; montoRecibido?: number; pagosDivididos?: SplitPaymentInput[] }): void {
     const cobro = this.cobro();
     if (!cobro || this.procesandoPago()) return;
+    if (this.sinConexion() || !navigator.onLine) {
+      this.errorPago.set('Necesitas conexión para verificar y registrar el pago.');
+      return;
+    }
     const monto = Math.round(Number(datos.montoRecibido) * 100) / 100;
     if (!datos.pagosDivididos && (!Number.isFinite(monto) || monto <= 0)) {
       this.errorPago.set('Ingresa el monto que recibiste.');
@@ -206,7 +305,6 @@ export class DeliveryBoard {
     }
     this.procesandoPago.set(true);
     this.errorPago.set('');
-    this.lectura?.unsubscribe();
     const token = this.sesion().token;
     const solicitud = datos.pagosDivididos
       ? this.servicio.cobrarDeliveryDividido(cobro.tarjeta.id, cobro.detalle.saldo, datos.pagosDivididos.map(pago => ({
@@ -244,7 +342,6 @@ export class DeliveryBoard {
   }
 
   private iniciarCambio(): void {
-    this.lectura?.unsubscribe();
     this.ocupado.set(true);
     this.error.set('');
     this.confirmacion.set('');

@@ -1,10 +1,11 @@
 import { Injectable, signal } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
-import { finalize, Observable, shareReplay, tap } from 'rxjs';
+import { catchError, finalize, from, Observable, shareReplay, tap } from 'rxjs';
 import { Router } from '@angular/router';
 import { User } from '../models';
 import { TvSessionService } from './tv-session-service';
+import { connectivityFailure } from './connection-state';
 
 
 @Injectable({
@@ -77,6 +78,38 @@ export class AuthService {
       );
     }
     return this.meRequest;
+  }
+
+  meServicio(): Observable<User> {
+    const token = this.getToken();
+    if (!token) return this.me();
+    return this.me().pipe(
+      tap(usuario => {
+        void this.huellaServicio(token).then(huella => {
+          if (this.getToken() === token && ['mesero', 'despacho'].includes(usuario.role?.nombre.trim().toLowerCase() ?? '')) {
+            const { id, name, role_id, role } = usuario;
+            localStorage.setItem('tonito-perfil-servicio', JSON.stringify({ huella, usuario: { id, name, role_id, role } }));
+          }
+        }).catch(() => undefined);
+      }),
+      catchError(error => {
+        if (!connectivityFailure(error)) throw error;
+        return from(this.huellaServicio(token).then(huella => {
+          const guardado = JSON.parse(localStorage.getItem('tonito-perfil-servicio') ?? 'null');
+          if (this.getToken() !== token || guardado?.huella !== huella) throw error;
+          this.usuarioActual.set(guardado.usuario);
+          return guardado.usuario as User;
+        }));
+      }),
+    );
+  }
+
+  private async huellaServicio(token: string): Promise<string> {
+    const base64 = token.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64 ?? ''));
+    if (!Number.isFinite(payload.exp) || Date.now() >= payload.exp * 1000) throw new Error('Sesión expirada.');
+    const bytes = new TextEncoder().encode(token);
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
   }
 
   usuarioGuardado(): User | null {

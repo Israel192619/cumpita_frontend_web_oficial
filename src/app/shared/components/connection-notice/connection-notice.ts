@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { ConnectionState } from '../../../core/services/connection-state';
 @Component({
   selector: 'app-connection-notice', imports: [DatePipe],
-  template: `@if (state.unavailable()) {
+  template: `@if (state.unavailable() && !state.deliveryOfflineActivo()) {
     <aside role="status" aria-live="polite">
       <span class="dot"></span><div><strong>{{ state.restored() ? 'Conexión disponible' : state.offline() ? 'Sin conexión a internet' : 'Servidor no disponible' }}</strong>
       <p>{{ state.restored() ? 'Actualizando los datos. Si esta pantalla no se recupera, vuelve a abrirla.' : 'Reconectando automáticamente. Los cambios requieren conexión.' }}</p>

@@ -27,6 +27,29 @@
 
   @if (error()) { <p class="board-feedback feedback-error" role="alert">{{ error() }}</p> }
   @if (confirmacion()) { <p class="board-feedback" role="status">{{ confirmacion() }}</p> }
+  @if (sinConexion() || pendientes()) {
+    <p class="board-feedback" role="status">
+      @if (sinConexion()) { <strong>Sin conexión</strong> }
+      @if (pendientes()) { <span>{{ pendientes() }} {{ pendientes() === 1 ? 'cambio pendiente' : 'cambios pendientes' }} de sincronizar</span> }
+      @if (sincronizando()) { <span>Sincronizando…</span> }
+    </p>
+  }
+  @if (bloqueadosSync().length) {
+    <div class="board-feedback feedback-error" role="alert">
+      <div>
+        <strong>Cambios guardados que necesitan revisión</strong>
+        <ul class="cambios-bloqueados">
+          @for (cambio of bloqueadosSync(); track cambio.id) {
+            <li>
+              {{ cambio.bloqueado }}
+              @if (cambio.tipo === 'comentario') { <q>{{ cambio.texto }}</q> }
+            </li>
+          }
+        </ul>
+      </div>
+      <button type="button" (click)="reintentarSync()">Reintentar</button>
+    </div>
+  }
   @if (falloCarga()) {
     <div class="board-feedback feedback-error" role="alert">
       <span>No pudimos actualizar los pedidos.</span>
@@ -48,13 +71,39 @@
                   [attr.aria-controls]="tarjetaAbierta() === tarjeta.id ? 'delivery-detalle-' + tarjeta.id : null"
                   (click)="tarjetaAbierta.set(tarjetaAbierta() === tarjeta.id ? null : tarjeta.id)">
                   <span class="card-name">{{ tarjeta.cliente || 'Cliente sin nombre' }}</span>
-                  <span class="payment-label" [attr.data-pago]="tarjeta.pago">{{ etiquetasPago[tarjeta.pago] }}</span>
+                  <span class="card-status">
+                    <span class="payment-label" [attr.data-pago]="tarjeta.pago">{{ etiquetasPago[tarjeta.pago] }}</span>
+                    @if (tarjeta.platos_devueltos) {
+                      <svg class="plate-status" viewBox="0 0 24 24" role="img" aria-label="Platos devueltos">
+                        <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" />
+                      </svg>
+                    }
+                  </span>
                   <app-icon [name]="tarjetaAbierta() === tarjeta.id ? 'chevron-up' : 'chevron-down'" [size]="14" aria-hidden="true" />
+                </button>
+                <button type="button" class="comment-toggle" (click)="alternarComentario(tarjeta.id)"
+                  [attr.aria-label]="'Comentario del pedido ' + tarjeta.numero_orden"
+                  [attr.aria-expanded]="comentarioAbierto() === tarjeta.id"
+                  [class.has-comment]="tarjeta.comentarios?.length">
+                  <app-icon name="edit" [size]="15" />
                 </button>
                 @if (columnas().length > 1) {
                   <span class="drag-grip" cdkDragHandle aria-hidden="true" title="Arrastrar a otra ubicación">⠿</span>
                 }
               </div>
+              @if (comentarioAbierto() === tarjeta.id) {
+                <form class="card-detail comentario-delivery" (submit)="guardarComentario($event, tarjeta.id)">
+                  @if (tarjeta.comentarios?.length) {
+                    <ul>
+                      @for (nota of tarjeta.comentarios; track nota.id) { <li>{{ nota.texto }}</li> }
+                    </ul>
+                  }
+                  <label [for]="'comentario-delivery-' + tarjeta.id">Comentario</label>
+                  <input type="text" [id]="'comentario-delivery-' + tarjeta.id" maxlength="500" [value]="borrador()"
+                    (input)="escribirComentario(tarjeta.id, $any($event.target).value)">
+                  <button type="submit" [disabled]="ocupado() || !borrador().trim()">Guardar</button>
+                </form>
+              }
               @if (tarjetaAbierta() === tarjeta.id) {
                 <div class="card-detail" [id]="'delivery-detalle-' + tarjeta.id">
                   <div class="card-meta">
@@ -67,7 +116,7 @@
                     <label class="return-check">
                       <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado() || procesandoPago()"
                         [attr.aria-label]="'Platos devueltos, pedido ' + tarjeta.numero_orden"
-                        (change)="marcarPlatos(tarjeta, $any($event.target).checked)">
+                        (change)="marcarPlatos(tarjeta, $any($event.target))">
                       Platos devueltos
                     </label>
                     <button type="button" class="ver-productos" (click)="abrirProductos(tarjeta.id)"
@@ -76,7 +125,7 @@
                   <div class="card-actions">
                     @if (columnas().length > 1) {
                       <select [attr.aria-label]="'Mover pedido ' + tarjeta.numero_orden + ' a otra ubicación'"
-                        [disabled]="ocupado() || procesandoPago()" (change)="moverTarjeta(tarjeta, $any($event.target).value ? +$any($event.target).value : null)">
+                        [disabled]="ocupado() || procesandoPago()" (change)="moverTarjeta(tarjeta, $any($event.target).value)">
                         <option value="" [selected]="tarjeta.ubicacion_id === null">Sin ubicación</option>
                         @for (ubicacion of tablero()?.ubicaciones ?? []; track ubicacion.id) {
                           <option [value]="ubicacion.id" [selected]="tarjeta.ubicacion_id === ubicacion.id">{{ ubicacion.nombre }}</option>
@@ -84,8 +133,8 @@
                       </select>
                     }
                     @if (tarjeta.saldo > 0) {
-                      <button type="button" class="charge" (click)="abrirCobro(tarjeta)" [disabled]="ocupado() || procesandoPago()">
-                        Cobrar {{ moneda(tarjeta.saldo) }}
+                      <button type="button" class="charge" (click)="abrirCobro(tarjeta)" [disabled]="ocupado() || procesandoPago() || sinConexion()">
+                        {{ sinConexion() ? 'Cobro requiere conexión' : 'Cobrar ' + moneda(tarjeta.saldo) }}
                       </button>
                     }
                   </div>
@@ -98,6 +147,8 @@
         </section>
       }
     </div>
+  } @else if (sinConexion()) {
+    <p>El celular todavía no tiene guardado el tablero de esta fecha.</p>
   } @else if (!falloCarga()) {
     <p role="status">Cargando pedidos…</p>
   }
@@ -127,7 +178,7 @@
         <p class="productos-ayuda">Usa estas cantidades como referencia para recoger los platos.</p>
         <label class="return-check">
           <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado()"
-            (change)="marcarPlatos(tarjeta, $any($event.target).checked)">
+            (change)="marcarPlatos(tarjeta, $any($event.target))">
           Platos devueltos
         </label>
       } @else {
