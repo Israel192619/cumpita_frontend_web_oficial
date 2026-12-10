@@ -1,3 +1,4 @@
+import { EntregaSostenida } from './entrega-sostenida';
 import { ServiceTicketChanges } from '../../components/service-ticket-changes/service-ticket-changes';
 import { ServiceStationQueue } from '../../components/service-station-queue/service-station-queue';
 import type { ServicioColaEstacion, ServicioPreparacion } from '../../services/servicio-service';
@@ -42,6 +43,7 @@ interface GrupoDetalleServicio {
   imagenUrl?: string | null;
   clave: string;
   categoria: string;
+  categoriaId?: number | null;
   inicioCategoria?: boolean;
   cantidad: number;
   producto: string;
@@ -175,7 +177,7 @@ export function seleccionarOfertaAsistenteMesero(
 
 @Component({
   selector: 'app-servicio-home',
-  imports: [ServiceTicketChanges, ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
+  imports: [EntregaSostenida, ServiceTicketChanges, ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
   templateUrl: './servicio-home.html',
   styleUrls: ['./servicio-home.css', './servicio-theme.css', './servicio-assistant.css', './servicio-tickets-redesign.css', './servicio-minimal.css', './servicio-header-modern.css', './servicio-ticket-modern.css', './servicio-preordenes.css', './servicio-dark-palette.css', './servicio-actions-modern.css', './servicio-text-size.css', './servicio-product-images.css', './servicio-fortress.css', './servicio-station-queue.css', './servicio-performance.css', './servicio-ayudar.css', './servicio-preparacion.css', './servicio-panel-ficha.css']
 })
@@ -1760,6 +1762,76 @@ export class ServicioHome implements OnInit, OnDestroy {
     });
   }
 
+  private readonly claveGuiaEntregaCategoria = 'tonito:guia-entrega-categoria-v2';
+  private readonly guiaEntregaCategoriaVista = signal(this.leerGuiaEntregaCategoria());
+  readonly destinoGuiaEntregaCategoria = computed(() => {
+    if (this.guiaEntregaCategoriaVista() || !this.sesionSeleccionada()
+      || this.viendoAyuda() || this.viendoTodas() || this.viendoEntregadas()) return null;
+    for (const ficha of this.misFichas()) {
+      for (const grupos of this.agruparCategoriasFicha(this.agruparDetalles(ficha))) {
+        const id = grupos[0].categoriaId;
+        if (id && this.claveEntregaCategoria(ficha, id)) return { ficha: this.claveFicha(ficha), id };
+      }
+    }
+    return null;
+  });
+
+  private leerGuiaEntregaCategoria(): boolean {
+    try { return localStorage.getItem(this.claveGuiaEntregaCategoria) === '1'; }
+    catch { return false; }
+  }
+
+  cerrarGuiaEntregaCategoria(): void {
+    this.guiaEntregaCategoriaVista.set(true);
+    try { localStorage.setItem(this.claveGuiaEntregaCategoria, '1'); } catch {}
+  }
+
+  etiquetaEntregaCategoria(categoria: string): string {
+    switch (categoria.toLocaleLowerCase('es')) {
+      case 'pescados': return 'Todos los pescados';
+      case 'pollos': return 'Todos los pollos';
+      case 'bebidas': return 'Todas las bebidas';
+      default: return `Entregar todo · ${categoria}`;
+    }
+  }
+
+  productosParaEntregaCategoria(ficha: ServicioFicha, categoriaId: number): ServicioDetalle[] {
+    const sesion = this.sesionSeleccionada();
+    if (!sesion || ficha.mesero_id !== sesion.user.id || ficha.estado === 'entregado' || ficha.estado === 'cancelado'
+      || ficha.version == null || !ficha.destino_entrega || this.viendoAyuda()) return [];
+    const detalles = ficha.detalles.filter(detalle => detalle.categoria_directa_id === categoriaId && !detalle.servido);
+    return detalles.length >= 2 && detalles.every(detalle => (!detalle.llevando_por_id || detalle.llevando_por_id === sesion.user.id)
+      && !this.confirmacionesPendientes().has(detalle.id)) ? detalles : [];
+  }
+
+  confirmarEntregaCategoria(ficha: ServicioFicha, categoriaId: number, categoria: string): void {
+    const sesion = this.sesionSeleccionada();
+    const detalles = this.productosParaEntregaCategoria(ficha, categoriaId);
+    if (!sesion || !detalles.length || ficha.version == null) return;
+    const version = ficha.version;
+    const guia = this.destinoGuiaEntregaCategoria();
+    if (guia?.ficha === this.claveFicha(ficha) && guia?.id === categoriaId) this.cerrarGuiaEntregaCategoria();
+    const cantidad = detalles.reduce((total, detalle) => total + detalle.cantidad, 0);
+    const ids = detalles.map(detalle => detalle.id);
+    this.cargaSub?.unsubscribe();
+    this.confirmacionesPendientes.update(pendientes => new Set([...pendientes, ...ids]));
+    this.servicio.entregarCategoria(ficha.id, ficha.destino_entrega, version, categoriaId, ids, sesion.token).subscribe({
+      next: respuesta => {
+        this.actualizarDetallesLocales(respuesta.detalle_ids.map(id => ({ id, listo: true, servido: true })), ficha.id);
+        this.toastr.success(`${categoria} · ${cantidad} productos entregados`);
+        this.programarRecargaTablero();
+      },
+      error: error => {
+        this.toastr.warning(error?.error?.message || 'No se pudo entregar esta categoría.');
+        this.programarRecargaTablero();
+      },
+    }).add(() => this.confirmacionesPendientes.update(pendientes => {
+      const restantes = new Set(pendientes);
+      ids.forEach(id => restantes.delete(id));
+      return restantes;
+    }));
+  }
+
   private desconfirmarDetalle(ficha: ServicioFicha, detalle: ServicioDetalle, token?: string): void {
     if (this.confirmacionesPendientes().has(detalle.id)) return;
     this.cargaSub?.unsubscribe();
@@ -1890,6 +1962,26 @@ export class ServicioHome implements OnInit, OnDestroy {
     return grupos;
   }
 
+  private readonly categoriasPorGrupos = new WeakMap<GrupoDetalleServicio[], GrupoDetalleServicio[][]>();
+
+  agruparCategoriasFicha(grupos: GrupoDetalleServicio[]): GrupoDetalleServicio[][] {
+    const guardadas = this.categoriasPorGrupos.get(grupos);
+    if (guardadas) return guardadas;
+    const categorias: GrupoDetalleServicio[][] = [];
+    for (const grupo of grupos) {
+      if (grupo.inicioCategoria) categorias.push([]);
+      categorias.at(-1)?.push(grupo);
+    }
+    this.categoriasPorGrupos.set(grupos, categorias);
+    return categorias;
+  }
+
+  claveEntregaCategoria(ficha: ServicioFicha, categoriaId?: number | null): string {
+    if (!categoriaId) return '';
+    const ids = this.productosParaEntregaCategoria(ficha, categoriaId).map(detalle => detalle.id);
+    return ids.length ? [ficha.version, ...ids].join(':') : '';
+  }
+
   agruparDetallesOrden(detalles: ServicioFicha['detalles']): GrupoDetalleServicio[] {
     return this.agruparListaDetalles(detalles, false);
   }
@@ -1900,13 +1992,15 @@ export class ServicioHome implements OnInit, OnDestroy {
       const opciones = [...(detalle.opciones || [])].sort((a, b) => a.localeCompare(b));
       const nota = detalle.nota?.trim() || null;
       const precioUnitario = Number(detalle.precio_unitario ?? 0);
-      const categoria = detalle.categoria?.trim() || 'Sin categoría';
+      const categoria = (separarPorEstado ? detalle.categoria_directa : null)?.trim() || detalle.categoria?.trim() || 'Sin categoría';
+      const categoriaId = separarPorEstado ? detalle.categoria_directa_id : null;
       const estado = separarPorEstado ? [detalle.listo, detalle.llevando_por_id, detalle.servido, detalle.entregado_por,
         detalle.preparacion?.cocina, detalle.preparacion?.parrilla] : null;
-      const clave = JSON.stringify([detalle.producto_id ?? null, categoria, detalle.producto.trim().toLocaleLowerCase(), precioUnitario.toFixed(2), opciones.map(opcion => opcion.toLocaleLowerCase()), detalle.opciones_resumen ?? null, nota?.toLocaleLowerCase() || '', estado]);
+      const clave = JSON.stringify([detalle.producto_id ?? null, categoriaId, categoria, detalle.producto.trim().toLocaleLowerCase(), precioUnitario.toFixed(2), opciones.map(opcion => opcion.toLocaleLowerCase()), detalle.opciones_resumen ?? null, nota?.toLocaleLowerCase() || '', estado]);
       const grupo: GrupoDetalleServicio = grupos.get(clave) || {
         clave,
         categoria,
+        categoriaId,
         cantidad: 0,
         producto: detalle.producto,
         imagenUrl: detalle.imagen_url,
@@ -1921,8 +2015,8 @@ export class ServicioHome implements OnInit, OnDestroy {
       grupo.detalles.push(detalle);
       grupos.set(clave, grupo);
     });
-    const ordenados = [...grupos.values()].sort((a, b) => a.categoria.localeCompare(b.categoria, 'es'));
-    return ordenados.map((grupo, indice) => ({ ...grupo, inicioCategoria: indice === 0 || ordenados[indice - 1].categoria !== grupo.categoria }));
+    const ordenados = [...grupos.values()].sort((a, b) => a.categoria.localeCompare(b.categoria, 'es') || (a.categoriaId ?? 0) - (b.categoriaId ?? 0));
+    return ordenados.map((grupo, indice) => ({ ...grupo, inicioCategoria: indice === 0 || ordenados[indice - 1].categoria !== grupo.categoria || ordenados[indice - 1].categoriaId !== grupo.categoriaId }));
   }
 
   abrirTodas(): void {
@@ -2554,13 +2648,15 @@ export class ServicioHome implements OnInit, OnDestroy {
         // También sirve de respaldo si una versión antigua del servidor no envía la ficha.
         this.cargar(false);
       }),
-      this.reverb.escucharCanal('canal-ordenes', '.OrdenCocinaActualizada').subscribe((evento: { orden_id?: number; origen?: string | null; detalles?: { id: number; listo: boolean; preparacion?: ServicioPreparacion }[] }) => {
+      this.reverb.escucharCanal('canal-ordenes', '.OrdenCocinaActualizada').subscribe((evento: { orden_id?: number; origen?: string | null; detalles?: { id: number; listo: boolean; servido?: boolean; preparacion?: ServicioPreparacion }[] }) => {
         // Los cambios de Servicio llegan por el evento liviano anterior. Evita una
         // segunda descarga completa del tablero en cada toma de ficha.
         if (evento.origen === 'servicio') return;
         const pendientes = this.confirmacionesPendientes();
         const detalles = (evento.detalles ?? []).filter(detalle => !pendientes.has(detalle.id))
-          .map(({ id, listo, preparacion }) => ({ id, listo, preparacion }));
+          .map(({ id, listo, servido, preparacion }) => ({
+            id, listo, preparacion, servido: evento.origen === 'servicio_categoria' ? servido : undefined,
+          }));
         this.actualizarDetallesLocales(detalles, evento.orden_id);
         // La cola y los cambios que no trae el evento aún se concilian con el tablero.
         this.programarRecargaTablero();
