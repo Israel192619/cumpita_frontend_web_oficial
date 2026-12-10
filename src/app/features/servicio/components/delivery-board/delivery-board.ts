@@ -1,8 +1,8 @@
-import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime, filter, firstValueFrom, fromEvent, interval, merge, Subscription } from 'rxjs';
 import { ConnectionState, connectivityFailure } from '../../../../core/services/connection-state';
@@ -15,11 +15,13 @@ import type { CartItem } from '../../../pos/services/pos-service';
 import { DeliveryLocal, EstadoDeliveryLocal, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
 import { CambioDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
 
+import { DeliveryDragControl } from './delivery-drag-control';
+
 type ColumnaDelivery = UbicacionDelivery & { tarjetas: TarjetaDelivery[] };
 
 @Component({
   selector: 'app-delivery-board',
-  imports: [CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup, CdkScrollable, CdkTrapFocus, Icon, Modal, CheckoutModalComponent],
+  imports: [CdkDrag, DeliveryDragControl, CdkDropList, CdkDropListGroup, CdkScrollable, CdkTrapFocus, Icon, Modal, CheckoutModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './delivery-board.html',
   styleUrl: './delivery-board.css',
@@ -30,6 +32,9 @@ export class DeliveryBoard {
   readonly cerrar = output<void>();
   readonly cobrado = output<void>();
 
+  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly inyector = inject(Injector);
+  private arrastrando = false;
   private readonly servicio = inject(ServicioService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly local = inject(DeliveryLocal);
@@ -63,6 +68,8 @@ export class DeliveryBoard {
   });
   readonly mostrandoFormulario = signal(false);
   readonly nuevoNombre = signal('');
+  readonly editandoUbicacion = signal<NonNullable<UbicacionDelivery['id']> | null>(null);
+  readonly nombreEditado = signal('');
   readonly ocupado = signal(false);
   readonly error = signal('');
   readonly confirmacion = signal('');
@@ -82,6 +89,7 @@ export class DeliveryBoard {
       untracked(() => {
         this.cerrarProductos();
         this.tarjetaAbierta.set(null);
+        this.editandoUbicacion.set(null);
         this.comentarioAbierto.set(null);
         this.tablero.set(null);
         this.cargar();
@@ -154,7 +162,17 @@ export class DeliveryBoard {
 
   private presentar(estado: EstadoDeliveryLocal, fecha: string): void {
     if (this.destruido || this.fecha() !== fecha) return;
-    this.tablero.set(proyectarDelivery(estado, fecha));
+    if (!this.arrastrando) {
+      const siguiente = proyectarDelivery(estado, fecha);
+      const editando = this.editandoUbicacion();
+      if (typeof editando === 'string' && siguiente && !siguiente.ubicaciones.some(item => item.id === editando)) {
+        const nombre = this.tablero()?.ubicaciones.find(item => item.id === editando)?.nombre;
+        const id = siguiente.ubicaciones.find(item => item.nombre === nombre)?.id ?? null;
+        this.editandoUbicacion.set(id);
+        if (id !== null) this.enfocarNombre();
+      }
+      this.tablero.set(siguiente);
+    }
     this.pendientes.set(estado.pendientes.length);
     this.bloqueadosSync.set(estado.pendientes.filter(op => op.bloqueado));
     if (this.productosFicha() !== null && !this.tarjetaProductos()) this.cerrarProductos();
@@ -175,21 +193,89 @@ export class DeliveryBoard {
     evento.preventDefault();
     const nombre = this.nuevoNombre().trim();
     if (!nombre || this.ocupado()) return;
+    if (this.columnas().some(item => item.id !== null && item.nombre === nombre)) {
+      this.error.set('Ya existe una ubicación con ese nombre.');
+      return;
+    }
     if (await this.encolar({ tipo: 'ubicacion', nombre })) {
       this.nuevoNombre.set('');
       this.mostrandoFormulario.set(false);
+      this.posicionarColumna(columna => columna.nombre === nombre);
     }
+  }
+
+  editarUbicacion(ubicacion: UbicacionDelivery): void {
+    if (ubicacion.id === null || this.ocupado()) return;
+    this.nombreEditado.set(ubicacion.nombre);
+    this.editandoUbicacion.set(ubicacion.id);
+    this.enfocarNombre();
+  }
+
+  private enfocarNombre(): void {
+    afterNextRender(() => {
+      const input = this.elemento.nativeElement.querySelector<HTMLInputElement>('.column-name-input');
+      input?.focus();
+      input?.select();
+    }, { injector: this.inyector });
+  }
+
+  async renombrarUbicacion(evento: Event, ubicacion: UbicacionDelivery): Promise<void> {
+    evento.preventDefault();
+    const nombre = this.nombreEditado().trim();
+    if (!nombre || this.ocupado() || ubicacion.id === null) return;
+    if (this.columnas().some(item => item.id !== null && item.id !== ubicacion.id && item.nombre === nombre)) {
+      this.error.set('Ya existe una ubicación con ese nombre.');
+      return;
+    }
+    if (nombre === ubicacion.nombre || await this.encolar({ tipo: 'renombrar', ubicacion_id: ubicacion.id, nombre })) {
+      this.editandoUbicacion.set(null);
+    }
+  }
+
+  iniciarArrastre(): void {
+    this.arrastrando = true;
+  }
+
+  terminarArrastre(): void {
+    this.arrastrando = false;
+    // CDK emite el drop en este mismo turno, antes de releer cambios remotos.
+    queueMicrotask(() => { if (!this.destruido) this.cargar(); });
   }
 
   soltar(evento: CdkDragDrop<ColumnaDelivery, ColumnaDelivery, TarjetaDelivery>): void {
-    if (evento.previousContainer !== evento.container && evento.isPointerOverContainer) {
-      this.moverTarjeta(evento.item.data, String(evento.container.data.id ?? ''));
-    }
+    if (!evento.isPointerOverContainer) return;
+    const destino = evento.container.data;
+    const tarjeta = evento.item.data;
+    const mismaColumna = evento.previousContainer === evento.container;
+    if (mismaColumna && evento.previousIndex === evento.currentIndex) return;
+    const siguientes = destino.tarjetas.filter(item => item.id !== tarjeta.id);
+    const antesDe = siguientes[evento.currentIndex]?.id ?? null;
+    void this.ordenarTarjeta(tarjeta, destino.id, antesDe);
   }
 
   moverTarjeta(tarjeta: TarjetaDelivery, ubicacion: string): void {
-    const id = ubicacion === '' ? null : /^\d+$/.test(ubicacion) ? Number(ubicacion) : ubicacion;
-    if (tarjeta.ubicacion_id !== id) void this.encolar({ tipo: 'mover', orden_id: tarjeta.id, ubicacion_id: id });
+    const destino = this.columnas().find(columna => String(columna.id ?? '') === ubicacion);
+    if (destino && tarjeta.ubicacion_id !== destino.id) void this.ordenarTarjeta(tarjeta, destino.id, null);
+  }
+
+  private async ordenarTarjeta(tarjeta: TarjetaDelivery, destino: UbicacionDelivery['id'], antesDe: number | null): Promise<void> {
+    const cambio: CambioDelivery = { tipo: 'ordenar', orden_id: tarjeta.id, ubicacion_id: destino, antes_de: antesDe, fecha: this.fecha() };
+    if (await this.encolar(cambio) && tarjeta.ubicacion_id !== destino) {
+      this.posicionarColumna(columna => columna.tarjetas.some(item => item.id === tarjeta.id));
+    }
+  }
+
+  private posicionarColumna(coincide: (columna: ColumnaDelivery) => boolean): void {
+    afterNextRender(() => {
+      const indice = this.columnas().findIndex(coincide);
+      const contenedor = this.elemento.nativeElement.querySelector<HTMLElement>('.board-scroll');
+      const columna = contenedor?.children.item(indice);
+      if (contenedor && columna) {
+        const izquierda = columna.getBoundingClientRect().left - contenedor.getBoundingClientRect().left;
+        const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        contenedor.scrollBy({ left: izquierda, behavior: reducido ? 'instant' : 'smooth' });
+      }
+    }, { injector: this.inyector });
   }
 
   async marcarPlatos(tarjeta: TarjetaDelivery, casilla: HTMLInputElement): Promise<void> {
@@ -251,6 +337,10 @@ export class DeliveryBoard {
     try {
       const op: OperacionDelivery = { ...cambio, id: crypto.randomUUID() };
       const estado = await this.local.guardar(this.sesion().user.id, datos => {
+        if (op.tipo === 'renombrar') {
+          datos.pendientes = datos.pendientes.filter(item =>
+            !(item.tipo === 'renombrar' && item.ubicacion_id === op.ubicacion_id && item.bloqueado));
+        }
         datos.pendientes.push(op);
         if (op.tipo === 'comentario' && datos.borradores[op.orden_id]?.trim() === op.texto) delete datos.borradores[op.orden_id];
       });

@@ -37,6 +37,8 @@ export interface ProductosDelivery {
 }
 export type CambioDelivery =
   | { tipo: 'ubicacion'; nombre: string }
+  | { tipo: 'renombrar'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; nombre: string }
+  | { tipo: 'ordenar'; orden_id: number; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
   | { tipo: 'mover'; orden_id: number; ubicacion_id: UbicacionDelivery['id'] }
   | { tipo: 'platos'; orden_id: number; platos_devueltos: boolean }
   | { tipo: 'comentario'; orden_id: number; texto: string };

@@ -29,6 +29,27 @@ describe('Cola local de delivery', () => {
     expect(proyectarDelivery(datos, fecha)?.pedidos[0].ubicacion_id).toBe(22);
   });
 
+  it('reordena y renombra una ubicación creada sin conexión antes y después de sincronizar', () => {
+    const crear: OperacionDelivery = { id: 'nueva', tipo: 'ubicacion', nombre: 'Centro' };
+    const renombrar: OperacionDelivery = { id: 'nombre', tipo: 'renombrar', ubicacion_id: crear.id, nombre: 'Centro histórico' };
+    const mover: OperacionDelivery = { id: 'mover', tipo: 'ordenar', orden_id: 1, ubicacion_id: crear.id, antes_de: null, fecha };
+    const segundo: OperacionDelivery = { ...mover, id: 'otro', orden_id: 2, antes_de: 1 };
+    const datos = estado([crear, renombrar, mover, segundo]);
+    datos.tableros[fecha].datos.pedidos.push({ ...datos.tableros[fecha].datos.pedidos[0], id: 2 });
+
+    expect(proyectarDelivery(datos, fecha)?.ubicaciones[0].nombre).toBe('Centro histórico');
+    expect(proyectarDelivery(datos, fecha)?.pedidos.map(tarjeta => tarjeta.id)).toEqual([2, 1]);
+    confirmarDelivery(datos, crear, { ubicacion: { id: 22, nombre: 'Centro' } });
+    for (const op of [renombrar, mover, segundo]) {
+      const listo = siguienteOperacion(datos);
+      expect(listo).toEqual({ ...op, ubicacion_id: 22 });
+      confirmarDelivery(datos, listo!, { guardado: true });
+    }
+    expect(datos.pendientes).toEqual([]);
+    expect(proyectarDelivery(datos, fecha)?.ubicaciones).toEqual([{ id: 22, nombre: 'Centro histórico' }]);
+    expect(proyectarDelivery(datos, fecha)?.pedidos.map(tarjeta => [tarjeta.id, tarjeta.ubicacion_id])).toEqual([[2, 22], [1, 22]]);
+  });
+
   it('conserva los cambios rechazados y permite enviar los de otros pedidos', () => {
     const rechazado: OperacionDelivery = { id: 'a', tipo: 'platos', orden_id: 1, platos_devueltos: true, bloqueado: 'Ficha reasignada' };
     const posterior: OperacionDelivery = { id: 'b', tipo: 'platos', orden_id: 1, platos_devueltos: false };
