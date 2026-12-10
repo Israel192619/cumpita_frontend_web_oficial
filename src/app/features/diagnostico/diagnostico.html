@@ -26,6 +26,41 @@
     <p role="status">Cargando registros…</p>
   } @else if (error()) {
     <p role="alert">{{ error() }}</p>
+  } @else if (seccion() === 'presas') {
+    @if (reportePresas(); as reporte) {
+      @if (reporte.presas.length) {
+        <section class="reporte-presas" aria-labelledby="titulo-presas">
+          <h2 id="titulo-presas">Presas vendidas</h2>
+          <div class="resumen-presas">
+            <strong>{{ reporte.totales.vendidas }} en total</strong>
+            <span>{{ reporte.totales.sin_pago }} sin pagar</span>
+            <span>{{ reporte.totales.pago_parcial }} con pago parcial</span>
+            <span>{{ reporte.totales.programadas }} en preórdenes programadas</span>
+          </div>
+          <p>Las preórdenes programadas se muestran aparte. El stock es el registrado al momento de la consulta.</p>
+          <ul class="lista-presas">
+            @for (fila of reporte.presas; track fila.presa) {
+              <li>
+                <h3>{{ fila.presa }}</h3>
+                <dl>
+                  <div><dt>Vendidas</dt><dd>{{ fila.vendidas }}</dd></div>
+                  <div><dt>Stock actual</dt><dd>{{ fila.stock_actual ?? '—' }}</dd></div>
+                  <div><dt>Sin pagar</dt><dd>{{ fila.sin_pago }}</dd></div>
+                  <div><dt>Pago parcial</dt><dd>{{ fila.pago_parcial }}</dd></div>
+                  <div><dt>Preórdenes programadas</dt><dd>{{ fila.programadas }}</dd></div>
+                </dl>
+              </li>
+            }
+          </ul>
+        </section>
+      } @else {
+        <p>Sin presas de pollo registradas para la fecha seleccionada.</p>
+      }
+    } @else if (fecha()) {
+      <p role="status">El reporte de presas aún no está disponible.</p>
+    } @else {
+      <p>Elige la fecha que quieras consultar.</p>
+    }
   } @else if (!registros().length) {
     <p>Sin registros de este tipo para la fecha seleccionada.</p>
   } @else {

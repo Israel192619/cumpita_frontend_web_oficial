@@ -11,3 +11,14 @@ button:disabled{opacity:.65}
 .registros li{display:flex;gap:1rem;align-items:start;padding:.8rem .2rem;border-bottom:1px solid var(--color-border);overflow-wrap:anywhere}
 .registros span{display:block;margin-top:.25rem}
 time{white-space:nowrap;font-variant-numeric:tabular-nums}
+.reporte-presas h2{margin:0 0 .65rem;font-size:1.25rem}
+.resumen-presas{display:flex;flex-wrap:wrap;align-items:baseline;gap:.45rem 1rem}
+.resumen-presas strong{color:var(--color-primary);font-size:1.35rem}
+.resumen-presas span,.lista-presas dt{color:var(--color-text-muted,var(--color-text))}
+.reporte-presas p{margin:.5rem 0 1rem;font-size:.875rem}
+.lista-presas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem;margin:0;padding:0;list-style:none}
+.lista-presas li{padding:.85rem;border:1px solid var(--color-border);border-radius:.6rem;background:var(--color-surface)}
+.lista-presas h3{margin:0 0 .6rem;font-size:1rem}
+.lista-presas dl{display:grid;gap:.35rem;margin:0;font-size:.9rem}
+.lista-presas dl div{display:flex;justify-content:space-between;gap:.7rem}
+.lista-presas dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
