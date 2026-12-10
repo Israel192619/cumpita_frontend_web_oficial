@@ -63,12 +63,16 @@
                       <p class="card-address"><app-icon name="map-pin" [size]="14" />{{ tarjeta.direccion }}</p>
                     }
                   </div>
-                  <label class="return-check">
-                    <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado() || procesandoPago()"
-                      [attr.aria-label]="'Platos devueltos, pedido ' + tarjeta.numero_orden"
-                      (change)="marcarPlatos(tarjeta, $any($event.target).checked)">
-                    Platos devueltos
-                  </label>
+                  <div class="card-actions card-product-actions">
+                    <label class="return-check">
+                      <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado() || procesandoPago()"
+                        [attr.aria-label]="'Platos devueltos, pedido ' + tarjeta.numero_orden"
+                        (change)="marcarPlatos(tarjeta, $any($event.target).checked)">
+                      Platos devueltos
+                    </label>
+                    <button type="button" class="ver-productos" (click)="abrirProductos(tarjeta.id)"
+                      [disabled]="ocupado() || procesandoPago()">Ver productos</button>
+                  </div>
                   <div class="card-actions">
                     @if (columnas().length > 1) {
                       <select [attr.aria-label]="'Mover pedido ' + tarjeta.numero_orden + ' a otra ubicación'"
@@ -98,6 +102,49 @@
     <p role="status">Cargando pedidos…</p>
   }
 </section>
+
+@if (tarjetaProductos(); as tarjeta) {
+  <app-modal [open]="true" [title]="'Productos · #' + tarjeta.numero_orden" size="small"
+    [busy]="ocupado()" (closed)="cerrarProductos()" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    @if (resumenProductos(); as resumen) {
+      @if (resumen.productos.length) {
+        <div class="resumen-productos">
+          <strong>{{ resumen.cantidad }} {{ resumen.cantidad === 1 ? 'unidad' : 'unidades' }}</strong>
+          <span>{{ resumen.entregadas }} de {{ resumen.cantidad }} registradas como entregadas</span>
+        </div>
+        <ul class="productos-delivery">
+          @for (producto of resumen.productos; track producto.id) {
+            <li>
+              <b>{{ producto.cantidad }}×</b>
+              <span>{{ producto.nombre }}
+                @if (resumen.entregadas > 0 && producto.entregadas < producto.cantidad) {
+                  <small>{{ producto.entregadas }} de {{ producto.cantidad }} entregadas</small>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+        <p class="productos-ayuda">Usa estas cantidades como referencia para recoger los platos.</p>
+        <label class="return-check">
+          <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado()"
+            (change)="marcarPlatos(tarjeta, $any($event.target).checked)">
+          Platos devueltos
+        </label>
+      } @else {
+        <p>No hay productos registrados para este delivery.</p>
+      }
+    } @else if (errorProductos()) {
+      <p role="alert">{{ errorProductos() }}</p>
+      <button type="button" (click)="abrirProductos(tarjeta.id)">Reintentar</button>
+    } @else {
+      <p role="status">Cargando productos…</p>
+    }
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    <div modal-actions>
+      <button type="button" (click)="cerrarProductos()" [disabled]="ocupado()">Cerrar</button>
+    </div>
+  </app-modal>
+}
 
 @if (cobro(); as pago) {
   <app-checkout-modal [titulo]="'Cobrar pedido #' + pago.tarjeta.numero_orden"

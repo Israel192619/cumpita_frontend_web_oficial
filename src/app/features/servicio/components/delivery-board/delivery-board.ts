@@ -1,5 +1,6 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -7,15 +8,16 @@ import { debounceTime, filter, interval, merge, Subscription } from 'rxjs';
 import { formatCurrency } from '../../../../core/config/currency.config';
 import { ReverbService } from '../../../../core/services/reverb-service';
 import { Icon } from '../../../../shared/components/icon/icon';
+import { Modal } from '../../../../shared/components/modal/modal';
 import { CheckoutModalComponent, PaymentMethodType, SplitPaymentInput } from '../../../pos/components/checkout-modal/checkout-modal';
 import type { CartItem } from '../../../pos/services/pos-service';
-import { DetalleCobroDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
+import { DetalleCobroDelivery, ProductosDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
 
 type ColumnaDelivery = UbicacionDelivery & { tarjetas: TarjetaDelivery[] };
 
 @Component({
   selector: 'app-delivery-board',
-  imports: [CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup, CdkScrollable, Icon, CheckoutModalComponent],
+  imports: [CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup, CdkScrollable, CdkTrapFocus, Icon, Modal, CheckoutModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './delivery-board.html',
   styleUrl: './delivery-board.css',
@@ -29,8 +31,13 @@ export class DeliveryBoard {
   private readonly servicio = inject(ServicioService);
   private readonly destroyRef = inject(DestroyRef);
   private lectura?: Subscription;
+  private lecturaProductos?: Subscription;
+  private readonly productosFicha = signal<number | null>(null);
 
   readonly tablero = signal<TableroDelivery | null>(null);
+  readonly tarjetaProductos = computed(() => this.tablero()?.pedidos.find(pedido => pedido.id === this.productosFicha()));
+  readonly resumenProductos = signal<ProductosDelivery | null>(null);
+  readonly errorProductos = signal('');
   readonly tarjetaAbierta = signal<number | null>(null);
   readonly columnas = computed<ColumnaDelivery[]>(() => {
     const tablero = this.tablero();
@@ -59,6 +66,7 @@ export class DeliveryBoard {
       this.fecha();
       this.sesion().session_id;
       untracked(() => {
+        this.cerrarProductos();
         this.tarjetaAbierta.set(null);
         this.tablero.set(null);
         this.cargar();
@@ -81,9 +89,16 @@ export class DeliveryBoard {
     this.lectura?.unsubscribe();
     this.lectura = this.servicio.tableroDelivery(this.fecha(), this.sesion().token)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: tablero => { this.tablero.set(tablero); this.falloCarga.set(false); },
+        next: tablero => {
+          this.tablero.set(tablero);
+          if (this.productosFicha() !== null && !this.tarjetaProductos()) this.cerrarProductos();
+          this.falloCarga.set(false);
+        },
         error: (error: HttpErrorResponse) => {
-          if (error.status === 401 || error.status === 403) this.tablero.set(null);
+          if (error.status === 401 || error.status === 403) {
+            this.cerrarProductos();
+            this.tablero.set(null);
+          }
           this.falloCarga.set(true);
         },
       });
@@ -119,6 +134,25 @@ export class DeliveryBoard {
 
   marcarPlatos(tarjeta: TarjetaDelivery, devueltos: boolean): void {
     this.actualizarTarjeta(tarjeta, { platos_devueltos: devueltos }, devueltos ? 'Platos marcados como devueltos.' : 'Devolución desmarcada.');
+  }
+
+  abrirProductos(id: number): void {
+    this.lecturaProductos?.unsubscribe();
+    this.productosFicha.set(id);
+    this.resumenProductos.set(null);
+    this.errorProductos.set('');
+    this.error.set('');
+    this.servicio.productosDelivery(id, this.sesion().token)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: resumen => this.resumenProductos.set(resumen),
+        error: (error: HttpErrorResponse) =>
+          this.errorProductos.set(error.error?.message || 'No se pudieron cargar los productos.'),
+      });
+  }
+
+  cerrarProductos(): void {
+    this.lecturaProductos?.unsubscribe();
+    this.productosFicha.set(null);
   }
 
   private actualizarTarjeta(tarjeta: TarjetaDelivery, cambio: Partial<Pick<TarjetaDelivery, 'ubicacion_id' | 'platos_devueltos'>>, mensaje: string): void {

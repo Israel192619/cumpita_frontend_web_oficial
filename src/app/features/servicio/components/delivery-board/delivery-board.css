@@ -46,6 +46,14 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
 .card-detail { padding: .48rem .55rem .55rem; border-top: 1px solid var(--color-border); }
 .card-meta { display: flex; align-items: start; gap: .45rem; }
 .card-actions { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.card-product-actions { justify-content: space-between; margin: .15rem 0 .25rem; }
+.ver-productos { font-size: .78rem; color: var(--color-primary); padding-inline: .5rem; }
+.resumen-productos { display: grid; gap: .22rem; margin-bottom: .65rem; }
+.resumen-productos strong { font-size: 1.2rem; }
+.resumen-productos span, .productos-ayuda, .productos-delivery small { color: var(--color-text-secondary); font-size: .82rem; }
+.productos-delivery { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-border); }
+.productos-delivery li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .55rem; align-items: baseline; padding: .6rem 0; border-bottom: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.productos-delivery small { display: block; margin-top: .15rem; }
 .card-address { display: flex; align-items: start; gap: .25rem; margin: 0; color: var(--color-text-secondary); font-size: .83rem; overflow-wrap: anywhere; }
 .card-address app-icon { flex: none; }
 .return-check { display: flex; align-items: center; gap: .4rem; min-height: 40px; font-size: .83rem; cursor: pointer; }

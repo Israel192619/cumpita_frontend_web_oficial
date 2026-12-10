@@ -28,6 +28,11 @@ export interface TarjetaDelivery {
   pago: 'pagado' | 'parcial' | 'pendiente'; ubicacion_id: number | null; platos_devueltos: boolean;
 }
 export interface TableroDelivery { ubicaciones: UbicacionDelivery[]; pedidos: TarjetaDelivery[]; }
+export interface ProductosDelivery {
+  cantidad: number;
+  entregadas: number;
+  productos: { id: number; nombre: string; cantidad: number; entregadas: number }[];
+}
 export interface DetalleCobroDelivery {
   total: number; saldo: number; efectivo_habilitado: boolean;
   productos: { id: number; producto: string; cantidad: number; precio: number; descuento: number }[];
@@ -63,6 +68,9 @@ export class ServicioService {
   }
   detalleCobroDelivery(id: number, token?: string) {
     return this.http.get<DetalleCobroDelivery>(this.api + '/delivery/tarjetas/' + id + '/cobro', this.opciones(token));
+  }
+  productosDelivery(id: number, token?: string) {
+    return this.http.get<ProductosDelivery>(this.api + '/delivery/tarjetas/' + id + '/productos', this.opciones(token));
   }
   cobrarDelivery(id: number, saldo: number, pago: { metodo_pago: 'efectivo' | 'qr'; monto_recibido: number }, token?: string) {
     return this.http.post<ResultadoCobroDelivery>(this.api + '/delivery/tarjetas/' + id + '/cobro',
