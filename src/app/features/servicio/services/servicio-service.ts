@@ -10,11 +10,11 @@ export interface ServicioUbicacionEntrega { direccion?: string | null; referenci
 export interface ServicioFicha { id: number; numero_orden: number; ficha_clave?: string; destino_entrega?: 'mesa' | 'llevar' | 'delivery'; es_mixta?: boolean; sufijo_ficha?: 'A' | 'B' | 'C' | null; mesa?: string | null; cliente?: string | null; cliente_id?: number | null; ubicacion_entrega?: ServicioUbicacionEntrega | null; mesero?: string | null; mesero_id?: number | null; apoyo_por_id?: number | null; apoyo_por?: string | null; apoyo_hasta?: string | null; estado?: string; cubiertos_entregados?: boolean; tipo_orden: 'dine-in' | 'to-go' | 'delivery'; tipo_flujo?: 'normal' | 'preorden' | null; hora: string; tiempo_espera_minutos: number; detalles: ServicioDetalle[]; listos: number; total_items: number; todo_listo: boolean; created_at: string; entregada_en?: string | null; fecha_programada?: string | null; estado_preorden?: string | null; preorden_activada_en?: string | null; bloqueada?: boolean; preorden_cliente_no_llego?: boolean; preorden_proxima?: boolean; total?: number | null; saldo_pendiente?: number | null; entregado_por_ids?: number[]; entregado_por_nombres?: string[]; delivery_monto_esperado?: number | null; delivery_cambio_preparado?: boolean; delivery_cambio?: number | null; delivery_cambio_preparado_por?: string | null; delivery_cambio_preparado_en?: string | null; }
 export interface ServicioDetalleCambio { producto: string; cantidad: number; combinacion: string | null; opciones: string[]; nota: string | null; }
 export interface ServicioCambioFicha { id: number; usuario_id: number | null; antes: ServicioDetalleCambio | null; despues: ServicioDetalleCambio | null; }
-export interface ServicioFicha { cambios?: ServicioCambioFicha[]; }
+export interface ServicioFicha { version?: number; cambios?: ServicioCambioFicha[]; }
 export interface ServicioFicha { observaciones?: string | null; tomada_en?: string | null; }
 export interface ServicioFicha { cierre_entrega_id?: number | null; cerrada_por_id?: number | null; }
 export interface ServicioPreparacion { cocina: boolean | null; parrilla: boolean | null; }
-export interface ServicioDetalle { producto_id?: number | null; imagen_url?: string | null; opciones_resumen?: string[]; preparacion?: ServicioPreparacion; }
+export interface ServicioDetalle { categoria_directa_id?: number | null; categoria_directa?: string | null; producto_id?: number | null; imagen_url?: string | null; opciones_resumen?: string[]; preparacion?: ServicioPreparacion; }
 export interface ServicioSesion { session_id: string; token?: string; expires_at: number; user: { id: number; name: string }; principal?: boolean; }
 export interface ServicioDisponibilidad { disponible: boolean; ocupado_hasta?: string | null; }
 export interface ServicioAyuda { orden_id: number; numero_orden: number; destino_entrega: 'mesa' | 'llevar' | 'delivery'; ayudante_id: number; ayudante: string; productos: string[]; fecha?: string; }
@@ -46,6 +46,11 @@ export class ServicioService {
   apoyar(id: number, accion: 'llevar' | 'cancelar' | 'entregar', destino: 'mesa' | 'llevar' | 'delivery' | undefined, token?: string) { return this.http.post(`${this.api}/fichas/${id}/apoyar`, { accion, destino_entrega: destino }, this.opciones(token)); }
   liberar(id: number, destino: 'mesa' | 'llevar' | 'delivery' | undefined, token?: string) { return this.http.post(`${this.api}/fichas/${id}/liberar`, { destino_entrega: destino }, this.opciones(token)); }
   confirmar(detalleId: number, token?: string, comoAyuda = false) { return this.http.patch(this.api + "/detalles/" + detalleId + "/confirmar", comoAyuda ? { como_ayuda: true } : {}, this.opciones(token)); }
+  entregarCategoria(fichaId: number, destino: ServicioFicha['destino_entrega'], version: number, categoriaId: number, ids: number[], token?: string) {
+    return this.http.post<{ detalle_ids: number[] }>(`${this.api}/fichas/${fichaId}/entregar-categoria`, {
+      destino_entrega: destino, version, categoria_id: categoriaId, detalle_ids: ids,
+    }, this.opciones(token));
+  }
   desconfirmar(detalleId: number, token?: string) { return this.http.patch<{ detalle_id: number; listo: boolean; servido: false; preparacion?: ServicioPreparacion }>(`${this.api}/detalles/${detalleId}/desconfirmar`, {}, this.opciones(token)); }
   listarMesas(token?: string) { return this.http.get<{ mesas: Mesa[] }>(`${this.api}/mesas`, this.opciones(token)); }
   actualizarMesa(id: number, mesaId: number, token?: string) {

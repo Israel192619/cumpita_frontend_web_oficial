@@ -180,7 +180,18 @@
             @let grupos = agruparDetalles(ficha);
             <div class="items" [style.--items-estimated-height]="(24 + grupos.length * 106) + 'px'">
               @for (grupo of grupos; track grupo.clave) {
-                @if (grupo.inicioCategoria) { <h4 class="service-category">{{ grupo.categoria }}</h4> }
+                @if (grupo.inicioCategoria) {
+                  <div class="service-category-row">
+                    <h4 class="service-category">{{ grupo.categoria }}</h4>
+                    @if (grupo.categoriaId; as categoriaId) {
+                      @if (productosParaEntregaCategoria(ficha, categoriaId).length) {
+                        <button type="button" class="service-category-deliver" (click)="confirmarEntregaCategoria(ficha, categoriaId, grupo.categoria)">
+                          Entregar {{ grupo.categoria }}
+                        </button>
+                      }
+                    }
+                  </div>
+                }
                 @let detalle = grupo.detalles[0];
                 @let entregado = detalle.servido || ficha.estado === 'entregado';
                 <button type="button" class="item" [class.ready]="entregado" [class.item--preparado]="grupo.listo && !entregado" [class.item--immediate]="esGrupoSalidaInmediataServicio(grupo, ficha)" [attr.aria-label]="ayuda ? (detalle.servido ? 'Corregir entrega de ' : 'Confirmar ayuda con ') + grupo.producto : null" [disabled]="!sesionSeleccionada() || ficha.estado === 'entregado' || confirmacionesPendientes().has(detalle.id) || (!!detalle.llevando_por_id && detalle.llevando_por_id !== sesionSeleccionada()?.user?.id) || (ayuda && !detalle.servido && !puedeMarcarAyuda(ficha, detalle))" (click)="confirmar(detalle.id, detalle.servido)">
