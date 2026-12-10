@@ -1,0 +1,206 @@
+<section class="delivery-board" aria-labelledby="delivery-board-title">
+  <header class="board-header">
+    <div>
+      <button type="button" class="back-link" (click)="cerrar.emit()" [disabled]="procesandoPago()"><app-icon name="arrow-left" [size]="17" /> Servicio</button>
+      <h2 id="delivery-board-title">Delivery</h2>
+      @if (tablero(); as datos) {
+        <p>{{ datos.pedidos.length }} {{ datos.pedidos.length === 1 ? 'pedido asignado' : 'pedidos asignados' }}</p>
+      }
+    </div>
+    @if (tablero()) {
+      <button type="button" class="new-location" (click)="mostrandoFormulario.update(valor => !valor)" [disabled]="ocupado()"
+        [attr.aria-expanded]="mostrandoFormulario()" aria-controls="delivery-location-form">
+        <span aria-hidden="true">+</span> Nueva ubicación
+      </button>
+    }
+  </header>
+
+  @if (mostrandoFormulario() && tablero()) {
+    <form id="delivery-location-form" class="location-form" (submit)="crearUbicacion($event)">
+      <label>Nombre de la ubicación <input type="text" maxlength="60" placeholder="Ej. Centro" [value]="nuevoNombre()" (input)="nuevoNombre.set($any($event.target).value)" required></label>
+      <div>
+        <button type="button" (click)="mostrandoFormulario.set(false)" [disabled]="ocupado()">Cancelar</button>
+        <button type="submit" class="new-location" [disabled]="ocupado() || !nuevoNombre().trim()">Crear</button>
+      </div>
+    </form>
+  }
+
+  @if (error()) { <p class="board-feedback feedback-error" role="alert">{{ error() }}</p> }
+  @if (confirmacion()) { <p class="board-feedback" role="status">{{ confirmacion() }}</p> }
+  @if (sinConexion() || pendientes()) {
+    <p class="board-feedback" role="status">
+      @if (sinConexion()) { <strong>Sin conexión</strong> }
+      @if (pendientes()) { <span>{{ pendientes() }} {{ pendientes() === 1 ? 'cambio pendiente' : 'cambios pendientes' }} de sincronizar</span> }
+      @if (sincronizando()) { <span>Sincronizando…</span> }
+    </p>
+  }
+  @if (bloqueadosSync().length) {
+    <div class="board-feedback feedback-error" role="alert">
+      <div>
+        <strong>Cambios guardados que necesitan revisión</strong>
+        <ul class="cambios-bloqueados">
+          @for (cambio of bloqueadosSync(); track cambio.id) {
+            <li>
+              {{ cambio.bloqueado }}
+              @if (cambio.tipo === 'comentario') { <q>{{ cambio.texto }}</q> }
+            </li>
+          }
+        </ul>
+      </div>
+      <button type="button" (click)="reintentarSync()">Reintentar</button>
+    </div>
+  }
+  @if (falloCarga()) {
+    <div class="board-feedback feedback-error" role="alert">
+      <span>No pudimos actualizar los pedidos.</span>
+      <button type="button" (click)="cargar()" [disabled]="ocupado() || procesandoPago()">Reintentar</button>
+    </div>
+  }
+
+  @if (tablero()) {
+    <div class="board-scroll" cdkDropListGroup cdkScrollable>
+      @for (columna of columnas(); track columna.id) {
+        <section class="board-column" [attr.aria-label]="columna.nombre"
+          cdkDropList [cdkDropListData]="columna" [cdkDropListSortingDisabled]="true" (cdkDropListDropped)="soltar($event)">
+          <div class="column-heading"><h3>{{ columna.nombre }}</h3><span>{{ columna.tarjetas.length }}</span></div>
+          @for (tarjeta of columna.tarjetas; track tarjeta.id) {
+            <article class="delivery-card" cdkDrag [cdkDragData]="tarjeta" [cdkDragStartDelay]="{ touch: 160, mouse: 0 }"
+              [cdkDragDisabled]="ocupado() || procesandoPago() || columnas().length < 2">
+              <div class="card-top">
+                <button type="button" class="card-toggle" [attr.aria-expanded]="tarjetaAbierta() === tarjeta.id"
+                  [attr.aria-controls]="tarjetaAbierta() === tarjeta.id ? 'delivery-detalle-' + tarjeta.id : null"
+                  (click)="tarjetaAbierta.set(tarjetaAbierta() === tarjeta.id ? null : tarjeta.id)">
+                  <span class="card-name">{{ tarjeta.cliente || 'Cliente sin nombre' }}</span>
+                  <span class="card-status">
+                    <span class="payment-label" [attr.data-pago]="tarjeta.pago">{{ etiquetasPago[tarjeta.pago] }}</span>
+                    @if (tarjeta.platos_devueltos) {
+                      <svg class="plate-status" viewBox="0 0 24 24" role="img" aria-label="Platos devueltos">
+                        <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" />
+                      </svg>
+                    }
+                  </span>
+                  <app-icon [name]="tarjetaAbierta() === tarjeta.id ? 'chevron-up' : 'chevron-down'" [size]="14" aria-hidden="true" />
+                </button>
+                <button type="button" class="comment-toggle" (click)="alternarComentario(tarjeta.id)"
+                  [attr.aria-label]="'Comentario del pedido ' + tarjeta.numero_orden"
+                  [attr.aria-expanded]="comentarioAbierto() === tarjeta.id"
+                  [class.has-comment]="tarjeta.comentarios?.length">
+                  <app-icon name="edit" [size]="15" />
+                </button>
+                @if (columnas().length > 1) {
+                  <span class="drag-grip" cdkDragHandle aria-hidden="true" title="Arrastrar a otra ubicación">⠿</span>
+                }
+              </div>
+              @if (comentarioAbierto() === tarjeta.id) {
+                <form class="card-detail comentario-delivery" (submit)="guardarComentario($event, tarjeta.id)">
+                  @if (tarjeta.comentarios?.length) {
+                    <ul>
+                      @for (nota of tarjeta.comentarios; track nota.id) { <li>{{ nota.texto }}</li> }
+                    </ul>
+                  }
+                  <label [for]="'comentario-delivery-' + tarjeta.id">Comentario</label>
+                  <input type="text" [id]="'comentario-delivery-' + tarjeta.id" maxlength="500" [value]="borrador()"
+                    (input)="escribirComentario(tarjeta.id, $any($event.target).value)">
+                  <button type="submit" [disabled]="ocupado() || !borrador().trim()">Guardar</button>
+                </form>
+              }
+              @if (tarjetaAbierta() === tarjeta.id) {
+                <div class="card-detail" [id]="'delivery-detalle-' + tarjeta.id">
+                  <div class="card-meta">
+                    <span class="order-number">#{{ tarjeta.numero_orden }}</span>
+                    @if (tarjeta.direccion) {
+                      <p class="card-address"><app-icon name="map-pin" [size]="14" />{{ tarjeta.direccion }}</p>
+                    }
+                  </div>
+                  <div class="card-actions card-product-actions">
+                    <label class="return-check">
+                      <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado() || procesandoPago()"
+                        [attr.aria-label]="'Platos devueltos, pedido ' + tarjeta.numero_orden"
+                        (change)="marcarPlatos(tarjeta, $any($event.target))">
+                      Platos devueltos
+                    </label>
+                    <button type="button" class="ver-productos" (click)="abrirProductos(tarjeta.id)"
+                      [disabled]="ocupado() || procesandoPago()">Ver productos</button>
+                  </div>
+                  <div class="card-actions">
+                    @if (columnas().length > 1) {
+                      <select [attr.aria-label]="'Mover pedido ' + tarjeta.numero_orden + ' a otra ubicación'"
+                        [disabled]="ocupado() || procesandoPago()" (change)="moverTarjeta(tarjeta, $any($event.target).value)">
+                        <option value="" [selected]="tarjeta.ubicacion_id === null">Sin ubicación</option>
+                        @for (ubicacion of tablero()?.ubicaciones ?? []; track ubicacion.id) {
+                          <option [value]="ubicacion.id" [selected]="tarjeta.ubicacion_id === ubicacion.id">{{ ubicacion.nombre }}</option>
+                        }
+                      </select>
+                    }
+                    @if (tarjeta.saldo > 0) {
+                      <button type="button" class="charge" (click)="abrirCobro(tarjeta)" [disabled]="ocupado() || procesandoPago() || sinConexion()">
+                        {{ sinConexion() ? 'Cobro requiere conexión' : 'Cobrar ' + moneda(tarjeta.saldo) }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </article>
+          } @empty {
+            <p class="empty-column">{{ columna.id === null ? 'No hay pedidos sin ubicación.' : 'Arrastra pedidos aquí.' }}</p>
+          }
+        </section>
+      }
+    </div>
+  } @else if (sinConexion()) {
+    <p>El celular todavía no tiene guardado el tablero de esta fecha.</p>
+  } @else if (!falloCarga()) {
+    <p role="status">Cargando pedidos…</p>
+  }
+</section>
+
+@if (tarjetaProductos(); as tarjeta) {
+  <app-modal [open]="true" [title]="'Productos · #' + tarjeta.numero_orden" size="small"
+    [busy]="ocupado()" (closed)="cerrarProductos()" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    @if (resumenProductos(); as resumen) {
+      @if (resumen.productos.length) {
+        <div class="resumen-productos">
+          <strong>{{ resumen.cantidad }} {{ resumen.cantidad === 1 ? 'unidad' : 'unidades' }}</strong>
+          <span>{{ resumen.entregadas }} de {{ resumen.cantidad }} registradas como entregadas</span>
+        </div>
+        <ul class="productos-delivery">
+          @for (producto of resumen.productos; track producto.id) {
+            <li>
+              <b>{{ producto.cantidad }}×</b>
+              <span>{{ producto.nombre }}
+                @if (resumen.entregadas > 0 && producto.entregadas < producto.cantidad) {
+                  <small>{{ producto.entregadas }} de {{ producto.cantidad }} entregadas</small>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+        <p class="productos-ayuda">Usa estas cantidades como referencia para recoger los platos.</p>
+        <label class="return-check">
+          <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado()"
+            (change)="marcarPlatos(tarjeta, $any($event.target))">
+          Platos devueltos
+        </label>
+      } @else {
+        <p>No hay productos registrados para este delivery.</p>
+      }
+    } @else if (errorProductos()) {
+      <p role="alert">{{ errorProductos() }}</p>
+      <button type="button" (click)="abrirProductos(tarjeta.id)">Reintentar</button>
+    } @else {
+      <p role="status">Cargando productos…</p>
+    }
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    <div modal-actions>
+      <button type="button" (click)="cerrarProductos()" [disabled]="ocupado()">Cerrar</button>
+    </div>
+  </app-modal>
+}
+
+@if (cobro(); as pago) {
+  <app-checkout-modal [titulo]="'Cobrar pedido #' + pago.tarjeta.numero_orden"
+    [items]="pago.items" [total]="pago.detalle.total" [remainingAmount]="pago.detalle.saldo"
+    [efectivoHabilitado]="pago.detalle.efectivo_habilitado" [errorPago]="errorPago()"
+    [isOpen]="true" [isProcessing]="procesandoPago()" orderType="delivery"
+    (checkoutConfirmed)="confirmarCobro($event)" (checkoutCancelled)="cobro.set(null)" />
+}

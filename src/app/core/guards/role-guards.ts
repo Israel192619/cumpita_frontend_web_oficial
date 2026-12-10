@@ -9,7 +9,7 @@ const protect = (route: ActivatedRouteSnapshot) => {
   const router = inject(Router);
   const access = route.data['access'] as AppAccess | undefined;
 
-  return auth.me().pipe(
+  return (access === 'servicio' ? auth.meServicio() : auth.me()).pipe(
     map(user => {
       if (!access || !userCanAccess(user, access)) return router.createUrlTree([homeForUser(user)]);
       if (access === 'kds') {

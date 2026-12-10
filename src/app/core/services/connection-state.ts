@@ -10,6 +10,7 @@ export const connectivityFailure = (error: unknown): boolean =>
 export class ConnectionState {
   readonly unavailable = signal(false);
   readonly offline = signal(false);
+  readonly deliveryOfflineActivo = signal(false);
   readonly checking = signal(false);
   readonly savedAt = signal<number | null>(null);
   readonly restored = signal(false);

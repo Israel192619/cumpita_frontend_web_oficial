@@ -1,4 +1,6 @@
 import { EntregaSostenida } from './entrega-sostenida';
+import { DeliveryBoard } from '../../components/delivery-board/delivery-board';
+import { DeliveryLocal } from '../../services/delivery-local';
 import { ServiceTicketChanges } from '../../components/service-ticket-changes/service-ticket-changes';
 import { ServiceStationQueue } from '../../components/service-station-queue/service-station-queue';
 import type { ServicioColaEstacion, ServicioPreparacion } from '../../services/servicio-service';
@@ -11,7 +13,7 @@ import { connectivityFailure } from '../../../../core/services/connection-state'
 import { MesasModalComponent } from '../../../pos/components/mesas-modal/mesas-modal';
 import { Mesa } from '../../../pos/services/pos-service';
 import { CommonModule } from '@angular/common';
-import { afterRenderEffect, Component, computed, effect, untracked, ElementRef, HostListener, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, computed, effect, inject, untracked, ElementRef, HostListener, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subject, Subscription, debounceTime, distinctUntilChanged, firstValueFrom } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -177,11 +179,14 @@ export function seleccionarOfertaAsistenteMesero(
 
 @Component({
   selector: 'app-servicio-home',
-  imports: [EntregaSostenida, ServiceTicketChanges, ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
+  imports: [EntregaSostenida, DeliveryBoard, ServiceTicketChanges, ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
   templateUrl: './servicio-home.html',
   styleUrls: ['./servicio-home.css', './servicio-theme.css', './servicio-assistant.css', './servicio-tickets-redesign.css', './servicio-minimal.css', './servicio-header-modern.css', './servicio-ticket-modern.css', './servicio-preordenes.css', './servicio-dark-palette.css', './servicio-actions-modern.css', './servicio-text-size.css', './servicio-product-images.css', './servicio-fortress.css', './servicio-station-queue.css', './servicio-performance.css', './servicio-ayudar.css', './servicio-preparacion.css', './servicio-panel-ficha.css']
 })
 export class ServicioHome implements OnInit, OnDestroy {
+  private readonly deliveryLocal = inject(DeliveryLocal);
+  readonly tableroDeliveryHabilitado = signal(false);
+  readonly viendoTableroDelivery = signal(false);
   readonly modifierColorStyle = modifierColorStyle;
   menuUsuarioAbierto = signal(false);
   avatarFallido = signal(false);
@@ -275,7 +280,7 @@ export class ServicioHome implements OnInit, OnDestroy {
       || !!this.fichaACancelar()
       || this.salidaInmediataFichaId() !== null || this.accionesRapidasAbiertas() || this.estacionColaSeleccionada() !== null;
     if (!this.confirmacionesAsistenteActivas || !this.esMesero() || !sesion
-      || this.fechaTablero() !== this.fechaHoy || this.loading() || interfazOcupada) return null;
+      || this.fechaTablero() !== this.fechaHoy || this.loading() || this.viendoTableroDelivery() || interfazOcupada) return null;
     return seleccionarOfertaAsistenteMesero(
       this.misFichas(), this.disponibles(), this.todasFichas(), sesion.user.id, this.ofertasPasadas(), this.relojOfertas(),
     );
@@ -662,7 +667,16 @@ export class ServicioHome implements OnInit, OnDestroy {
     });
   }
 
-  private readonly reconnectBoard = () => { this.cargar(false); this.cargarSolicitudes(); };
+  private readonly reconnectBoard = () => { this.cargar(false); this.cargarSolicitudes(); this.sincronizarDeliveryEnSegundoPlano(); };
+
+  private sincronizarDeliveryEnSegundoPlano(): void {
+    const sesion = this.sesionSeleccionada();
+    if (!sesion || this.viendoTableroDelivery() || !navigator.onLine) return;
+    void this.deliveryLocal.leer(sesion.user.id).then(estado =>
+      this.deliveryLocal.sincronizar(sesion, estado, () =>
+        !this.destruido && this.sesionSeleccionada()?.session_id === sesion.session_id && !this.viendoTableroDelivery())
+    ).catch(() => undefined); // Se conserva la cola local para el siguiente intento.
+  }
 
   ngOnInit(): void {
     window.addEventListener('tonito:reconnected', this.reconnectBoard);
@@ -696,7 +710,7 @@ export class ServicioHome implements OnInit, OnDestroy {
       });
     }
     this.consultaOrdenSub = this.consultaOrdenCambios.pipe(debounceTime(180), distinctUntilChanged()).subscribe(() => this.buscarOrdenes());
-    this.auth.me().subscribe({
+    this.auth.meServicio().subscribe({
       next: usuario => {
         const rol = (usuario.role?.nombre ?? '').trim().toLocaleLowerCase();
         this.esAdministrador.set(['admin', 'administrador', 'gerente'].includes(rol));
@@ -725,6 +739,7 @@ export class ServicioHome implements OnInit, OnDestroy {
         this.activarTiempoReal();
         this.cargar();
         this.cargarSolicitudes();
+        this.sincronizarDeliveryEnSegundoPlano();
         if (this.esMesero() && this.route.snapshot.queryParamMap.get('solicitudes') === 'true') {
           this.solicitudesAbiertas.set(true);
           this.router.navigate([], {
@@ -1421,6 +1436,8 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.cargaSub?.unsubscribe();
     this.cargaSub = this.servicio.listar(sesion?.token, this.fechaTablero()).subscribe({
       next: tablero => {
+        this.tableroDeliveryHabilitado.set(tablero.tablero_delivery_habilitado === true);
+        if (!this.tableroDeliveryHabilitado()) this.viendoTableroDelivery.set(false);
         // Una lectura iniciada antes del guardado no debe deshacer el check optimista.
         const confirmaciones = this.confirmacionesPendientes();
         if (confirmaciones.size) {
@@ -1473,7 +1490,15 @@ export class ServicioHome implements OnInit, OnDestroy {
           }
           return;
         }
-        if (!connectivityFailure(error)) this.toastr.error(error?.error?.message || 'No se pudo actualizar Servicio.');
+        if (connectivityFailure(error) && sesion) {
+          void this.deliveryLocal.leer(sesion.user.id).then(datos => {
+            if (this.sesionSeleccionada()?.session_id === sesion.session_id && Object.keys(datos.tableros).length) {
+              this.tableroDeliveryHabilitado.set(true);
+            }
+          }).catch(() => undefined);
+        } else {
+          this.toastr.error(error?.error?.message || 'No se pudo actualizar Servicio.');
+        }
       }
     });
   }
@@ -1483,6 +1508,8 @@ export class ServicioHome implements OnInit, OnDestroy {
     if (anterior?.session_id === sesion.session_id) return;
     if (anterior) this.guardarTableroSesion(anterior);
     this.sesiones401Notificadas.delete(sesion.session_id);
+    this.viendoTableroDelivery.set(false);
+    this.tableroDeliveryHabilitado.set(false);
     this.sesionSeleccionada.set(sesion);
     this.reiniciarPaginaHistorial();
     this.viendoAyuda.set(false);

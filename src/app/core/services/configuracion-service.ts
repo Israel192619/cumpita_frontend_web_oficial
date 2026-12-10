@@ -11,7 +11,12 @@ interface Configuracion {
   pos: { editar_fecha_trabajo: boolean };
   parrilla?: { voz_habilitada: boolean };
   restaurante: UbicacionRestaurante | null;
-  servicio: { modo_logros?: boolean; meseros_delivery: MeseroDeliveryAutomatico[] };
+  servicio: {
+    modo_logros?: boolean;
+    meseros_delivery: MeseroDeliveryAutomatico[];
+    caja_delivery_responsable_id?: number | null;
+    responsables_caja_delivery?: { id: number; name: string }[];
+  };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -23,6 +28,8 @@ export class ConfiguracionService {
   readonly modoLogrosHabilitado = signal(false);
   readonly vozParrillaHabilitada = signal(false);
   readonly meserosDelivery = signal<MeseroDeliveryAutomatico[]>([]);
+  readonly responsablesCajaDelivery = signal<{ id: number; name: string }[]>([]);
+  readonly cajaDeliveryResponsableId = signal<number | null>(null);
   constructor() {
     inject(ReverbService).escucharCanal('canal-configuracion', '.ConfiguracionActualizada').pipe(
       switchMap(() => this.cargar().pipe(catchError(() => EMPTY))),
@@ -34,6 +41,8 @@ export class ConfiguracionService {
       this.permiteFechaTrabajo.set(data.pos?.editar_fecha_trabajo ?? false);
       this.ubicacionRestaurante.set(data.restaurante);
       this.meserosDelivery.set(data.servicio?.meseros_delivery ?? []);
+      this.responsablesCajaDelivery.set(data.servicio?.responsables_caja_delivery ?? []);
+      this.cajaDeliveryResponsableId.set(data.servicio?.caja_delivery_responsable_id ?? null);
       this.modoLogrosHabilitado.set(data.servicio?.modo_logros ?? false);
       this.vozParrillaHabilitada.set(data.parrilla?.voz_habilitada ?? false);
     }));
@@ -57,5 +66,9 @@ export class ConfiguracionService {
   guardarMeserosDelivery(ids: number[]) {
     return this.http.put<Configuracion>(this.url, { servicio: { meseros_delivery_ids: ids } })
       .pipe(tap(data => this.meserosDelivery.set(data.servicio.meseros_delivery)));
+  }
+  guardarCajaDelivery(id: number | null) {
+    return this.http.put<Configuracion>(this.url, { servicio: { caja_delivery_responsable_id: id } })
+      .pipe(tap(data => this.cajaDeliveryResponsableId.set(data.servicio.caja_delivery_responsable_id ?? null)));
   }
 }

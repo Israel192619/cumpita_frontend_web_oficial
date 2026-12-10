@@ -28,6 +28,9 @@ interface SplitPaymentLine extends SplitPaymentInput { id: number; }
 })
 export class CheckoutModalComponent implements OnChanges {
   readonly currencySymbol = CURRENCY_CONFIG.symbol;
+  titulo = input<string | null>(null);
+  efectivoHabilitado = input(true);
+  errorPago = input('');
   items = input<CartItem[]>([]);
   total = input<number>(0);
   remainingAmount = input<number>(0);
@@ -102,7 +105,7 @@ export class CheckoutModalComponent implements OnChanges {
   saldoDividido = computed(() => this.roundCurrency(this.getTargetAmount() - this.totalDividido()));
   pagoDivididoValido = computed(() => this.pagosDivididos().length >= 2
     && this.pagosDivididos().every(pago => Number.isFinite(pago.montoAplicado) && Number.isFinite(pago.montoRecibido) && pago.montoAplicado > 0
-      && (pago.metodoPago !== 'efectivo' || pago.montoRecibido >= pago.montoAplicado))
+      && (pago.metodoPago !== 'efectivo' || (this.efectivoHabilitado() && pago.montoRecibido >= pago.montoAplicado)))
     && this.totalDividido() > 0
     && this.totalDividido() <= this.getTargetAmount());
 
@@ -166,7 +169,7 @@ export class CheckoutModalComponent implements OnChanges {
   }
 
   efectivoInsuficiente(): boolean {
-    return this.isRefundMode() && Number(this.cancelacionInfo()?.faltante_efectivo || 0) > 0;
+    return !this.efectivoHabilitado() || (this.isRefundMode() && Number(this.cancelacionInfo()?.faltante_efectivo || 0) > 0);
   }
 
   onMontoChange(event: Event): void {
@@ -207,7 +210,7 @@ export class CheckoutModalComponent implements OnChanges {
     }
 
     const metodoPago = this.selectedPaymentMethod();
-    if (!metodoPago) {
+    if (!metodoPago || (metodoPago === 'efectivo' && this.efectivoInsuficiente())) {
       return;
     }
 
@@ -243,7 +246,7 @@ export class CheckoutModalComponent implements OnChanges {
     if (dividido && this.pagosDivididos().length === 0) {
       this.pagosDivididos.set([
         this.nuevaParte('qr'),
-        this.nuevaParte('efectivo'),
+        this.nuevaParte(this.efectivoHabilitado() ? 'efectivo' : 'qr'),
       ]);
       this.repartirIgual();
     }
@@ -252,7 +255,7 @@ export class CheckoutModalComponent implements OnChanges {
   agregarParte(): void {
     if (this.isProcessing() || this.pagosDivididos().length >= 6) return;
     const ultimo = this.pagosDivididos().at(-1)?.metodoPago;
-    this.pagosDivididos.update(pagos => [...pagos, this.nuevaParte(ultimo === 'qr' ? 'efectivo' : 'qr')]);
+    this.pagosDivididos.update(pagos => [...pagos, this.nuevaParte(ultimo === 'qr' && this.efectivoHabilitado() ? 'efectivo' : 'qr')]);
   }
 
   quitarParte(id: number): void {
@@ -264,7 +267,7 @@ export class CheckoutModalComponent implements OnChanges {
   }
 
   cambiarMetodoParte(id: number, metodoPago: PaymentMethodType): void {
-    if (this.isProcessing()) return;
+    if (this.isProcessing() || (metodoPago === 'efectivo' && this.efectivoInsuficiente())) return;
     this.pagosDivididos.update(pagos => pagos.map(pago => pago.id !== id ? pago : {
       ...pago,
       metodoPago,
