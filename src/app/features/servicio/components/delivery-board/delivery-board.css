@@ -58,3 +58,7 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
 .cdk-drag-preview { box-sizing: border-box; box-shadow: 0 8px 26px #0005; opacity: .96; }
 .cdk-drag-placeholder { opacity: .25; }
 .board-column.cdk-drop-list-receiving { border-color: var(--color-primary); }
+
+@media (max-width: 520px) {
+  .board-header { padding-inline-end: 3rem; }
+}
