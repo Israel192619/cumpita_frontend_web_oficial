@@ -1,3 +1,4 @@
+import { EntregaSostenida } from './entrega-sostenida';
 import { ServiceTicketChanges } from '../../components/service-ticket-changes/service-ticket-changes';
 import { ServiceStationQueue } from '../../components/service-station-queue/service-station-queue';
 import type { ServicioColaEstacion, ServicioPreparacion } from '../../services/servicio-service';
@@ -176,7 +177,7 @@ export function seleccionarOfertaAsistenteMesero(
 
 @Component({
   selector: 'app-servicio-home',
-  imports: [ServiceTicketChanges, ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
+  imports: [EntregaSostenida, ServiceTicketChanges, ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
   templateUrl: './servicio-home.html',
   styleUrls: ['./servicio-home.css', './servicio-theme.css', './servicio-assistant.css', './servicio-tickets-redesign.css', './servicio-minimal.css', './servicio-header-modern.css', './servicio-ticket-modern.css', './servicio-preordenes.css', './servicio-dark-palette.css', './servicio-actions-modern.css', './servicio-text-size.css', './servicio-product-images.css', './servicio-fortress.css', './servicio-station-queue.css', './servicio-performance.css', './servicio-ayudar.css', './servicio-preparacion.css', './servicio-panel-ficha.css']
 })
@@ -1775,35 +1776,26 @@ export class ServicioHome implements OnInit, OnDestroy {
     const sesion = this.sesionSeleccionada();
     const detalles = this.productosParaEntregaCategoria(ficha, categoriaId);
     if (!sesion || !detalles.length || ficha.version == null) return;
+    const version = ficha.version;
     const cantidad = detalles.reduce((total, detalle) => total + detalle.cantidad, 0);
     const ids = detalles.map(detalle => detalle.id);
-    this.confirmDialog.confirm({
-      title: `¿Entregar ${categoria} de la ficha ${this.numeroVisualFicha(ficha)}?`,
-      message: `Se marcarán ${cantidad} productos de esta categoría como entregados. La ficha seguirá abierta.`,
-      confirmText: 'Sí, entregar',
-      cancelText: 'Cancelar',
-      confirmColor: 'success',
-    }).subscribe(confirmado => {
-      if (!confirmado || this.sesionSeleccionada()?.user.id !== sesion.user.id
-        || ids.some(id => this.confirmacionesPendientes().has(id))) return;
-      this.cargaSub?.unsubscribe();
-      this.confirmacionesPendientes.update(pendientes => new Set([...pendientes, ...ids]));
-      this.servicio.entregarCategoria(ficha.id, ficha.destino_entrega, ficha.version!, categoriaId, ids, sesion.token).subscribe({
-        next: respuesta => {
-          this.actualizarDetallesLocales(respuesta.detalle_ids.map(id => ({ id, listo: true, servido: true })), ficha.id);
-          this.toastr.success(`${categoria} · ${cantidad} productos entregados`);
-          this.programarRecargaTablero();
-        },
-        error: error => {
-          this.toastr.warning(error?.error?.message || 'No se pudo entregar esta categoría.');
-          this.programarRecargaTablero();
-        },
-      }).add(() => this.confirmacionesPendientes.update(pendientes => {
-        const restantes = new Set(pendientes);
-        ids.forEach(id => restantes.delete(id));
-        return restantes;
-      }));
-    });
+    this.cargaSub?.unsubscribe();
+    this.confirmacionesPendientes.update(pendientes => new Set([...pendientes, ...ids]));
+    this.servicio.entregarCategoria(ficha.id, ficha.destino_entrega, version, categoriaId, ids, sesion.token).subscribe({
+      next: respuesta => {
+        this.actualizarDetallesLocales(respuesta.detalle_ids.map(id => ({ id, listo: true, servido: true })), ficha.id);
+        this.toastr.success(`${categoria} · ${cantidad} productos entregados`);
+        this.programarRecargaTablero();
+      },
+      error: error => {
+        this.toastr.warning(error?.error?.message || 'No se pudo entregar esta categoría.');
+        this.programarRecargaTablero();
+      },
+    }).add(() => this.confirmacionesPendientes.update(pendientes => {
+      const restantes = new Set(pendientes);
+      ids.forEach(id => restantes.delete(id));
+      return restantes;
+    }));
   }
 
   private desconfirmarDetalle(ficha: ServicioFicha, detalle: ServicioDetalle, token?: string): void {
@@ -1934,6 +1926,26 @@ export class ServicioHome implements OnInit, OnDestroy {
     const grupos = this.agruparListaDetalles(ficha.detalles, true);
     ServicioHome.gruposPorDetalles.set(ficha.detalles, grupos);
     return grupos;
+  }
+
+  private readonly categoriasPorGrupos = new WeakMap<GrupoDetalleServicio[], GrupoDetalleServicio[][]>();
+
+  agruparCategoriasFicha(grupos: GrupoDetalleServicio[]): GrupoDetalleServicio[][] {
+    const guardadas = this.categoriasPorGrupos.get(grupos);
+    if (guardadas) return guardadas;
+    const categorias: GrupoDetalleServicio[][] = [];
+    for (const grupo of grupos) {
+      if (grupo.inicioCategoria) categorias.push([]);
+      categorias.at(-1)?.push(grupo);
+    }
+    this.categoriasPorGrupos.set(grupos, categorias);
+    return categorias;
+  }
+
+  claveEntregaCategoria(ficha: ServicioFicha, categoriaId?: number | null): string {
+    if (!categoriaId) return '';
+    const ids = this.productosParaEntregaCategoria(ficha, categoriaId).map(detalle => detalle.id);
+    return ids.length ? [ficha.version, ...ids].join(':') : '';
   }
 
   agruparDetallesOrden(detalles: ServicioFicha['detalles']): GrupoDetalleServicio[] {

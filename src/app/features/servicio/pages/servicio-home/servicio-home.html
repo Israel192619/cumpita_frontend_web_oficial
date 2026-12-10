@@ -179,44 +179,53 @@
             </div>
             @let grupos = agruparDetalles(ficha);
             <div class="items" [style.--items-estimated-height]="(24 + grupos.length * 106) + 'px'">
-              @for (grupo of grupos; track grupo.clave) {
-                @if (grupo.inicioCategoria) {
+              @for (categoria of agruparCategoriasFicha(grupos); track categoria[0].categoriaId ?? categoria[0].categoria) {
+                @let titulo = categoria[0];
+                @let claveEntrega = claveEntregaCategoria(ficha, titulo.categoriaId);
+                <section class="service-category-section" [appEntregaSostenida]="claveEntrega"
+                  (entregaSostenida)="confirmarEntregaCategoria(ficha, titulo.categoriaId!, titulo.categoria)">
+                  @if (claveEntrega) {
+                    <svg class="service-category-neon" aria-hidden="true"><rect pathLength="100" /></svg>
+                  }
                   <div class="service-category-row">
-                    <h4 class="service-category">{{ grupo.categoria }}</h4>
-                    @if (grupo.categoriaId; as categoriaId) {
-                      @if (productosParaEntregaCategoria(ficha, categoriaId).length) {
-                        <button type="button" class="service-category-deliver" (click)="confirmarEntregaCategoria(ficha, categoriaId, grupo.categoria)">
-                          Entregar {{ grupo.categoria }}
-                        </button>
-                      }
+                    <h4 class="service-category">{{ titulo.categoria }}</h4>
+                    @if (claveEntrega) {
+                      <button type="button" class="service-category-deliver" data-entrega-categoria
+                        [attr.aria-label]="'Mantén para entregar ' + titulo.categoria"
+                        aria-description="Mantén pulsado el botón, Espacio o Intro para marcar todos los productos de la subcategoría"
+                        (contextmenu)="$event.preventDefault()">
+                        Mantén para entregar
+                      </button>
                     }
                   </div>
-                }
-                @let detalle = grupo.detalles[0];
-                @let entregado = detalle.servido || ficha.estado === 'entregado';
-                <button type="button" class="item" [class.ready]="entregado" [class.item--preparado]="grupo.listo && !entregado" [class.item--immediate]="esGrupoSalidaInmediataServicio(grupo, ficha)" [attr.aria-label]="ayuda ? (detalle.servido ? 'Corregir entrega de ' : 'Confirmar ayuda con ') + grupo.producto : null" [disabled]="!sesionSeleccionada() || ficha.estado === 'entregado' || confirmacionesPendientes().has(detalle.id) || (!!detalle.llevando_por_id && detalle.llevando_por_id !== sesionSeleccionada()?.user?.id) || (ayuda && !detalle.servido && !puedeMarcarAyuda(ficha, detalle))" (click)="confirmar(detalle.id, detalle.servido)">
-                  <span class="check">{{ entregado ? '✓' : '' }}</span>
-                  @if (grupo.imagenUrl) { <app-service-product-image [url]="grupo.imagenUrl" /> }<span class="item-copy"><b><em>{{ grupo.cantidad }}×</em> {{ grupo.producto }}</b>@if (grupo.opcionesEstilo.length) { <small class="modifier-compact-list">@for (opcion of grupo.opcionesEstilo; track $index) { <span>{{ opcion.nombre }}</span> }</small> }@if (grupo.nota) { <small class="item-note">Nota: {{ grupo.nota }}</small> }@if (grupo.detalles[0].entregado_por) { <small class="service-delivered-by">Entregado por {{ grupo.detalles[0].entregado_por }}</small> }</span>
-                  @if (grupo.precioUnitario > 0) { <span class="ticket-row-price">{{ formatearPrecio(grupo.precioUnitario) }}</span> }
-                  <span class="item-progress">
-                    @if (!entregado && detalle.preparacion; as preparacion) {
-                      @if (preparacion.cocina !== null) {
-                        <span class="station-badge station-badge--cocina" [class.station-badge--lista]="preparacion.cocina" [title]="preparacion.cocina ? 'Cocina lista' : 'Cocina en preparación'">Cocina</span>
-                      }
-                      @if (preparacion.parrilla !== null) {
-                        <span class="station-badge station-badge--parrilla" [class.station-badge--lista]="preparacion.parrilla" [title]="preparacion.parrilla ? 'Parrilla lista' : 'Parrilla en preparación'">Parrilla</span>
-                      }
-                    }
-                    @if (entregado) {
-                      <span class="state">Entregado</span>
-                    } @else if (esGrupoSalidaInmediataServicio(grupo, ficha)) {
-                      <span class="state">Servir primero</span>
-                    } @else if (detalle.llevando_por) {
-                      <span class="state">{{ detalle.llevando_por }} lo lleva</span>
-                    }
-                  </span>
-                </button>
-                @if (grupo.detalles[0].llevando_por_id && (grupo.detalles[0].llevando_por_id === sesionSeleccionada()?.user?.id || ficha.mesero_id === sesionSeleccionada()?.user?.id)) { <button type="button" class="collaboration-link" [disabled]="!!procesando()" (click)="colaborar(grupo.detalles[0].id, 'cancelar')">Cancelar traslado de {{ grupo.detalles[0].llevando_por }}</button> }
+                  @for (grupo of categoria; track grupo.clave) {
+                    @let detalle = grupo.detalles[0];
+                    @let entregado = detalle.servido || ficha.estado === 'entregado';
+                    <button type="button" class="item" [class.ready]="entregado" [class.item--preparado]="grupo.listo && !entregado" [class.item--immediate]="esGrupoSalidaInmediataServicio(grupo, ficha)" [attr.aria-label]="ayuda ? (detalle.servido ? 'Corregir entrega de ' : 'Confirmar ayuda con ') + grupo.producto : null" [disabled]="!sesionSeleccionada() || ficha.estado === 'entregado' || confirmacionesPendientes().has(detalle.id) || (!!detalle.llevando_por_id && detalle.llevando_por_id !== sesionSeleccionada()?.user?.id) || (ayuda && !detalle.servido && !puedeMarcarAyuda(ficha, detalle))" (click)="confirmar(detalle.id, detalle.servido)">
+                      <span class="check">{{ entregado ? '✓' : '' }}</span>
+                      @if (grupo.imagenUrl) { <app-service-product-image [url]="grupo.imagenUrl" /> }<span class="item-copy"><b><em>{{ grupo.cantidad }}×</em> {{ grupo.producto }}</b>@if (grupo.opcionesEstilo.length) { <small class="modifier-compact-list">@for (opcion of grupo.opcionesEstilo; track $index) { <span>{{ opcion.nombre }}</span> }</small> }@if (grupo.nota) { <small class="item-note">Nota: {{ grupo.nota }}</small> }@if (grupo.detalles[0].entregado_por) { <small class="service-delivered-by">Entregado por {{ grupo.detalles[0].entregado_por }}</small> }</span>
+                      @if (grupo.precioUnitario > 0) { <span class="ticket-row-price">{{ formatearPrecio(grupo.precioUnitario) }}</span> }
+                      <span class="item-progress">
+                        @if (!entregado && detalle.preparacion; as preparacion) {
+                          @if (preparacion.cocina !== null) {
+                            <span class="station-badge station-badge--cocina" [class.station-badge--lista]="preparacion.cocina" [title]="preparacion.cocina ? 'Cocina lista' : 'Cocina en preparación'">Cocina</span>
+                          }
+                          @if (preparacion.parrilla !== null) {
+                            <span class="station-badge station-badge--parrilla" [class.station-badge--lista]="preparacion.parrilla" [title]="preparacion.parrilla ? 'Parrilla lista' : 'Parrilla en preparación'">Parrilla</span>
+                          }
+                        }
+                        @if (entregado) {
+                          <span class="state">Entregado</span>
+                        } @else if (esGrupoSalidaInmediataServicio(grupo, ficha)) {
+                          <span class="state">Servir primero</span>
+                        } @else if (detalle.llevando_por) {
+                          <span class="state">{{ detalle.llevando_por }} lo lleva</span>
+                        }
+                      </span>
+                    </button>
+                    @if (grupo.detalles[0].llevando_por_id && (grupo.detalles[0].llevando_por_id === sesionSeleccionada()?.user?.id || ficha.mesero_id === sesionSeleccionada()?.user?.id)) { <button type="button" class="collaboration-link" [disabled]="!!procesando()" (click)="colaborar(grupo.detalles[0].id, 'cancelar')">Cancelar traslado de {{ grupo.detalles[0].llevando_por }}</button> }
+                  }
+                </section>
               }
             </div>
             @if (sesionSeleccionada()) { <div class="ticket-footer-actions"><button type="button" class="ticket-add-product" (click)="abrirOrdenDesdeFicha(ficha)">＋ AGREGAR PRODUCTO</button>@if (ficha.estado !== 'entregado' && ficha.mesero_id === sesionSeleccionada()?.user?.id) { <button type="button" class="deliver" [disabled]="!ficha.todo_listo || faltanCubiertos(ficha) || tieneProductosEnCamino(ficha) || procesando() === 'entregar-' + ficha.id" [title]="faltanCubiertos(ficha) ? 'Marca los cubiertos como entregados' : !ficha.todo_listo ? 'Confirma todos los productos' : ''" (click)="entregar(ficha)">ENTREGAR</button> } @else if (ficha.estado !== 'entregado' && !ficha.mesero_id) { <button type="button" class="ticket-take" [disabled]="!!procesando()" (click)="tomar(ficha)">TOMAR FICHA</button> }</div> }
