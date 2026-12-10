@@ -182,7 +182,9 @@
               @for (categoria of agruparCategoriasFicha(grupos); track categoria[0].categoriaId ?? categoria[0].categoria) {
                 @let titulo = categoria[0];
                 @let claveEntrega = claveEntregaCategoria(ficha, titulo.categoriaId);
-                <section class="service-category-section" [appEntregaSostenida]="claveEntrega"
+                @let guia = destinoGuiaEntregaCategoria();
+                @let mostrarGuia = guia?.ficha === claveFicha(ficha) && guia?.id === titulo.categoriaId;
+                <section class="service-category-section" [class.service-category-guided]="mostrarGuia" [appEntregaSostenida]="claveEntrega"
                   (entregaSostenida)="confirmarEntregaCategoria(ficha, titulo.categoriaId!, titulo.categoria)">
                   @if (claveEntrega) {
                     <svg class="service-category-neon" aria-hidden="true"><rect pathLength="100" /></svg>
@@ -190,12 +192,20 @@
                   <div class="service-category-row">
                     <h4 class="service-category">{{ titulo.categoria }}</h4>
                     @if (claveEntrega) {
-                      <button type="button" class="service-category-deliver" data-entrega-categoria
+                      <button #botonEntregaCategoria type="button" class="service-category-deliver" data-entrega-categoria
                         [title]="'Mantén pulsado para entregar ' + titulo.categoria"
                         aria-description="Mantén pulsado el botón, Espacio o Intro para marcar todos los productos de la subcategoría"
                         (contextmenu)="$event.preventDefault()">
                         {{ etiquetaEntregaCategoria(titulo.categoria) }}
                       </button>
+                      @if (mostrarGuia) {
+                        <aside class="service-category-guide" role="dialog" aria-label="Entrega por categoría"
+                          (keydown.escape)="cerrarGuiaEntregaCategoria(); botonEntregaCategoria.focus()">
+                          <span class="service-category-guide-finger" aria-hidden="true">👆</span>
+                          <p><strong>Mantén pulsado</strong> hasta que la línea celeste dé la vuelta. Así marcas juntos los productos de esta categoría.</p>
+                          <button type="button" (click)="cerrarGuiaEntregaCategoria(); botonEntregaCategoria.focus()">Cerrar</button>
+                        </aside>
+                      }
                     }
                   </div>
                   @for (grupo of categoria; track grupo.clave) {
@@ -234,15 +244,6 @@
 
   <section class="board-section my-tickets" #inicioFichas>
     <div class="section-heading service-view-heading"><div><h2>{{ viendoAyuda() ? 'Ayudar a un compañero' : viendoTodas() ? 'Todas las fichas' : viendoEntregadas() ? 'Mis entregadas' : 'Mis fichas' }}</h2></div><div class="service-view-switch"><button type="button" [class.active]="!viendoAyuda() && !viendoTodas() && !viendoEntregadas()" (click)="viendoAyuda.set(false); viendoTodas.set(false); viendoEntregadas.set(false)">Mis fichas <b>{{ misFichas().length }}</b></button><button type="button" [class.active]="!viendoAyuda() && !viendoTodas() && viendoEntregadas()" (click)="abrirEntregadas()">Entregadas <b>{{ misEntregadas().length }}</b></button><button type="button" [class.active]="viendoAyuda()" [disabled]="!sesionSeleccionada()" (click)="abrirAyuda()">Ayudar <b>{{fichasParaAyudar().length}}</b></button><button type="button" [class.active]="viendoTodas()" (click)="abrirTodas()">Todas</button></div></div>
-    @if (mostrarGuiaEntregaCategoria()) {
-      <aside class="service-category-guide" aria-label="Guía de entrega por categoría">
-        <div>
-          <strong>Entrega por categoría</strong>
-          <p>Mantén pulsado «Todos los pescados» o el botón de otra categoría hasta que la línea celeste dé la vuelta. Se marcarán juntos en Servicio, Cocina y Parrilla. Si sueltas antes, se cancela.</p>
-        </div>
-        <button type="button" (click)="omitirGuiaEntregaCategoria()">Omitir</button>
-      </aside>
-    }
     <ng-template #paginadorHistorial>
       @let pagina = historialVisible();
       @if (pagina.paginas > 1) {

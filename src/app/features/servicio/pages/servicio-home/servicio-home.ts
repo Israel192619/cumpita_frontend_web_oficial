@@ -1762,21 +1762,26 @@ export class ServicioHome implements OnInit, OnDestroy {
     });
   }
 
-  private readonly claveGuiaEntregaCategoria = 'tonito:guia-entrega-categoria-v1';
+  private readonly claveGuiaEntregaCategoria = 'tonito:guia-entrega-categoria-v2';
   private readonly guiaEntregaCategoriaVista = signal(this.leerGuiaEntregaCategoria());
-  readonly mostrarGuiaEntregaCategoria = computed(() => !this.guiaEntregaCategoriaVista()
-    && !!this.sesionSeleccionada() && !this.viendoAyuda() && !this.viendoTodas() && !this.viendoEntregadas()
-    && this.misFichas().some(ficha => {
-      const categorias = new Set(ficha.detalles.map(detalle => detalle.categoria_directa_id));
-      return [...categorias].some(id => !!id && this.productosParaEntregaCategoria(ficha, id).length > 0);
-    }));
+  readonly destinoGuiaEntregaCategoria = computed(() => {
+    if (this.guiaEntregaCategoriaVista() || !this.sesionSeleccionada()
+      || this.viendoAyuda() || this.viendoTodas() || this.viendoEntregadas()) return null;
+    for (const ficha of this.misFichas()) {
+      for (const grupos of this.agruparCategoriasFicha(this.agruparDetalles(ficha))) {
+        const id = grupos[0].categoriaId;
+        if (id && this.claveEntregaCategoria(ficha, id)) return { ficha: this.claveFicha(ficha), id };
+      }
+    }
+    return null;
+  });
 
   private leerGuiaEntregaCategoria(): boolean {
     try { return localStorage.getItem(this.claveGuiaEntregaCategoria) === '1'; }
     catch { return false; }
   }
 
-  omitirGuiaEntregaCategoria(): void {
+  cerrarGuiaEntregaCategoria(): void {
     this.guiaEntregaCategoriaVista.set(true);
     try { localStorage.setItem(this.claveGuiaEntregaCategoria, '1'); } catch {}
   }
@@ -1804,6 +1809,8 @@ export class ServicioHome implements OnInit, OnDestroy {
     const detalles = this.productosParaEntregaCategoria(ficha, categoriaId);
     if (!sesion || !detalles.length || ficha.version == null) return;
     const version = ficha.version;
+    const guia = this.destinoGuiaEntregaCategoria();
+    if (guia?.ficha === this.claveFicha(ficha) && guia?.id === categoriaId) this.cerrarGuiaEntregaCategoria();
     const cantidad = detalles.reduce((total, detalle) => total + detalle.cantidad, 0);
     const ids = detalles.map(detalle => detalle.id);
     this.cargaSub?.unsubscribe();
