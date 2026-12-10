@@ -1762,6 +1762,34 @@ export class ServicioHome implements OnInit, OnDestroy {
     });
   }
 
+  private readonly claveGuiaEntregaCategoria = 'tonito:guia-entrega-categoria-v1';
+  private readonly guiaEntregaCategoriaVista = signal(this.leerGuiaEntregaCategoria());
+  readonly mostrarGuiaEntregaCategoria = computed(() => !this.guiaEntregaCategoriaVista()
+    && !!this.sesionSeleccionada() && !this.viendoAyuda() && !this.viendoTodas() && !this.viendoEntregadas()
+    && this.misFichas().some(ficha => {
+      const categorias = new Set(ficha.detalles.map(detalle => detalle.categoria_directa_id));
+      return [...categorias].some(id => !!id && this.productosParaEntregaCategoria(ficha, id).length > 0);
+    }));
+
+  private leerGuiaEntregaCategoria(): boolean {
+    try { return localStorage.getItem(this.claveGuiaEntregaCategoria) === '1'; }
+    catch { return false; }
+  }
+
+  omitirGuiaEntregaCategoria(): void {
+    this.guiaEntregaCategoriaVista.set(true);
+    try { localStorage.setItem(this.claveGuiaEntregaCategoria, '1'); } catch {}
+  }
+
+  etiquetaEntregaCategoria(categoria: string): string {
+    switch (categoria.toLocaleLowerCase('es')) {
+      case 'pescados': return 'Todos los pescados';
+      case 'pollos': return 'Todos los pollos';
+      case 'bebidas': return 'Todas las bebidas';
+      default: return `Entregar todo · ${categoria}`;
+    }
+  }
+
   productosParaEntregaCategoria(ficha: ServicioFicha, categoriaId: number): ServicioDetalle[] {
     const sesion = this.sesionSeleccionada();
     if (!sesion || ficha.mesero_id !== sesion.user.id || ficha.estado === 'entregado' || ficha.estado === 'cancelado'

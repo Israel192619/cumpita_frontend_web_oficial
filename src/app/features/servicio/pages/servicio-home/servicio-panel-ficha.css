@@ -215,3 +215,33 @@
     stroke-dashoffset: 0;
   }
 }
+
+.service-category-guide {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid #67e8ff;
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+}
+.service-category-guide p {
+  margin: 3px 0 0;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+.service-category-guide button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-hover);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}

@@ -191,10 +191,10 @@
                     <h4 class="service-category">{{ titulo.categoria }}</h4>
                     @if (claveEntrega) {
                       <button type="button" class="service-category-deliver" data-entrega-categoria
-                        [attr.aria-label]="'Mantén para entregar ' + titulo.categoria"
+                        [title]="'Mantén pulsado para entregar ' + titulo.categoria"
                         aria-description="Mantén pulsado el botón, Espacio o Intro para marcar todos los productos de la subcategoría"
                         (contextmenu)="$event.preventDefault()">
-                        Mantén para entregar
+                        {{ etiquetaEntregaCategoria(titulo.categoria) }}
                       </button>
                     }
                   </div>
@@ -234,6 +234,15 @@
 
   <section class="board-section my-tickets" #inicioFichas>
     <div class="section-heading service-view-heading"><div><h2>{{ viendoAyuda() ? 'Ayudar a un compañero' : viendoTodas() ? 'Todas las fichas' : viendoEntregadas() ? 'Mis entregadas' : 'Mis fichas' }}</h2></div><div class="service-view-switch"><button type="button" [class.active]="!viendoAyuda() && !viendoTodas() && !viendoEntregadas()" (click)="viendoAyuda.set(false); viendoTodas.set(false); viendoEntregadas.set(false)">Mis fichas <b>{{ misFichas().length }}</b></button><button type="button" [class.active]="!viendoAyuda() && !viendoTodas() && viendoEntregadas()" (click)="abrirEntregadas()">Entregadas <b>{{ misEntregadas().length }}</b></button><button type="button" [class.active]="viendoAyuda()" [disabled]="!sesionSeleccionada()" (click)="abrirAyuda()">Ayudar <b>{{fichasParaAyudar().length}}</b></button><button type="button" [class.active]="viendoTodas()" (click)="abrirTodas()">Todas</button></div></div>
+    @if (mostrarGuiaEntregaCategoria()) {
+      <aside class="service-category-guide" aria-label="Guía de entrega por categoría">
+        <div>
+          <strong>Entrega por categoría</strong>
+          <p>Mantén pulsado «Todos los pescados» o el botón de otra categoría hasta que la línea celeste dé la vuelta. Se marcarán juntos en Servicio, Cocina y Parrilla. Si sueltas antes, se cancela.</p>
+        </div>
+        <button type="button" (click)="omitirGuiaEntregaCategoria()">Omitir</button>
+      </aside>
+    }
     <ng-template #paginadorHistorial>
       @let pagina = historialVisible();
       @if (pagina.paginas > 1) {
