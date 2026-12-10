@@ -199,7 +199,7 @@
                         {{ etiquetaEntregaCategoria(titulo.categoria) }}
                       </button>
                       @if (mostrarGuia) {
-                        <aside class="service-category-guide" role="dialog" aria-label="Entrega por categoría"
+                        <aside #anclaGuiaEntregaCategoria class="service-category-guide" role="dialog" aria-label="Entrega por categoría"
                           (keydown.escape)="cerrarGuiaEntregaCategoria(); botonEntregaCategoria.focus()">
                           <span class="service-category-guide-finger" aria-hidden="true">👆</span>
                           <p><strong>Mantén pulsado</strong> hasta que la línea celeste dé la vuelta. Así marcas juntos los productos de esta categoría.</p>
