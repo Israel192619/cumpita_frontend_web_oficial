@@ -11,7 +11,7 @@ import { connectivityFailure } from '../../../../core/services/connection-state'
 import { MesasModalComponent } from '../../../pos/components/mesas-modal/mesas-modal';
 import { Mesa } from '../../../pos/services/pos-service';
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, untracked, ElementRef, HostListener, OnDestroy, OnInit, signal } from '@angular/core';
+import { afterRenderEffect, Component, computed, effect, untracked, ElementRef, HostListener, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subject, Subscription, debounceTime, distinctUntilChanged, firstValueFrom } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -623,6 +623,13 @@ export class ServicioHome implements OnInit, OnDestroy {
       if (clave === this.ultimaDemanda) return;
       this.ultimaDemanda = clave;
       untracked(() => this.encolarReserva(demanda));
+    });
+    afterRenderEffect({
+      earlyRead: () => this.guiaEntregaFueraDeVista(),
+      write: guia => guia()?.scrollIntoView({
+        block: 'center',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      }),
     });
   }
 
@@ -1607,7 +1614,8 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.fichaDesdeNotificacion = null;
     window.setTimeout(() => {
       const ficha = this.misFichas().find(item => this.claveFicha(item) === String(fichaId) || item.id === fichaId);
-      document.getElementById(`servicio-ficha-${ficha ? this.claveFicha(ficha) : fichaId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const tarjeta = document.getElementById(`servicio-ficha-${ficha ? this.claveFicha(ficha) : fichaId}`);
+      (tarjeta?.querySelector('.service-category-guide') ?? tarjeta)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       this.router.navigate([], {
         relativeTo: this.route,
         queryParams: { ficha: null },
@@ -1764,6 +1772,8 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   private readonly claveGuiaEntregaCategoria = 'tonito:guia-entrega-categoria-v2';
   private readonly guiaEntregaCategoriaVista = signal(this.leerGuiaEntregaCategoria());
+  private readonly anclaGuiaEntregaCategoria = viewChild<ElementRef<HTMLElement>>('anclaGuiaEntregaCategoria');
+  private guiaEntregaCategoriaSituada = false;
   readonly destinoGuiaEntregaCategoria = computed(() => {
     if (this.guiaEntregaCategoriaVista() || !this.sesionSeleccionada()
       || this.viendoAyuda() || this.viendoTodas() || this.viendoEntregadas()) return null;
@@ -1775,6 +1785,18 @@ export class ServicioHome implements OnInit, OnDestroy {
     }
     return null;
   });
+
+  private guiaEntregaFueraDeVista(): HTMLElement | null {
+    if (this.guiaEntregaCategoriaSituada) return null;
+    const guia = this.anclaGuiaEntregaCategoria()?.nativeElement;
+    if (!guia) return null;
+    this.guiaEntregaCategoriaSituada = true;
+    if (this.route.snapshot.queryParamMap.has('ficha')) return null;
+
+    const arriba = guia.parentElement?.getBoundingClientRect().top ?? guia.getBoundingClientRect().top;
+    const abajo = guia.getBoundingClientRect().bottom;
+    return arriba < 48 || abajo > window.innerHeight - 24 ? guia : null;
+  }
 
   private leerGuiaEntregaCategoria(): boolean {
     try { return localStorage.getItem(this.claveGuiaEntregaCategoria) === '1'; }
