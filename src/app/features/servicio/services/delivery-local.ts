@@ -20,12 +20,23 @@ function aplicar(tablero: TableroDelivery, op: OperacionDelivery, ubicacion?: Ub
     return { ...tablero, ubicaciones: tablero.ubicaciones.map(item => item.id === op.ubicacion_id
       ? { ...item, nombre: op.nombre } : item) };
   }
-  if (op.tipo === 'ordenar') {
-    const tarjeta = tablero.pedidos.find(item => item.id === op.orden_id);
-    if (!tarjeta) return tablero;
-    const pedidos = tablero.pedidos.filter(item => item.id !== tarjeta.id);
+  if (op.tipo === 'eliminar_ubicacion') {
+    if (op.bloqueado) return tablero;
+    return {
+      ubicaciones: tablero.ubicaciones.filter(item => item.id !== op.ubicacion_id),
+      pedidos: tablero.pedidos.map(item => item.ubicacion_id === op.ubicacion_id ? { ...item, ubicacion_id: null } : item),
+    };
+  }
+  if (op.tipo === 'ordenar' || op.tipo === 'ordenar_grupo') {
+    const ids = op.tipo === 'ordenar_grupo' ? op.ordenes : [op.orden_id];
+    const porId = new Map(tablero.pedidos.map(item => [item.id, item]));
+    const tarjetas = ids.map(id => porId.get(id)).filter(item => item !== undefined);
+    if (!tarjetas.length) return tablero;
+    const movidas = new Set(ids);
+    const pedidos = tablero.pedidos.filter(item => !movidas.has(item.id));
     const indice = pedidos.findIndex(item => item.id === op.antes_de && item.ubicacion_id === op.ubicacion_id);
-    pedidos.splice(indice === -1 ? pedidos.length : indice, 0, { ...tarjeta, ubicacion_id: op.ubicacion_id });
+    pedidos.splice(indice === -1 ? pedidos.length : indice, 0,
+      ...tarjetas.map(item => ({ ...item, ubicacion_id: op.ubicacion_id })));
     return { ...tablero, pedidos };
   }
   return { ...tablero, pedidos: tablero.pedidos.map(pedido => {
@@ -63,16 +74,17 @@ export function siguienteOperacion(estado: EstadoDeliveryLocal): OperacionDelive
   for (const op of estado.pendientes) {
     if (op.tipo === 'ubicacion') {
       if (!op.bloqueado) return op;
-    } else if (op.tipo === 'renombrar') {
+    } else if (op.tipo === 'renombrar' || op.tipo === 'eliminar_ubicacion') {
       if (typeof op.ubicacion_id === 'number') {
         if (!op.bloqueado && !ubicaciones.has(op.ubicacion_id)) return op;
         ubicaciones.add(op.ubicacion_id);
       }
     } else {
+      const ids = op.tipo === 'ordenar_grupo' ? op.ordenes : [op.orden_id];
       const esperaUbicacion = 'ubicacion_id' in op && typeof op.ubicacion_id === 'string';
-      const esperaTarjeta = op.tipo === 'ordenar' && op.antes_de !== null && ordenes.has(op.antes_de);
-      if (!op.bloqueado && !ordenes.has(op.orden_id) && !esperaUbicacion && !esperaTarjeta) return op;
-      ordenes.add(op.orden_id);
+      const esperaTarjeta = 'antes_de' in op && op.antes_de !== null && ordenes.has(op.antes_de);
+      if (!op.bloqueado && !ids.some(id => ordenes.has(id)) && !esperaUbicacion && !esperaTarjeta) return op;
+      for (const id of ids) ordenes.add(id);
     }
   }
   return undefined;
@@ -96,7 +108,10 @@ export class DeliveryLocal {
         if (!(error instanceof HttpErrorResponse) || ![403, 404, 409, 422].includes(error.status)) throw error;
         estado = await this.guardar(cuenta, datos => {
           const pendiente = datos.pendientes.find(item => item.id === actual.id);
-          if (pendiente) pendiente.bloqueado = error.error?.message || 'Hay un cambio de delivery pendiente de revisión.';
+          if (pendiente) {
+            pendiente.bloqueado = error.error?.message || 'Hay un cambio de delivery pendiente de revisión.';
+            pendiente.requiereConfirmacion = error.error?.requiere_confirmacion === true;
+          }
         });
       }
       alGuardar?.(estado);

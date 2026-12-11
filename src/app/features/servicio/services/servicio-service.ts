@@ -22,7 +22,7 @@ export interface ServicioLogrosResumen { habilitado_desde?: string; es_historial
 export interface ServicioColaFila { ficha_clave: string; orden_id: number; numero_orden: number; sufijo_ficha?: string | null; cliente?: string | null; mesa?: string | null; destino_entrega: string; mesero_id?: number | null; mesero?: string | null; preorden: boolean; espera_otra_estacion: boolean; estado: 'pendiente' | 'en_preparacion' | 'terminada'; posicion: number | null; }
 export interface ServicioColaEstacion { id: number; nombre: string; codigo: string; pendientes: ServicioColaFila[]; terminadas: ServicioColaFila[]; }
 export interface ServicioTablero { tablero_delivery_habilitado?: boolean; ayudas_pendientes?: ServicioAyuda[]; cola_estaciones?: ServicioColaEstacion[]; modo_logros_habilitado?: boolean; logros?: ServicioLogrosResumen | null; todas_fichas?: ServicioFicha[]; disponibles: ServicioFicha[]; mis_fichas: ServicioFicha[]; mis_entregadas?: ServicioFicha[]; preordenes_programadas?: ServicioFicha[]; mis_preordenes_programadas?: ServicioFicha[]; disponibilidad?: ServicioDisponibilidad; }
-export interface UbicacionDelivery { id: number | string | null; nombre: string; }
+export interface UbicacionDelivery { id: number | string | null; nombre: string; tarjetas_fuera_fecha?: number; }
 export interface ComentarioDelivery { id: string; texto: string; }
 export interface TarjetaDelivery {
   id: number; numero_orden: number; cliente: string | null; direccion: string | null; saldo: number;
@@ -38,11 +38,13 @@ export interface ProductosDelivery {
 export type CambioDelivery =
   | { tipo: 'ubicacion'; nombre: string }
   | { tipo: 'renombrar'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; nombre: string }
+  | { tipo: 'eliminar_ubicacion'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; confirmado: boolean }
+  | { tipo: 'ordenar_grupo'; ordenes: number[]; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
   | { tipo: 'ordenar'; orden_id: number; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
   | { tipo: 'mover'; orden_id: number; ubicacion_id: UbicacionDelivery['id'] }
   | { tipo: 'platos'; orden_id: number; platos_devueltos: boolean }
   | { tipo: 'comentario'; orden_id: number; texto: string };
-export type OperacionDelivery = CambioDelivery & { id: string; bloqueado?: string };
+export type OperacionDelivery = CambioDelivery & { id: string; bloqueado?: string; requiereConfirmacion?: boolean };
 export interface ReciboDelivery { ubicacion?: { id: number; nombre: string }; guardado?: boolean; }
 export interface DetalleCobroDelivery {
   total: number; saldo: number; efectivo_habilitado: boolean;
