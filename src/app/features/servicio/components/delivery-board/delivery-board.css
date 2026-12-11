@@ -82,7 +82,13 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
   .board-column.cdk-drop-list-dragging .delivery-card { transition: none; }
 }
 .cdk-drag-placeholder { opacity: .25; }
-.board-column.cdk-drop-list-receiving { border-color: var(--color-primary); }
+.board-column.cdk-drop-list-receiving,
+.board-column.destino-arrastre { border-color: var(--color-primary); }
+.insertar-antes { position: relative; }
+.insertar-antes::before, .insertar-al-final::after {
+  content: ''; display: block; height: 2px; border-radius: 2px; background: var(--color-primary);
+}
+.insertar-antes::before { position: absolute; inset: -.23rem 0 auto; }
 
 @media (max-width: 520px) {
   .board-header { padding-inline-end: 3rem; }

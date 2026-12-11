@@ -58,10 +58,16 @@
   }
 
   @if (tablero()) {
-    <div class="board-scroll" cdkDropListGroup cdkScrollable>
+    <div #tableroDeslizable class="board-scroll" cdkDropListGroup cdkScrollable
+      (scroll)="mantenerUbicacionEnArrastre(tableroDeslizable)">
       @for (columna of columnas(); track columna.id) {
+        @let destino = saltoUbicacion()?.indice === $index ? saltoUbicacion() : null;
         <section class="board-column" [attr.aria-label]="columna.nombre"
-          cdkDropList [cdkDropListData]="columna" (cdkDropListDropped)="soltar($event)">
+          [class.destino-arrastre]="destino"
+          [class.insertar-al-final]="destino?.dentro && destino?.antesDe === null"
+          cdkDropList [cdkDropListData]="columna" [cdkDropListSortPredicate]="permitirOrdenNativo"
+          [cdkDropListEnterPredicate]="permitirOrdenNativo"
+          (cdkDropListDropped)="soltar($event, tableroDeslizable)">
           <div class="column-heading">
             @if (columna.id === null) {
               <h3>{{ columna.nombre }}</h3>
@@ -84,9 +90,12 @@
             <span class="column-count">{{ columna.tarjetas.length }}</span>
           </div>
           @for (tarjeta of columna.tarjetas; track tarjeta.id) {
-            <article class="delivery-card" cdkDrag [cdkDragData]="tarjeta" [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+            <article class="delivery-card" [attr.data-orden]="tarjeta.id"
+              [class.insertar-antes]="destino?.dentro && destino?.antesDe === tarjeta.id"
+              cdkDrag [cdkDragData]="tarjeta" [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
               [cdkDragDisabled]="ocupado() || procesandoPago()"
-              (cdkDragStarted)="iniciarArrastre()" (cdkDragEnded)="terminarArrastre()">
+              (cdkDragStarted)="iniciarArrastre()" (cdkDragEnded)="terminarArrastre()"
+              (cdkDragMoved)="desplazarDuranteArrastre($event, tableroDeslizable)">
               <div class="card-top">
                 <div class="card-summary" (click)="tarjetaAbierta.set(tarjetaAbierta() === tarjeta.id ? null : tarjeta.id)">
                   <span class="card-name">{{ tarjeta.cliente || 'Cliente sin nombre' }}</span>

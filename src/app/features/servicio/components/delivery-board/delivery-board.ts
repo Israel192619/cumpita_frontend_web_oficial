@@ -1,4 +1,4 @@
-import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDragMove, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -18,6 +18,11 @@ import { CambioDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDeliv
 import { DeliveryDragControl } from './delivery-drag-control';
 
 type ColumnaDelivery = UbicacionDelivery & { tarjetas: TarjetaDelivery[] };
+type PuntoArrastre = { x: number; y: number };
+
+const DISTANCIA_SALTO_LATERAL = 44;
+const DURACION_SALTO_LATERAL_MS = 210;
+const PAUSA_ENTRE_UBICACIONES_MS = 260;
 
 @Component({
   selector: 'app-delivery-board',
@@ -35,6 +40,14 @@ export class DeliveryBoard {
   private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly inyector = inject(Injector);
   private arrastrando = false;
+  private referenciaArrastre: PuntoArrastre | null = null;
+  private puntoArrastre: PuntoArrastre | null = null;
+  private cuadroDesplazamiento: number | null = null;
+  private proximoSaltoDesde = 0;
+  private izquierdaUbicacion: number | null = null;
+  readonly saltoUbicacion = signal<{ indice: number; antesDe: number | null; dentro: boolean } | null>(null);
+  // Tras el salto, la línea del tablero indica el destino y la posición de la ficha.
+  readonly permitirOrdenNativo = () => this.saltoUbicacion() === null;
   private readonly servicio = inject(ServicioService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly local = inject(DeliveryLocal);
@@ -82,7 +95,11 @@ export class DeliveryBoard {
 
   constructor() {
     this.conexion.deliveryOfflineActivo.set(true);
-    this.destroyRef.onDestroy(() => { this.destruido = true; this.conexion.deliveryOfflineActivo.set(false); });
+    this.destroyRef.onDestroy(() => {
+      this.destruido = true;
+      this.detenerTransicion();
+      this.conexion.deliveryOfflineActivo.set(false);
+    });
     effect(() => {
       this.fecha();
       this.sesion().session_id;
@@ -234,6 +251,112 @@ export class DeliveryBoard {
 
   iniciarArrastre(): void {
     this.arrastrando = true;
+    this.referenciaArrastre = null;
+    this.puntoArrastre = null;
+    this.proximoSaltoDesde = 0;
+    this.izquierdaUbicacion = null;
+    this.saltoUbicacion.set(null);
+  }
+
+  desplazarDuranteArrastre(evento: CdkDragMove<TarjetaDelivery>, tablero: HTMLElement): void {
+    if (evento.event.type !== 'touchmove' || tablero.scrollWidth <= tablero.clientWidth + 1) return;
+    const punto = evento.pointerPosition;
+    this.puntoArrastre = punto;
+    const referencia = this.referenciaArrastre ??= {
+      x: punto.x - evento.distance.x,
+      y: punto.y - evento.distance.y,
+    };
+    const dx = punto.x - referencia.x;
+    const dy = punto.y - referencia.y;
+    const salto = this.saltoUbicacion();
+    const orden = evento.source.data.id;
+    if (Math.abs(dy) >= DISTANCIA_SALTO_LATERAL && Math.abs(dy) > Math.abs(dx)) {
+      this.referenciaArrastre = punto;
+    } else if (this.cuadroDesplazamiento === null && performance.now() >= this.proximoSaltoDesde
+        && Math.abs(dx) >= DISTANCIA_SALTO_LATERAL && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      const actual = salto?.indice ?? this.columnas().findIndex(columna => columna.id === evento.source.data.ubicacion_id);
+      const vecino = actual + Math.sign(dx);
+      this.referenciaArrastre = punto;
+      if (actual >= 0 && vecino >= 0 && vecino < this.columnas().length) {
+        this.transicionarAUbicacion(tablero, vecino, orden);
+        return;
+      }
+    }
+
+    if (salto && this.cuadroDesplazamiento === null) {
+      this.marcarPosicionDeEntrega(tablero, salto.indice, orden, punto);
+    }
+  }
+
+  private transicionarAUbicacion(tablero: HTMLElement, indice: number, orden: number): void {
+    const columna = tablero.children.item(indice);
+    if (!columna) return;
+    this.saltoUbicacion.set({ indice, antesDe: null, dentro: false });
+
+    const inicio = tablero.scrollLeft;
+    const desplazamiento = columna.getBoundingClientRect().left - tablero.getBoundingClientRect().left;
+    const destino = Math.round(Math.max(0, Math.min(inicio + desplazamiento, tablero.scrollWidth - tablero.clientWidth)));
+    this.izquierdaUbicacion = destino;
+    const finalizar = () => {
+      this.cuadroDesplazamiento = null;
+      this.proximoSaltoDesde = performance.now() + PAUSA_ENTRE_UBICACIONES_MS;
+      if (this.puntoArrastre) this.marcarPosicionDeEntrega(tablero, indice, orden, this.puntoArrastre);
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(destino - inicio) < 1) {
+      tablero.scrollLeft = destino;
+      finalizar();
+      return;
+    }
+
+    const comienza = performance.now();
+    const animar = (ahora: number) => {
+      const avance = Math.min(1, Math.max(0, ahora - comienza) / DURACION_SALTO_LATERAL_MS);
+      const suavizado = avance * avance * (3 - 2 * avance);
+      tablero.scrollLeft = inicio + (destino - inicio) * suavizado;
+      if (avance < 1) this.cuadroDesplazamiento = requestAnimationFrame(animar);
+      else finalizar();
+    };
+    this.cuadroDesplazamiento = requestAnimationFrame(animar);
+  }
+
+  mantenerUbicacionEnArrastre(tablero: HTMLElement): void {
+    // El desplazamiento automático de CDK en el borde no debe saltarse la pausa de la ubicación.
+    if (this.arrastrando && this.cuadroDesplazamiento === null && this.izquierdaUbicacion !== null
+        && Math.abs(tablero.scrollLeft - this.izquierdaUbicacion) >= 1) {
+      tablero.scrollLeft = this.izquierdaUbicacion;
+    }
+  }
+
+  private marcarPosicionDeEntrega(tablero: HTMLElement, indice: number, orden: number, punto: PuntoArrastre): void {
+    const columna = tablero.children.item(indice);
+    if (!columna) return;
+    const dentro = this.puntoSobreColumna(tablero, columna, punto);
+    const antesDe = dentro ? this.buscarOrdenSiguiente(columna, orden, punto.y) : null;
+    const salto = this.saltoUbicacion();
+    if (salto?.indice !== indice || salto.antesDe !== antesDe || salto.dentro !== dentro) {
+      this.saltoUbicacion.set({ indice, antesDe, dentro });
+    }
+  }
+
+  private buscarOrdenSiguiente(columna: Element, orden: number, y: number): number | null {
+    for (const item of Array.from(columna.children)) {
+      if (!(item instanceof HTMLElement) || !item.dataset['orden'] || Number(item.dataset['orden']) === orden) continue;
+      const rect = item.getBoundingClientRect();
+      if (y < rect.top + rect.height / 2) return Number(item.dataset['orden']);
+    }
+    return null;
+  }
+
+  private detenerTransicion(): void {
+    if (this.cuadroDesplazamiento !== null) cancelAnimationFrame(this.cuadroDesplazamiento);
+    this.cuadroDesplazamiento = null;
+  }
+
+  private puntoSobreColumna(tablero: HTMLElement, columna: Element, punto: PuntoArrastre): boolean {
+    const area = tablero.getBoundingClientRect();
+    const borde = columna.getBoundingClientRect();
+    return punto.x >= Math.max(area.left, borde.left) && punto.x <= Math.min(area.right, borde.right)
+      && punto.y >= Math.max(area.top, borde.top) && punto.y <= Math.min(area.bottom, borde.bottom);
   }
 
   terminarArrastre(): void {
@@ -242,10 +365,25 @@ export class DeliveryBoard {
     queueMicrotask(() => { if (!this.destruido) this.cargar(); });
   }
 
-  soltar(evento: CdkDragDrop<ColumnaDelivery, ColumnaDelivery, TarjetaDelivery>): void {
+  soltar(evento: CdkDragDrop<ColumnaDelivery, ColumnaDelivery, TarjetaDelivery>, tablero: HTMLElement): void {
+    const salto = this.saltoUbicacion();
+    const enTransicion = this.cuadroDesplazamiento !== null;
+    this.detenerTransicion();
+    this.saltoUbicacion.set(null);
+    if (evento.event.type === 'touchcancel') return;
+    const tarjeta = evento.item.data;
+    if (salto) {
+      if (enTransicion) this.desplazarAColumna(tablero, salto.indice, 'instant');
+      const elemento = tablero.children.item(salto.indice);
+      const destino = this.columnas()[salto.indice];
+      if (elemento && destino && this.puntoSobreColumna(tablero, elemento, evento.dropPoint)) {
+        const antesDe = enTransicion ? this.buscarOrdenSiguiente(elemento, tarjeta.id, evento.dropPoint.y) : salto.antesDe;
+        void this.ordenarTarjeta(tarjeta, destino.id, antesDe);
+      }
+      return;
+    }
     if (!evento.isPointerOverContainer) return;
     const destino = evento.container.data;
-    const tarjeta = evento.item.data;
     const mismaColumna = evento.previousContainer === evento.container;
     if (mismaColumna && evento.previousIndex === evento.currentIndex) return;
     const siguientes = destino.tarjetas.filter(item => item.id !== tarjeta.id);
@@ -269,13 +407,18 @@ export class DeliveryBoard {
     afterNextRender(() => {
       const indice = this.columnas().findIndex(coincide);
       const contenedor = this.elemento.nativeElement.querySelector<HTMLElement>('.board-scroll');
-      const columna = contenedor?.children.item(indice);
-      if (contenedor && columna) {
-        const izquierda = columna.getBoundingClientRect().left - contenedor.getBoundingClientRect().left;
+      if (contenedor) {
         const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        contenedor.scrollBy({ left: izquierda, behavior: reducido ? 'instant' : 'smooth' });
+        this.desplazarAColumna(contenedor, indice, reducido ? 'instant' : 'smooth');
       }
     }, { injector: this.inyector });
+  }
+
+  private desplazarAColumna(tablero: HTMLElement, indice: number, behavior: ScrollBehavior): void {
+    const columna = tablero.children.item(indice);
+    if (!columna) return;
+    const desplazamiento = columna.getBoundingClientRect().left - tablero.getBoundingClientRect().left;
+    tablero.scrollBy({ left: desplazamiento, behavior });
   }
 
   async marcarPlatos(tarjeta: TarjetaDelivery, casilla: HTMLInputElement): Promise<void> {
