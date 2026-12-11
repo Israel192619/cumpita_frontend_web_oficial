@@ -63,7 +63,7 @@
   }
   @if (cobrosPendientes().length) {
     <details class="pending-payments">
-      <summary>Cobros pendientes · {{ cobrosPendientes().length }}</summary>
+      <summary>Cobros guardados · {{ cobrosPendientes().length }}</summary>
       <ul>
         @for (cobro of cobrosPendientes(); track cobro.id) {
           <li>
@@ -295,8 +295,8 @@
 @if (cobro(); as pago) {
   <app-checkout-modal [titulo]="'Cobrar pedido #' + pago.tarjeta.numero_orden"
     [items]="pago.items" [total]="pago.detalle.total" [remainingAmount]="pago.detalle.saldo"
-    [efectivoHabilitado]="pago.detalle.efectivo_habilitado" [qrParaCaja]="true" [errorPago]="errorPago()"
-    [isOpen]="true" [isProcessing]="procesandoPago() || ocupado()" orderType="delivery"
+    [efectivoHabilitado]="pago.detalle.efectivo_habilitado" [errorPago]="errorPago()"
+    [isOpen]="true" [isProcessing]="procesandoPago()" orderType="delivery"
     (checkoutConfirmed)="confirmarCobro($event)" (checkoutCancelled)="cobro.set(null)" />
 }
 
@@ -317,7 +317,7 @@
         <label>Referencia (opcional)
           <input type="text" maxlength="80" [value]="referenciaOffline()" (input)="referenciaOffline.set($any($event.target).value)">
         </label>
-        <small>Al recuperar señal, el QR se envía a caja para que revise el ingreso.</small>
+        <small>El QR se registrará automáticamente al recuperar la conexión.</small>
       } @else {
         <small>Cambio a entregar {{ moneda(cambioOffline()) }}. El efectivo se registrará al recuperar la conexión.</small>
       }
@@ -325,7 +325,7 @@
     </form>
     <div modal-actions class="pending-payment-actions">
       <button type="button" (click)="cobroOffline.set(null)" [disabled]="ocupado()">Cancelar</button>
-      <button type="submit" form="delivery-offline-payment" class="new-location" [disabled]="ocupado() || !montoOfflineValido()">Guardar cobro pendiente</button>
+      <button type="submit" form="delivery-offline-payment" class="new-location" [disabled]="ocupado() || !montoOfflineValido()">Guardar cobro</button>
     </div>
   </app-modal>
 }

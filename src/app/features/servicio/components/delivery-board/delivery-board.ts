@@ -107,11 +107,9 @@ export class DeliveryBoard {
   readonly cobrosPendientes = computed(() => this.tablero()?.cobros_pendientes ?? []);
   readonly cobrosPorOrden = computed(() => new Map(this.cobrosPendientes().map(cobro => [cobro.orden_id, cobro])));
   readonly estadosCobro = {
-    pendiente_sync: 'Pendiente de sincronizar',
-    por_verificar: 'QR pendiente en caja',
+    pendiente_sync: 'Guardado en el celular',
     por_revisar: 'Por revisar con caja',
     registrado: 'Registrado',
-    descartado: 'Descartado',
   } as const;
   readonly cobroOffline = signal<TarjetaDelivery | null>(null);
   readonly metodoOffline = signal<CobroOfflineDelivery['metodo_pago']>('efectivo');
@@ -660,7 +658,7 @@ export class DeliveryBoard {
       });
   }
 
-  async confirmarCobro(datos: { metodoPago: PaymentMethodType; montoRecibido?: number; pagosDivididos?: SplitPaymentInput[] }): Promise<void> {
+  confirmarCobro(datos: { metodoPago: PaymentMethodType; montoRecibido?: number; pagosDivididos?: SplitPaymentInput[] }): void {
     const cobro = this.cobro();
     if (!cobro || this.procesandoPago()) return;
     if (this.sinConexion() || !navigator.onLine) {
@@ -675,17 +673,6 @@ export class DeliveryBoard {
     const monto = Math.round(Number(datos.montoRecibido) * 100) / 100;
     if (!datos.pagosDivididos && (!Number.isFinite(monto) || monto <= 0)) {
       this.errorPago.set('Ingresa el monto que recibiste.');
-      return;
-    }
-    if (!datos.pagosDivididos && datos.metodoPago === 'qr') {
-      if (monto > cobro.detalle.saldo) {
-        this.errorPago.set('El monto del QR supera el saldo pendiente.');
-        return;
-      }
-      if (await this.encolar({
-        tipo: 'cobro_offline', orden_id: cobro.tarjeta.id, numero_orden: cobro.tarjeta.numero_orden,
-        metodo_pago: 'qr', saldo_esperado: cobro.detalle.saldo, monto_recibido: monto,
-      })) this.cobro.set(null);
       return;
     }
     this.procesandoPago.set(true);

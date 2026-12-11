@@ -12,7 +12,7 @@ export interface EstadoDeliveryLocal {
 
 function aplicarCobro(tablero: TableroDelivery, cobro: CobroOfflineDelivery, saldo?: number | null): TableroDelivery {
   const pendientes = (tablero.cobros_pendientes ?? []).filter(item => item.id !== cobro.id);
-  if (cobro.estado !== 'registrado' && cobro.estado !== 'descartado') pendientes.push(cobro);
+  if (cobro.estado !== 'registrado') pendientes.push(cobro);
   return {
     ...tablero, cobros_pendientes: pendientes,
     pedidos: saldo == null ? tablero.pedidos : tablero.pedidos.map(pedido => pedido.id === cobro.orden_id

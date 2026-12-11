@@ -5,7 +5,7 @@ import { MesasModalComponent } from '../../components/mesas-modal/mesas-modal';
 import { availableProductUnits } from '../../components/product-grid/product-availability';
 import { Component, signal, computed, effect, OnInit, OnDestroy, ViewChild, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, Observable, shareReplay, Subscription } from 'rxjs';
 import { AtomicSalePayload, CancelacionInfo, CartItem, CartItemModificador, DeliveryChangeState, InitialOrderPayment, OfflineSalesService, Order, PagoOrden, PaymentMethodOption, PosService, ClienteSearch, Mesa, Caja, CajaResumen, CajaUsuario, normalizeOrderComment } from '../../services';
 import { Categoria } from '../../../../core/models/categoria';
@@ -48,7 +48,7 @@ export function posErrorMessage(error: any, fallback: string): string {
 @Component({
   selector: 'app-pos-home',
   standalone: true,
-  imports: [RouterLink, PreorderArrivalRibbon,
+  imports: [PreorderArrivalRibbon,  
     PosSearchFocus,
     CommonModule,
     CategoryBarComponent,

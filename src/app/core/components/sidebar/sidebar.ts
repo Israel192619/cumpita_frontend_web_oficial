@@ -43,8 +43,7 @@ export class Sidebar implements OnInit {
   });
 
   private readonly cashGroup: NavGroup = { key: 'cajas', label: 'Gestión de Caja', icon: 'wallet', children: [
-    { label: 'Movimientos', route: '/app/movimientos-caja' }, { label: 'Gastos', route: '/app/gastos-caja' },
-    { label: 'QR de Delivery', route: '/app/delivery-qr' }
+    { label: 'Movimientos', route: '/app/movimientos-caja' }, { label: 'Gastos', route: '/app/gastos-caja' }
   ]};
   private readonly adminGroups: NavGroup[] = [
     { key: 'operacion', label: 'Operación', icon: 'restaurant', children: [
