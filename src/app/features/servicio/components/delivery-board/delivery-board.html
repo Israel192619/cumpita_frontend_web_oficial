@@ -43,11 +43,16 @@
             <li>
               {{ cambio.bloqueado }}
               @if (cambio.tipo === 'comentario') { <q>{{ cambio.texto }}</q> }
+              @if (cambio.requiereConfirmacion) {
+                <button type="button" (click)="revisarEliminacion(cambio)">Revisar</button>
+              }
             </li>
           }
         </ul>
       </div>
-      <button type="button" (click)="reintentarSync()">Reintentar</button>
+      @if (bloqueadosSync().some(cambio => !cambio.requiereConfirmacion)) {
+        <button type="button" (click)="reintentarSync()">Reintentar</button>
+      }
     </div>
   }
   @if (falloCarga()) {
@@ -58,6 +63,20 @@
   }
 
   @if (tablero()) {
+    <div class="selection-toolbar">
+      @if (seleccionando()) {
+        @let total = tablero()?.pedidos?.length ?? 0;
+        @let marcadas = fichasSeleccionadas().length;
+        <label class="selection-all"><input type="checkbox" [checked]="total > 0 && marcadas === total"
+          [indeterminate]="marcadas > 0 && marcadas < total" [disabled]="!total || ocupado()"
+          (change)="alternarSeleccion(tablero()?.pedidos ?? [], $any($event.target).checked)"> Todas</label>
+        <span role="status">{{ marcadas }} {{ marcadas === 1 ? 'seleccionada' : 'seleccionadas' }}</span>
+        <button type="button" (click)="cancelarSeleccion()">Cerrar</button>
+      } @else {
+        <button type="button" (click)="seleccionando.set(true)"
+          [disabled]="!(tablero()?.pedidos?.length) || ocupado()">Seleccionar fichas</button>
+      }
+    </div>
     <div #tableroDeslizable class="board-scroll" cdkDropListGroup cdkScrollable
       (scroll)="mantenerUbicacionEnArrastre(tableroDeslizable)">
       @for (columna of columnas(); track columna.id) {
@@ -87,17 +106,36 @@
                 <span>{{ columna.nombre }}</span><app-icon name="edit" [size]="13" aria-hidden="true" />
               </button></h3>
             }
-            <span class="column-count">{{ columna.tarjetas.length }}</span>
+            <div class="column-actions">
+              @if (columna.id !== null && editandoUbicacion() !== columna.id) {
+                <button type="button" class="remove-location" [disabled]="ocupado() || procesandoPago()"
+                  (click)="eliminarUbicacion(columna)" [attr.aria-label]="'Eliminar ubicación ' + columna.nombre">
+                  <app-icon name="trash" [size]="16" aria-hidden="true" />
+                </button>
+              }
+              <span class="column-count">{{ columna.tarjetas.length }}</span>
+            </div>
           </div>
           @for (tarjeta of columna.tarjetas; track tarjeta.id) {
             <article class="delivery-card" [attr.data-orden]="tarjeta.id"
               [class.insertar-antes]="destino?.dentro && destino?.antesDe === tarjeta.id"
+              [class.card-selected]="seleccionando() && seleccionadas().has(tarjeta.id)"
               cdkDrag [cdkDragData]="tarjeta" [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
-              [cdkDragDisabled]="ocupado() || procesandoPago()"
-              (cdkDragStarted)="iniciarArrastre()" (cdkDragEnded)="terminarArrastre()"
+              [cdkDragDisabled]="ocupado() || procesandoPago() || (seleccionando() && !seleccionadas().has(tarjeta.id))"
+              (cdkDragStarted)="iniciarArrastre(tarjeta)" (cdkDragEnded)="terminarArrastre()"
               (cdkDragMoved)="desplazarDuranteArrastre($event, tableroDeslizable)">
               <div class="card-top">
-                <div class="card-summary" (click)="tarjetaAbierta.set(tarjetaAbierta() === tarjeta.id ? null : tarjeta.id)">
+                @if (seleccionando()) {
+                  <label class="card-selection" deliveryDragControl>
+                    <input type="checkbox" [checked]="seleccionadas().has(tarjeta.id)"
+                      [attr.aria-label]="'Seleccionar pedido ' + tarjeta.numero_orden"
+                      (change)="alternarSeleccion([tarjeta], $any($event.target).checked)">
+                  </label>
+                  @if (seleccionadas().has(tarjeta.id) && fichasSeleccionadas().length > 1) {
+                    <span class="delivery-group-count">{{ fichasSeleccionadas().length }} fichas</span>
+                  }
+                }
+                <div class="card-summary" (click)="pulsarTarjeta(tarjeta)">
                   <span class="card-name">{{ tarjeta.cliente || 'Cliente sin nombre' }}</span>
                   <span class="card-status">
                     <span class="payment-label" [attr.data-pago]="tarjeta.pago">{{ etiquetasPago[tarjeta.pago] }}</span>

@@ -9,6 +9,7 @@ import { ConnectionState, connectivityFailure } from '../../../../core/services/
 import { formatCurrency } from '../../../../core/config/currency.config';
 import { ReverbService } from '../../../../core/services/reverb-service';
 import { Icon } from '../../../../shared/components/icon/icon';
+import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog-service';
 import { Modal } from '../../../../shared/components/modal/modal';
 import { CheckoutModalComponent, PaymentMethodType, SplitPaymentInput } from '../../../pos/components/checkout-modal/checkout-modal';
 import type { CartItem } from '../../../pos/services/pos-service';
@@ -49,6 +50,8 @@ export class DeliveryBoard {
   // Tras el salto, la línea del tablero indica el destino y la posición de la ficha.
   readonly permitirOrdenNativo = () => this.saltoUbicacion() === null;
   private readonly servicio = inject(ServicioService);
+  private readonly dialogo = inject(ConfirmDialogService);
+  private grupoArrastrado = new Set<number>();
   private readonly destroyRef = inject(DestroyRef);
   private readonly local = inject(DeliveryLocal);
   private readonly conexion = inject(ConnectionState);
@@ -79,6 +82,10 @@ export class DeliveryBoard {
     return [{ id: null, nombre: 'Sin ubicación' }, ...tablero?.ubicaciones ?? []]
       .map(ubicacion => ({ ...ubicacion, tarjetas: grupos.get(ubicacion.id) ?? [] }));
   });
+  readonly seleccionando = signal(false);
+  readonly seleccionadas = signal<ReadonlySet<number>>(new Set());
+  readonly fichasSeleccionadas = computed(() => this.columnas().flatMap(columna =>
+    columna.tarjetas.filter(tarjeta => this.seleccionadas().has(tarjeta.id))));
   readonly mostrandoFormulario = signal(false);
   readonly nuevoNombre = signal('');
   readonly editandoUbicacion = signal<NonNullable<UbicacionDelivery['id']> | null>(null);
@@ -107,6 +114,7 @@ export class DeliveryBoard {
         this.cerrarProductos();
         this.tarjetaAbierta.set(null);
         this.editandoUbicacion.set(null);
+        this.cancelarSeleccion();
         this.comentarioAbierto.set(null);
         this.tablero.set(null);
         this.cargar();
@@ -198,7 +206,7 @@ export class DeliveryBoard {
   async reintentarSync(): Promise<void> {
     try {
       await this.local.guardar(this.sesion().user.id, estado => {
-        for (const item of estado.pendientes) delete item.bloqueado;
+        for (const item of estado.pendientes) if (!item.requiereConfirmacion) delete item.bloqueado;
       });
       this.cargar();
     } catch {
@@ -249,7 +257,71 @@ export class DeliveryBoard {
     }
   }
 
-  iniciarArrastre(): void {
+  async eliminarUbicacion(columna: ColumnaDelivery): Promise<void> {
+    if (columna.id === null || this.ocupado() || this.procesandoPago()) return;
+    const pendiente = this.bloqueadosSync().find(item => item.tipo === 'eliminar_ubicacion'
+      && item.ubicacion_id === columna.id && item.requiereConfirmacion);
+    const requiereConfirmacion = columna.tarjetas.length > 0 || (columna.tarjetas_fuera_fecha ?? 0) > 0 || !!pendiente;
+    if (requiereConfirmacion) {
+      const aceptado = await firstValueFrom(this.dialogo.confirm({
+        title: 'Eliminar ' + columna.nombre,
+        message: 'Todas las fichas de esta ubicación volverán a Sin ubicación. ¿Deseas eliminarla?',
+        confirmText: 'Eliminar ubicación',
+        confirmColor: 'danger',
+      }).pipe(takeUntilDestroyed(this.destroyRef)), { defaultValue: false });
+      if (!aceptado) {
+        if (pendiente && !this.destruido) {
+          try {
+            const estado = await this.local.guardar(this.sesion().user.id, datos => {
+              datos.pendientes = datos.pendientes.filter(item => item.id !== pendiente.id);
+            });
+            this.presentar(estado, this.fecha());
+          } catch {
+            this.error.set('El celular no pudo cancelar la eliminación pendiente.');
+          }
+        }
+        return;
+      }
+    }
+    if (await this.encolar({ tipo: 'eliminar_ubicacion', ubicacion_id: columna.id, confirmado: requiereConfirmacion })
+        && requiereConfirmacion) {
+      this.posicionarColumna(item => item.id === null);
+    }
+  }
+
+  revisarEliminacion(cambio: OperacionDelivery): void {
+    if (cambio.tipo !== 'eliminar_ubicacion') return;
+    const columna = this.columnas().find(item => item.id === cambio.ubicacion_id);
+    if (columna) void this.eliminarUbicacion(columna);
+  }
+
+  cancelarSeleccion(): void {
+    this.seleccionando.set(false);
+    this.seleccionadas.set(new Set());
+  }
+
+  alternarSeleccion(tarjetas: readonly TarjetaDelivery[], marcadas: boolean): void {
+    this.seleccionadas.update(actual => {
+      const siguientes = new Set(actual);
+      for (const tarjeta of tarjetas) {
+        if (marcadas) siguientes.add(tarjeta.id);
+        else siguientes.delete(tarjeta.id);
+      }
+      return siguientes;
+    });
+  }
+
+  pulsarTarjeta(tarjeta: TarjetaDelivery): void {
+    if (this.seleccionando()) {
+      this.alternarSeleccion([tarjeta], !this.seleccionadas().has(tarjeta.id));
+    } else {
+      this.tarjetaAbierta.update(id => id === tarjeta.id ? null : tarjeta.id);
+    }
+  }
+
+  iniciarArrastre(tarjeta: TarjetaDelivery): void {
+    this.grupoArrastrado = new Set(this.seleccionando() && this.seleccionadas().has(tarjeta.id)
+      ? this.fichasSeleccionadas().map(item => item.id) : []);
     this.arrastrando = true;
     this.referenciaArrastre = null;
     this.puntoArrastre = null;
@@ -340,7 +412,9 @@ export class DeliveryBoard {
 
   private buscarOrdenSiguiente(columna: Element, orden: number, y: number): number | null {
     for (const item of Array.from(columna.children)) {
-      if (!(item instanceof HTMLElement) || !item.dataset['orden'] || Number(item.dataset['orden']) === orden) continue;
+      if (!(item instanceof HTMLElement) || !item.dataset['orden']) continue;
+      const id = Number(item.dataset['orden']);
+      if (id === orden || this.grupoArrastrado.has(id)) continue;
       const rect = item.getBoundingClientRect();
       if (y < rect.top + rect.height / 2) return Number(item.dataset['orden']);
     }
@@ -378,7 +452,7 @@ export class DeliveryBoard {
       const destino = this.columnas()[salto.indice];
       if (elemento && destino && this.puntoSobreColumna(tablero, elemento, evento.dropPoint)) {
         const antesDe = enTransicion ? this.buscarOrdenSiguiente(elemento, tarjeta.id, evento.dropPoint.y) : salto.antesDe;
-        void this.ordenarTarjeta(tarjeta, destino.id, antesDe);
+        void this.ordenarTarjeta(tarjeta, destino.id, antesDe, [...this.grupoArrastrado]);
       }
       return;
     }
@@ -387,8 +461,8 @@ export class DeliveryBoard {
     const mismaColumna = evento.previousContainer === evento.container;
     if (mismaColumna && evento.previousIndex === evento.currentIndex) return;
     const siguientes = destino.tarjetas.filter(item => item.id !== tarjeta.id);
-    const antesDe = siguientes[evento.currentIndex]?.id ?? null;
-    void this.ordenarTarjeta(tarjeta, destino.id, antesDe);
+    const antesDe = siguientes.slice(evento.currentIndex).find(item => !this.grupoArrastrado.has(item.id))?.id ?? null;
+    void this.ordenarTarjeta(tarjeta, destino.id, antesDe, [...this.grupoArrastrado]);
   }
 
   moverTarjeta(tarjeta: TarjetaDelivery, ubicacion: string): void {
@@ -396,9 +470,15 @@ export class DeliveryBoard {
     if (destino && tarjeta.ubicacion_id !== destino.id) void this.ordenarTarjeta(tarjeta, destino.id, null);
   }
 
-  private async ordenarTarjeta(tarjeta: TarjetaDelivery, destino: UbicacionDelivery['id'], antesDe: number | null): Promise<void> {
-    const cambio: CambioDelivery = { tipo: 'ordenar', orden_id: tarjeta.id, ubicacion_id: destino, antes_de: antesDe, fecha: this.fecha() };
-    if (await this.encolar(cambio) && tarjeta.ubicacion_id !== destino) {
+  private async ordenarTarjeta(tarjeta: TarjetaDelivery, destino: UbicacionDelivery['id'], antesDe: number | null,
+    grupo: number[] = []): Promise<void> {
+    const orden = { ubicacion_id: destino, antes_de: antesDe, fecha: this.fecha() };
+    const cambio: CambioDelivery = grupo.length > 1
+      ? { tipo: 'ordenar_grupo', ordenes: grupo, ...orden }
+      : { tipo: 'ordenar', orden_id: tarjeta.id, ...orden };
+    if (!await this.encolar(cambio)) return;
+    if (grupo.length) this.cancelarSeleccion();
+    if (tarjeta.ubicacion_id !== destino) {
       this.posicionarColumna(columna => columna.tarjetas.some(item => item.id === tarjeta.id));
     }
   }
@@ -480,9 +560,11 @@ export class DeliveryBoard {
     try {
       const op: OperacionDelivery = { ...cambio, id: crypto.randomUUID() };
       const estado = await this.local.guardar(this.sesion().user.id, datos => {
-        if (op.tipo === 'renombrar') {
-          datos.pendientes = datos.pendientes.filter(item =>
-            !(item.tipo === 'renombrar' && item.ubicacion_id === op.ubicacion_id && item.bloqueado));
+        if (op.tipo === 'renombrar' || op.tipo === 'eliminar_ubicacion') {
+          datos.pendientes = datos.pendientes.filter(item => {
+            const sustituida = item.tipo === op.tipo || (op.tipo === 'eliminar_ubicacion' && item.tipo === 'renombrar');
+            return !(sustituida && 'ubicacion_id' in item && item.ubicacion_id === op.ubicacion_id && item.bloqueado);
+          });
         }
         datos.pendientes.push(op);
         if (op.tipo === 'comentario' && datos.borradores[op.orden_id]?.trim() === op.texto) delete datos.borradores[op.orden_id];

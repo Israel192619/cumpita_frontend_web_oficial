@@ -50,6 +50,43 @@ describe('Cola local de delivery', () => {
     expect(proyectarDelivery(datos, fecha)?.pedidos.map(tarjeta => [tarjeta.id, tarjeta.ubicacion_id])).toEqual([[2, 22], [1, 22]]);
   });
 
+  it('mueve juntas las fichas seleccionadas a una ubicación que todavía no se sincronizó', () => {
+    const crear: OperacionDelivery = { id: 'nueva', tipo: 'ubicacion', nombre: 'Centro' };
+    const mover: OperacionDelivery = {
+      id: 'grupo', tipo: 'ordenar_grupo', ordenes: [2, 1], ubicacion_id: crear.id, antes_de: null, fecha,
+    };
+    const datos = estado([crear, mover]);
+    datos.tableros[fecha].datos.pedidos.push({ ...datos.tableros[fecha].datos.pedidos[0], id: 2 });
+    expect(proyectarDelivery(datos, fecha)?.pedidos.map(item => [item.id, item.ubicacion_id])).toEqual([
+      [2, crear.id], [1, crear.id],
+    ]);
+    confirmarDelivery(datos, crear, { ubicacion: { id: 22, nombre: 'Centro' } });
+    const siguiente = siguienteOperacion(datos)!;
+    expect(siguiente).toEqual({ ...mover, ubicacion_id: 22 });
+    confirmarDelivery(datos, siguiente, { guardado: true });
+    expect(datos.pendientes).toEqual([]);
+    expect(proyectarDelivery(datos, fecha)?.pedidos.map(item => [item.id, item.ubicacion_id])).toEqual([[2, 22], [1, 22]]);
+  });
+
+  it('restaura una ubicación si el servidor pide confirmar y conserva las fichas al eliminarla', () => {
+    const eliminar: OperacionDelivery = {
+      id: 'eliminar', tipo: 'eliminar_ubicacion', ubicacion_id: 22, confirmado: false,
+    };
+    const datos = estado([eliminar]);
+    datos.tableros[fecha].datos.ubicaciones = [{ id: 22, nombre: 'Centro' }];
+    datos.tableros[fecha].datos.pedidos[0].ubicacion_id = 22;
+    expect(proyectarDelivery(datos, fecha)?.pedidos[0].ubicacion_id).toBeNull();
+    eliminar.bloqueado = 'Hay fichas';
+    eliminar.requiereConfirmacion = true;
+    expect(proyectarDelivery(datos, fecha)?.ubicaciones[0].id).toBe(22);
+    expect(proyectarDelivery(datos, fecha)?.pedidos[0].ubicacion_id).toBe(22);
+    const confirmado = { ...eliminar, id: 'confirmado', confirmado: true, bloqueado: undefined };
+    datos.pendientes = [confirmado];
+    confirmarDelivery(datos, confirmado, { guardado: true });
+    expect(proyectarDelivery(datos, fecha)?.ubicaciones).toEqual([]);
+    expect(proyectarDelivery(datos, fecha)?.pedidos.map(item => [item.id, item.ubicacion_id])).toEqual([[1, null]]);
+  });
+
   it('conserva los cambios rechazados y permite enviar los de otros pedidos', () => {
     const rechazado: OperacionDelivery = { id: 'a', tipo: 'platos', orden_id: 1, platos_devueltos: true, bloqueado: 'Ficha reasignada' };
     const posterior: OperacionDelivery = { id: 'b', tipo: 'platos', orden_id: 1, platos_devueltos: false };
