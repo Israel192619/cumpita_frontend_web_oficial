@@ -58,7 +58,8 @@
   }
 
   @if (tablero()) {
-    <div #tableroDeslizable class="board-scroll" cdkDropListGroup cdkScrollable>
+    <div #tableroDeslizable class="board-scroll" cdkDropListGroup cdkScrollable
+      (scroll)="mantenerUbicacionEnArrastre(tableroDeslizable)">
       @for (columna of columnas(); track columna.id) {
         @let destino = saltoUbicacion()?.indice === $index ? saltoUbicacion() : null;
         <section class="board-column" [attr.aria-label]="columna.nombre"
