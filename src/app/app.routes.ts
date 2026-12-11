@@ -210,6 +210,11 @@ export const routes: Routes = [
         ]
       },
       {
+        path: 'delivery-qr',
+        canActivate: [moduleAccessGuard], data: { access: 'caja' },
+        loadComponent: () => import('./features/movimiento-cajas/pages/delivery-qr/delivery-qr').then(m => m.DeliveryQr)
+      },
+      {
         path: 'movimientos-caja',
         canActivate: [moduleAccessGuard], data: { access: 'caja' },
         children: [

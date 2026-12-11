@@ -13,7 +13,7 @@ import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog
 import { Modal } from '../../../../shared/components/modal/modal';
 import { CheckoutModalComponent, PaymentMethodType, SplitPaymentInput } from '../../../pos/components/checkout-modal/checkout-modal';
 import type { CartItem } from '../../../pos/services/pos-service';
-import { DeliveryLocal, EstadoDeliveryLocal, actualizarCobroDelivery, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
+import { DeliveryLocal, EstadoDeliveryLocal, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
 import { CambioDelivery, CobroOfflineDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
 
 import { DeliveryDragControl } from './delivery-drag-control';
@@ -108,7 +108,7 @@ export class DeliveryBoard {
   readonly cobrosPorOrden = computed(() => new Map(this.cobrosPendientes().map(cobro => [cobro.orden_id, cobro])));
   readonly estadosCobro = {
     pendiente_sync: 'Pendiente de sincronizar',
-    por_verificar: 'QR por verificar',
+    por_verificar: 'QR pendiente en caja',
     por_revisar: 'Por revisar con caja',
     registrado: 'Registrado',
     descartado: 'Descartado',
@@ -660,7 +660,7 @@ export class DeliveryBoard {
       });
   }
 
-  confirmarCobro(datos: { metodoPago: PaymentMethodType; montoRecibido?: number; pagosDivididos?: SplitPaymentInput[] }): void {
+  async confirmarCobro(datos: { metodoPago: PaymentMethodType; montoRecibido?: number; pagosDivididos?: SplitPaymentInput[] }): Promise<void> {
     const cobro = this.cobro();
     if (!cobro || this.procesandoPago()) return;
     if (this.sinConexion() || !navigator.onLine) {
@@ -675,6 +675,17 @@ export class DeliveryBoard {
     const monto = Math.round(Number(datos.montoRecibido) * 100) / 100;
     if (!datos.pagosDivididos && (!Number.isFinite(monto) || monto <= 0)) {
       this.errorPago.set('Ingresa el monto que recibiste.');
+      return;
+    }
+    if (!datos.pagosDivididos && datos.metodoPago === 'qr') {
+      if (monto > cobro.detalle.saldo) {
+        this.errorPago.set('El monto del QR supera el saldo pendiente.');
+        return;
+      }
+      if (await this.encolar({
+        tipo: 'cobro_offline', orden_id: cobro.tarjeta.id, numero_orden: cobro.tarjeta.numero_orden,
+        metodo_pago: 'qr', saldo_esperado: cobro.detalle.saldo, monto_recibido: monto,
+      })) this.cobro.set(null);
       return;
     }
     this.procesandoPago.set(true);
@@ -728,38 +739,6 @@ export class DeliveryBoard {
       referencia: metodo === 'qr' ? this.referenciaOffline().trim() : undefined,
     })) {
       this.cobroOffline.set(null);
-    }
-  }
-
-  async resolverQr(cobro: CobroOfflineDelivery, accion: 'verificar' | 'descartar'): Promise<void> {
-    if (this.sinConexion() || !navigator.onLine || this.ocupado() || this.procesandoPago()
-        || cobro.estado !== 'por_verificar') return;
-    const verificar = accion === 'verificar';
-    const aceptado = await firstValueFrom(this.dialogo.confirm({
-      title: verificar ? 'Verificar pago QR' : 'Descartar anotación QR',
-      message: verificar
-        ? `¿Confirmas que ya comprobaste el ingreso de ${this.moneda(cobro.monto_recibido)} para el pedido #${cobro.numero_orden}?`
-        : 'Se quitará la anotación pendiente. El saldo del pedido seguirá igual.',
-      confirmText: verificar ? 'Sí, recibí el QR' : 'Descartar',
-      confirmColor: verificar ? 'success' : 'danger',
-    }).pipe(takeUntilDestroyed(this.destroyRef)), { defaultValue: false });
-    if (!aceptado || this.ocupado()) return;
-
-    this.iniciarCambio();
-    const sesion = this.sesion();
-    try {
-      const recibo = await firstValueFrom(this.servicio.resolverQrDelivery(cobro.id, accion, sesion.token)
-        .pipe(timeout(12_000), takeUntilDestroyed(this.destroyRef)));
-      const estado = await this.local.guardar(sesion.user.id, datos => actualizarCobroDelivery(datos, recibo));
-      this.presentar(estado, this.fecha());
-      if (recibo.cobro.estado === 'registrado') this.cobrado.emit();
-      this.terminarCambio(recibo.cobro.estado === 'registrado' ? 'Pago QR registrado.'
-        : recibo.cobro.estado === 'descartado' ? 'Anotación QR descartada.' : 'El cobro quedó por revisar con caja.');
-    } catch {
-      if (this.destruido) return;
-      this.ocupado.set(false);
-      this.error.set('No se pudo confirmar el resultado. Se actualizará la ficha al volver a conectar.');
-      this.cargar();
     }
   }
 

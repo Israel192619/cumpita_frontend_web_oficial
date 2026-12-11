@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, Observable, timeout } from 'rxjs';
 import { ServicioService } from './servicio-service';
-import type { CobroOfflineDelivery, OperacionDelivery, ReciboCobroOffline, ReciboDelivery, ServicioSesion, TableroDelivery } from './servicio-service';
+import type { CobroOfflineDelivery, OperacionDelivery, ReciboDelivery, ServicioSesion, TableroDelivery } from './servicio-service';
 
 export interface EstadoDeliveryLocal {
   tableros: Record<string, { datos: TableroDelivery; actualizado: number }>;
@@ -18,13 +18,6 @@ function aplicarCobro(tablero: TableroDelivery, cobro: CobroOfflineDelivery, sal
     pedidos: saldo == null ? tablero.pedidos : tablero.pedidos.map(pedido => pedido.id === cobro.orden_id
       ? { ...pedido, saldo, pago: saldo > 0 ? 'parcial' : 'pagado' } : pedido),
   };
-}
-
-export function actualizarCobroDelivery(estado: EstadoDeliveryLocal, recibo: ReciboCobroOffline): void {
-  for (const entrada of Object.values(estado.tableros)) {
-    entrada.datos = aplicarCobro(entrada.datos, recibo.cobro, recibo.saldo_pendiente);
-    entrada.actualizado = Date.now();
-  }
 }
 
 function aplicar(tablero: TableroDelivery, op: OperacionDelivery, recibo?: ReciboDelivery): TableroDelivery {

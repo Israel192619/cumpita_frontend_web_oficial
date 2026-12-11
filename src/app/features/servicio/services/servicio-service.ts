@@ -70,6 +70,10 @@ export type CambioDelivery =
   | { tipo: 'comentario'; orden_id: number; texto: string }
   | RegistroCobroOffline;
 export type OperacionDelivery = CambioDelivery & { id: string; bloqueado?: string; requiereConfirmacion?: boolean };
+export interface QrDeliveryCaja extends CobroOfflineDelivery {
+  mesero: string | null;
+  anotado_en: string;
+}
 export interface ReciboCobroOffline { cobro: CobroOfflineDelivery; saldo_pendiente: number | null; }
 export interface ReciboDelivery {
   ubicacion?: { id: number; nombre: string };
@@ -115,9 +119,11 @@ export class ServicioService {
       id, orden_id, metodo_pago, saldo_esperado, monto_recibido, referencia,
     }, { headers: this.opciones(token).headers.set('X-Offline-Queue', '1') });
   }
-  resolverQrDelivery(id: string, accion: 'verificar' | 'descartar', token?: string) {
-    return this.http.post<ReciboCobroOffline>(this.api + '/delivery/cobros-sin-conexion/' + id + '/resolver',
-      { accion }, this.opciones(token));
+  listarQrDeliveryCaja() {
+    return this.http.get<QrDeliveryCaja[]>(environment.apiUrl + '/cajas/delivery-qr');
+  }
+  resolverQrDeliveryCaja(id: string, accion: 'verificar' | 'descartar') {
+    return this.http.post<ReciboCobroOffline>(environment.apiUrl + '/cajas/delivery-qr/' + id + '/resolver', { accion });
   }
   detalleCobroDelivery(id: number, token?: string) {
     return this.http.get<DetalleCobroDelivery>(this.api + '/delivery/tarjetas/' + id + '/cobro', this.opciones(token));

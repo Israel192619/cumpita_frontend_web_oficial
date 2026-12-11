@@ -74,12 +74,6 @@
               @if (cobro.referencia) { <small>Referencia {{ cobro.referencia }}</small> }
               @if (cobro.motivo) { <small>{{ cobro.motivo }}</small> }
             </div>
-            @if (cobro.estado === 'por_verificar') {
-              <div class="pending-payment-actions">
-                <button type="button" (click)="resolverQr(cobro, 'verificar')" [disabled]="sinConexion() || sinRed() || ocupado()">Verificar QR</button>
-                <button type="button" (click)="resolverQr(cobro, 'descartar')" [disabled]="sinConexion() || sinRed() || ocupado()">Descartar</button>
-              </div>
-            }
           </li>
         }
       </ul>
@@ -233,10 +227,6 @@
                     }
                     @if (cobrosPorOrden().get(tarjeta.id); as pendiente) {
                       <span class="payment-pending">{{ estadosCobro[pendiente.estado] }}</span>
-                      @if (pendiente.estado === 'por_verificar') {
-                        <button type="button" class="charge" deliveryDragControl (click)="resolverQr(pendiente, 'verificar')"
-                          [disabled]="sinConexion() || sinRed() || ocupado() || procesandoPago()">Verificar QR</button>
-                      }
                     } @else if (tarjeta.saldo > 0) {
                       <button type="button" class="charge" deliveryDragControl (click)="abrirCobro(tarjeta)" [disabled]="ocupado() || procesandoPago()">
                         {{ (sinConexion() || sinRed() ? 'Anotar cobro ' : 'Cobrar ') + moneda(tarjeta.saldo) }}
@@ -305,8 +295,8 @@
 @if (cobro(); as pago) {
   <app-checkout-modal [titulo]="'Cobrar pedido #' + pago.tarjeta.numero_orden"
     [items]="pago.items" [total]="pago.detalle.total" [remainingAmount]="pago.detalle.saldo"
-    [efectivoHabilitado]="pago.detalle.efectivo_habilitado" [errorPago]="errorPago()"
-    [isOpen]="true" [isProcessing]="procesandoPago()" orderType="delivery"
+    [efectivoHabilitado]="pago.detalle.efectivo_habilitado" [qrParaCaja]="true" [errorPago]="errorPago()"
+    [isOpen]="true" [isProcessing]="procesandoPago() || ocupado()" orderType="delivery"
     (checkoutConfirmed)="confirmarCobro($event)" (checkoutCancelled)="cobro.set(null)" />
 }
 
@@ -327,7 +317,7 @@
         <label>Referencia (opcional)
           <input type="text" maxlength="80" [value]="referenciaOffline()" (input)="referenciaOffline.set($any($event.target).value)">
         </label>
-        <small>Cuando vuelva la conexión, comprueba que el importe ingresó antes de verificar el QR.</small>
+        <small>Al recuperar señal, el QR se envía a caja para que revise el ingreso.</small>
       } @else {
         <small>Cambio a entregar {{ moneda(cambioOffline()) }}. El efectivo se registrará al recuperar la conexión.</small>
       }

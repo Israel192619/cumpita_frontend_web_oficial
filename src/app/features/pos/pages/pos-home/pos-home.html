@@ -114,6 +114,7 @@
       <div *ngIf="isMobileActionsOpen()" class="mobile-pos-menu">
         <button *ngIf="operationMode === 'pos'" type="button" (click)="openMobilePendingOrders()">Pendientes <span *ngIf="pendingOrdersCount()">{{ pendingOrdersCount() }}</span></button>
         <button *ngIf="operationMode === 'pos'" type="button" (click)="onDeliveriesRequested(); isMobileActionsOpen.set(false)">Delivery <span *ngIf="deliveryPendingCount()">{{ deliveryPendingCount() }}</span></button>
+        <button *ngIf="operationMode === 'pos'" type="button" routerLink="/app/delivery-qr">QR de Delivery</button>
         <button *ngIf="operationMode === 'pos'" type="button" (click)="onTodayOrdersRequested(); isMobileActionsOpen.set(false)">Órdenes de hoy</button>
         <button *ngIf="operationMode === 'pos'" type="button" (click)="openMobilePreorders()">Preórdenes <span *ngIf="preordersCount()">{{ preordersCount() }}</span></button>
         <button *ngIf="operationMode === 'pos' && cajaActual()?.puede_cerrar" type="button" (click)="abrirModalGasto(); isMobileActionsOpen.set(false)">Registrar gasto</button>

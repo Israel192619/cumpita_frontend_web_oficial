@@ -2,11 +2,14 @@
     <div class="modal-body">
       @if (errorPago()) { <p class="split-context split-context--notice" role="alert">{{ errorPago() }}</p> }
       @if (!efectivoHabilitado()) {
-        <p class="split-context split-context--notice">La caja de delivery no está disponible. Puedes registrar el pago por QR.</p>
+        <p class="split-context split-context--notice">La caja de efectivo no está disponible. {{ qrParaCaja() ? 'Puedes anotar un QR para caja.' : 'Puedes registrar el pago por QR.' }}</p>
+      }
+      @if (qrParaCaja() && selectedPaymentMethod() === 'qr' && !modoPagoDividido()) {
+        <p class="split-context">Caja comprobará el QR y registrará el pago.</p>
       }
       <div class="payment-mode-switch" *ngIf="!isRefundMode()">
         <button type="button" [class.active]="!modoPagoDividido()" (click)="activarPagoDividido(false)" [disabled]="isProcessing()">Pago único</button>
-        <button type="button" [class.active]="modoPagoDividido()" (click)="activarPagoDividido(true)" [disabled]="isProcessing()">Dividir pago</button>
+        <button type="button" [class.active]="modoPagoDividido()" (click)="activarPagoDividido(true)" [disabled]="isProcessing() || (qrParaCaja() && !efectivoHabilitado())">Dividir pago</button>
       </div>
 
       <div class="section">
@@ -66,7 +69,7 @@
             <strong class="split-part-amount"><span class="checkout-count" aria-hidden="true" [appAnimatedCount]="pago.montoAplicado" [animatedCountCurrency]="true"></span><span class="checkout-actual">{{ formatPrice(pago.montoAplicado) }}</span></strong>
             <div class="split-methods" role="group" [attr.aria-label]="'Método de la parte ' + (indice + 1)">
               <button type="button" [class.active]="pago.metodoPago === 'efectivo'" [attr.aria-pressed]="pago.metodoPago === 'efectivo'" (click)="cambiarMetodoParte(pago.id, 'efectivo')" [disabled]="isProcessing() || efectivoInsuficiente()"><app-icon name="banknote" size="16" /> Efectivo</button>
-              <button type="button" [class.active]="pago.metodoPago === 'qr'" [attr.aria-pressed]="pago.metodoPago === 'qr'" (click)="cambiarMetodoParte(pago.id, 'qr')" [disabled]="isProcessing()"><app-icon name="qrcode" size="16" /> QR</button>
+              <button *ngIf="!qrParaCaja()" type="button" [class.active]="pago.metodoPago === 'qr'" [attr.aria-pressed]="pago.metodoPago === 'qr'" (click)="cambiarMetodoParte(pago.id, 'qr')" [disabled]="isProcessing()"><app-icon name="qrcode" size="16" /> QR</button>
             </div>
             <ng-container *ngIf="!calculoProductos(); else productPart">
               <label class="split-field"><span>Importe de esta parte</span><div><b>{{ currencySymbol }}</b><input type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Importe de la parte ' + (indice + 1)" [value]="pago.montoAplicado || ''" (input)="cambiarMontoParte(pago.id, $any($event.target).value)" [disabled]="isProcessing()"></div></label>

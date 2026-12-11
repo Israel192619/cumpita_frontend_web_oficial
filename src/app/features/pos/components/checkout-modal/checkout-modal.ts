@@ -30,6 +30,7 @@ export class CheckoutModalComponent implements OnChanges {
   readonly currencySymbol = CURRENCY_CONFIG.symbol;
   titulo = input<string | null>(null);
   efectivoHabilitado = input(true);
+  qrParaCaja = input(false);
   errorPago = input('');
   items = input<CartItem[]>([]);
   total = input<number>(0);
@@ -241,11 +242,11 @@ export class CheckoutModalComponent implements OnChanges {
   }
 
   activarPagoDividido(dividido: boolean): void {
-    if (this.isProcessing() || this.isRefundMode()) return;
+    if (this.isProcessing() || this.isRefundMode() || (dividido && this.qrParaCaja() && !this.efectivoHabilitado())) return;
     this.modoPagoDividido.set(dividido);
     if (dividido && this.pagosDivididos().length === 0) {
       this.pagosDivididos.set([
-        this.nuevaParte('qr'),
+        this.nuevaParte(this.qrParaCaja() ? 'efectivo' : 'qr'),
         this.nuevaParte(this.efectivoHabilitado() ? 'efectivo' : 'qr'),
       ]);
       this.repartirIgual();
@@ -255,7 +256,7 @@ export class CheckoutModalComponent implements OnChanges {
   agregarParte(): void {
     if (this.isProcessing() || this.pagosDivididos().length >= 6) return;
     const ultimo = this.pagosDivididos().at(-1)?.metodoPago;
-    this.pagosDivididos.update(pagos => [...pagos, this.nuevaParte(ultimo === 'qr' && this.efectivoHabilitado() ? 'efectivo' : 'qr')]);
+    this.pagosDivididos.update(pagos => [...pagos, this.nuevaParte(this.qrParaCaja() || (ultimo === 'qr' && this.efectivoHabilitado()) ? 'efectivo' : 'qr')]);
   }
 
   quitarParte(id: number): void {
@@ -267,7 +268,8 @@ export class CheckoutModalComponent implements OnChanges {
   }
 
   cambiarMetodoParte(id: number, metodoPago: PaymentMethodType): void {
-    if (this.isProcessing() || (metodoPago === 'efectivo' && this.efectivoInsuficiente())) return;
+    if (this.isProcessing() || (metodoPago === 'efectivo' && this.efectivoInsuficiente())
+        || (metodoPago === 'qr' && this.qrParaCaja())) return;
     this.pagosDivididos.update(pagos => pagos.map(pago => pago.id !== id ? pago : {
       ...pago,
       metodoPago,
@@ -496,6 +498,8 @@ export class CheckoutModalComponent implements OnChanges {
     if (!this.selectedPaymentMethod()) {
       return 'Seleccionar método';
     }
+
+    if (this.qrParaCaja() && this.selectedPaymentMethod() === 'qr') return 'Enviar QR a caja';
 
     const targetAmount = this.getTargetAmount();
     const remainingToPay = this.roundCurrency(Math.max(0, targetAmount - this.montoRecibido()));

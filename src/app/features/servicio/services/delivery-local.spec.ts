@@ -1,4 +1,4 @@
-import { actualizarCobroDelivery, confirmarDelivery, proyectarDelivery, siguienteOperacion } from './delivery-local';
+import { confirmarDelivery, proyectarDelivery, siguienteOperacion } from './delivery-local';
 import type { EstadoDeliveryLocal } from './delivery-local';
 import type { OperacionDelivery } from './servicio-service';
 
@@ -103,8 +103,13 @@ describe('Cola local de delivery', () => {
     expect(datos.pendientes).toEqual([]);
     expect(proyectarDelivery(datos, fecha)?.cobros_pendientes?.[0].estado).toBe('por_verificar');
     expect(proyectarDelivery(datos, fecha)?.pedidos[0].saldo).toBe(80);
-    actualizarCobroDelivery(datos, { cobro: { ...pendiente, estado: 'registrado' }, saldo_pendiente: 0 });
-    expect(proyectarDelivery(datos, fecha)?.cobros_pendientes).toEqual([]);
+    const efectivo: OperacionDelivery = { ...cobro, id: 'efectivo', metodo_pago: 'efectivo' };
+    datos.pendientes.push(efectivo);
+    confirmarDelivery(datos, efectivo, {
+      cobro: { ...pendiente, id: efectivo.id, metodo_pago: 'efectivo', estado: 'registrado' },
+      saldo_pendiente: 0,
+    });
+    expect(proyectarDelivery(datos, fecha)?.cobros_pendientes).toEqual([pendiente]);
     expect(proyectarDelivery(datos, fecha)?.pedidos[0].pago).toBe('pagado');
   });
 
