@@ -16,6 +16,18 @@ function aplicar(tablero: TableroDelivery, op: OperacionDelivery, ubicacion?: Ub
     return tablero.ubicaciones.some(item => item.id === nueva.id)
       ? tablero : { ...tablero, ubicaciones: [...tablero.ubicaciones, nueva] };
   }
+  if (op.tipo === 'renombrar') {
+    return { ...tablero, ubicaciones: tablero.ubicaciones.map(item => item.id === op.ubicacion_id
+      ? { ...item, nombre: op.nombre } : item) };
+  }
+  if (op.tipo === 'ordenar') {
+    const tarjeta = tablero.pedidos.find(item => item.id === op.orden_id);
+    if (!tarjeta) return tablero;
+    const pedidos = tablero.pedidos.filter(item => item.id !== tarjeta.id);
+    const indice = pedidos.findIndex(item => item.id === op.antes_de && item.ubicacion_id === op.ubicacion_id);
+    pedidos.splice(indice === -1 ? pedidos.length : indice, 0, { ...tarjeta, ubicacion_id: op.ubicacion_id });
+    return { ...tablero, pedidos };
+  }
   return { ...tablero, pedidos: tablero.pedidos.map(pedido => {
     if (pedido.id !== op.orden_id) return pedido;
     if (op.tipo === 'mover') return { ...pedido, ubicacion_id: op.ubicacion_id };
@@ -40,21 +52,26 @@ export function confirmarDelivery(estado: EstadoDeliveryLocal, op: OperacionDeli
   estado.pendientes = estado.pendientes.filter(item => item.id !== op.id);
   const real = recibo.ubicacion?.id;
   if (op.tipo === 'ubicacion' && real !== undefined) {
-    estado.pendientes = estado.pendientes.map(item => item.tipo === 'mover' && item.ubicacion_id === op.id
+    estado.pendientes = estado.pendientes.map(item => 'ubicacion_id' in item && item.ubicacion_id === op.id
       ? { ...item, ubicacion_id: real } : item);
   }
 }
 
 export function siguienteOperacion(estado: EstadoDeliveryLocal): OperacionDelivery | undefined {
   const ordenes = new Set<number>();
-  const ubicaciones = new Set<string>();
+  const ubicaciones = new Set<number>();
   for (const op of estado.pendientes) {
     if (op.tipo === 'ubicacion') {
       if (!op.bloqueado) return op;
-      ubicaciones.add(op.id);
+    } else if (op.tipo === 'renombrar') {
+      if (typeof op.ubicacion_id === 'number') {
+        if (!op.bloqueado && !ubicaciones.has(op.ubicacion_id)) return op;
+        ubicaciones.add(op.ubicacion_id);
+      }
     } else {
-      if (!op.bloqueado && !ordenes.has(op.orden_id)
-          && !(op.tipo === 'mover' && typeof op.ubicacion_id === 'string' && ubicaciones.has(op.ubicacion_id))) return op;
+      const esperaUbicacion = 'ubicacion_id' in op && typeof op.ubicacion_id === 'string';
+      const esperaTarjeta = op.tipo === 'ordenar' && op.antes_de !== null && ordenes.has(op.antes_de);
+      if (!op.bloqueado && !ordenes.has(op.orden_id) && !esperaUbicacion && !esperaTarjeta) return op;
       ordenes.add(op.orden_id);
     }
   }
