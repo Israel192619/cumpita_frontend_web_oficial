@@ -27,11 +27,17 @@
 
   @if (error()) { <p class="board-feedback feedback-error" role="alert">{{ error() }}</p> }
   @if (confirmacion()) { <p class="board-feedback" role="status">{{ confirmacion() }}</p> }
-  @if (sinConexion() || pendientes()) {
+  @if (mostrarEstadoSync()) {
     <p class="board-feedback" role="status">
-      @if (sinConexion()) { <strong>Sin conexión</strong> }
-      @if (pendientes()) { <span>{{ pendientes() }} {{ pendientes() === 1 ? 'cambio pendiente' : 'cambios pendientes' }} de sincronizar</span> }
-      @if (sincronizando()) { <span>Sincronizando…</span> }
+      @if (sinRed()) { <strong>Sin conexión</strong> }
+      @else if (sinConexion()) { <strong>No se pudo conectar con Toñito</strong> }
+      @if (pendientesPorEnviar() > 0) {
+        @if (sincronizando() && !sinRed() && !sinConexion()) {
+          <span>Sincronizando {{ pendientesPorEnviar() }} {{ pendientesPorEnviar() === 1 ? 'cambio' : 'cambios' }}…</span>
+        } @else {
+          <span>{{ pendientesPorEnviar() }} {{ pendientesPorEnviar() === 1 ? 'cambio pendiente' : 'cambios pendientes' }} de sincronizar</span>
+        }
+      }
     </p>
   }
   @if (bloqueadosSync().length) {

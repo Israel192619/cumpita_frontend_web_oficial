@@ -4,7 +4,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { debounceTime, filter, firstValueFrom, fromEvent, interval, merge, Subscription } from 'rxjs';
+import { debounceTime, filter, firstValueFrom, fromEvent, interval, merge, Subscription, timeout } from 'rxjs';
 import { ConnectionState, connectivityFailure } from '../../../../core/services/connection-state';
 import { formatCurrency } from '../../../../core/config/currency.config';
 import { ReverbService } from '../../../../core/services/reverb-service';
@@ -24,6 +24,7 @@ type PuntoArrastre = { x: number; y: number };
 const DISTANCIA_SALTO_LATERAL = 44;
 const DURACION_SALTO_LATERAL_MS = 210;
 const PAUSA_ENTRE_UBICACIONES_MS = 260;
+const DEMORA_AVISO_SYNC_MS = 900;
 
 @Component({
   selector: 'app-delivery-board',
@@ -59,9 +60,15 @@ export class DeliveryBoard {
   private releer = false;
   private destruido = false;
   readonly sinConexion = signal(!navigator.onLine);
-  readonly pendientes = signal(0);
+  private readonly pendientes = signal(0);
   readonly sincronizando = signal(false);
   readonly bloqueadosSync = signal<OperacionDelivery[]>([]);
+  readonly sinRed = this.conexion.offline;
+  readonly pendientesPorEnviar = computed(() => this.pendientes() - this.bloqueadosSync().length);
+  private readonly hayPendientesPorEnviar = computed(() => this.pendientesPorEnviar() > 0);
+  private readonly demoraSync = signal(false);
+  readonly mostrarEstadoSync = computed(() => this.sinRed() || this.sinConexion()
+    || (this.hayPendientesPorEnviar() && this.demoraSync()));
   readonly comentarioAbierto = signal<number | null>(null);
   readonly borrador = signal('');
   private lecturaProductos?: Subscription;
@@ -120,6 +127,14 @@ export class DeliveryBoard {
         this.cargar();
       });
     });
+    effect(onCleanup => {
+      if (!this.hayPendientesPorEnviar()) {
+        this.demoraSync.set(false);
+        return;
+      }
+      const aviso = setTimeout(() => this.demoraSync.set(true), DEMORA_AVISO_SYNC_MS);
+      onCleanup(() => clearTimeout(aviso));
+    });
     const reverb = inject(ReverbService);
     merge(
       reverb.escucharCanal('canal-ordenes', '.OrdenCreada'),
@@ -158,7 +173,7 @@ export class DeliveryBoard {
         actual => this.presentar(actual, fecha));
       if (this.destruido || this.fecha() !== fecha || this.sesion().session_id !== sesion.session_id) return;
       const inicio = Date.now();
-      const tablero = await firstValueFrom(this.servicio.tableroDelivery(fecha, sesion.token));
+      const tablero = await firstValueFrom(this.servicio.tableroDelivery(fecha, sesion.token).pipe(timeout(12_000)));
       estado = await this.local.guardar(cuenta, datos => {
         if ((datos.tableros[fecha]?.actualizado ?? 0) <= inicio) datos.tableros[fecha] = { datos: tablero, actualizado: inicio };
         for (const antigua of Object.keys(datos.tableros).sort().reverse().slice(14)) delete datos.tableros[antigua];
