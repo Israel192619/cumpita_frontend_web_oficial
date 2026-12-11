@@ -1,4 +1,4 @@
-import { confirmarDelivery, proyectarDelivery, siguienteOperacion } from './delivery-local';
+import { actualizarCobroDelivery, confirmarDelivery, proyectarDelivery, siguienteOperacion } from './delivery-local';
 import type { EstadoDeliveryLocal } from './delivery-local';
 import type { OperacionDelivery } from './servicio-service';
 
@@ -85,6 +85,27 @@ describe('Cola local de delivery', () => {
     confirmarDelivery(datos, confirmado, { guardado: true });
     expect(proyectarDelivery(datos, fecha)?.ubicaciones).toEqual([]);
     expect(proyectarDelivery(datos, fecha)?.pedidos.map(item => [item.id, item.ubicacion_id])).toEqual([[1, null]]);
+  });
+
+  it('mantiene el saldo hasta que se confirma el pago y conserva el QR anotado hasta verificarlo', () => {
+    const cobro: OperacionDelivery = {
+      id: 'cobro-demo', tipo: 'cobro_offline', orden_id: 1, numero_orden: 1, metodo_pago: 'qr',
+      saldo_esperado: 80, monto_recibido: 80, referencia: 'Q-12',
+    };
+    const datos = estado([cobro]);
+    datos.tableros[fecha].datos.pedidos[0].saldo = 80;
+    datos.tableros[fecha].datos.pedidos[0].pago = 'pendiente';
+    const anotado = proyectarDelivery(datos, fecha)?.cobros_pendientes?.[0];
+    expect(anotado?.estado).toBe('pendiente_sync');
+    expect(proyectarDelivery(datos, fecha)?.pedidos[0].saldo).toBe(80);
+    const pendiente = { ...anotado!, estado: 'por_verificar' as const };
+    confirmarDelivery(datos, cobro, { cobro: pendiente, saldo_pendiente: null });
+    expect(datos.pendientes).toEqual([]);
+    expect(proyectarDelivery(datos, fecha)?.cobros_pendientes?.[0].estado).toBe('por_verificar');
+    expect(proyectarDelivery(datos, fecha)?.pedidos[0].saldo).toBe(80);
+    actualizarCobroDelivery(datos, { cobro: { ...pendiente, estado: 'registrado' }, saldo_pendiente: 0 });
+    expect(proyectarDelivery(datos, fecha)?.cobros_pendientes).toEqual([]);
+    expect(proyectarDelivery(datos, fecha)?.pedidos[0].pago).toBe('pagado');
   });
 
   it('conserva los cambios rechazados y permite enviar los de otros pedidos', () => {

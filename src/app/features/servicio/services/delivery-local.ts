@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom, timeout } from 'rxjs';
+import { firstValueFrom, Observable, timeout } from 'rxjs';
 import { ServicioService } from './servicio-service';
-import type { OperacionDelivery, ReciboDelivery, ServicioSesion, TableroDelivery, UbicacionDelivery } from './servicio-service';
+import type { CobroOfflineDelivery, OperacionDelivery, ReciboCobroOffline, ReciboDelivery, ServicioSesion, TableroDelivery } from './servicio-service';
 
 export interface EstadoDeliveryLocal {
   tableros: Record<string, { datos: TableroDelivery; actualizado: number }>;
@@ -10,9 +10,37 @@ export interface EstadoDeliveryLocal {
   borradores: Record<number, string>;
 }
 
-function aplicar(tablero: TableroDelivery, op: OperacionDelivery, ubicacion?: UbicacionDelivery): TableroDelivery {
+function aplicarCobro(tablero: TableroDelivery, cobro: CobroOfflineDelivery, saldo?: number | null): TableroDelivery {
+  const pendientes = (tablero.cobros_pendientes ?? []).filter(item => item.id !== cobro.id);
+  if (cobro.estado !== 'registrado' && cobro.estado !== 'descartado') pendientes.push(cobro);
+  return {
+    ...tablero, cobros_pendientes: pendientes,
+    pedidos: saldo == null ? tablero.pedidos : tablero.pedidos.map(pedido => pedido.id === cobro.orden_id
+      ? { ...pedido, saldo, pago: saldo > 0 ? 'parcial' : 'pagado' } : pedido),
+  };
+}
+
+export function actualizarCobroDelivery(estado: EstadoDeliveryLocal, recibo: ReciboCobroOffline): void {
+  for (const entrada of Object.values(estado.tableros)) {
+    entrada.datos = aplicarCobro(entrada.datos, recibo.cobro, recibo.saldo_pendiente);
+    entrada.actualizado = Date.now();
+  }
+}
+
+function aplicar(tablero: TableroDelivery, op: OperacionDelivery, recibo?: ReciboDelivery): TableroDelivery {
+  if (op.tipo === 'cobro_offline') {
+    const confirmado = recibo?.cobro ?? (tablero.cobros_pendientes ?? []).find(item => item.id === op.id);
+    const cobro: CobroOfflineDelivery = confirmado ?? {
+      id: op.id, orden_id: op.orden_id, numero_orden: op.numero_orden, metodo_pago: op.metodo_pago,
+      monto_recibido: op.monto_recibido, referencia: op.referencia,
+      cambio_devuelto: op.metodo_pago === 'efectivo' ? Math.max(0, Math.round((op.monto_recibido - op.saldo_esperado) * 100) / 100) : 0,
+      estado: op.bloqueado ? 'por_revisar' : 'pendiente_sync',
+      motivo: op.bloqueado,
+    };
+    return aplicarCobro(tablero, cobro, recibo?.saldo_pendiente);
+  }
   if (op.tipo === 'ubicacion') {
-    const nueva = ubicacion ?? { id: op.id, nombre: op.nombre };
+    const nueva = recibo?.ubicacion ?? { id: op.id, nombre: op.nombre };
     return tablero.ubicaciones.some(item => item.id === nueva.id)
       ? tablero : { ...tablero, ubicaciones: [...tablero.ubicaciones, nueva] };
   }
@@ -57,7 +85,7 @@ export function proyectarDelivery(estado: EstadoDeliveryLocal, fecha: string): T
 export function confirmarDelivery(estado: EstadoDeliveryLocal, op: OperacionDelivery, recibo: ReciboDelivery): void {
   if (!estado.pendientes.some(item => item.id === op.id)) return;
   for (const entrada of Object.values(estado.tableros)) {
-    entrada.datos = aplicar(entrada.datos, op, recibo.ubicacion);
+    entrada.datos = aplicar(entrada.datos, op, recibo);
     entrada.actualizado = Date.now();
   }
   estado.pendientes = estado.pendientes.filter(item => item.id !== op.id);
@@ -102,7 +130,10 @@ export class DeliveryLocal {
     while (op && navigator.onLine && sigueActivo()) {
       const actual = op;
       try {
-        const recibo = await firstValueFrom(this.servicio.sincronizarDelivery(actual, sesion.token).pipe(timeout(12_000)));
+        const solicitud: Observable<ReciboDelivery> = actual.tipo === 'cobro_offline'
+          ? this.servicio.subirCobroDelivery(actual, sesion.token)
+          : this.servicio.sincronizarDelivery(actual, sesion.token);
+        const recibo = await firstValueFrom(solicitud.pipe(timeout(12_000)));
         estado = await this.guardar(cuenta, datos => confirmarDelivery(datos, actual, recibo));
       } catch (error) {
         if (!(error instanceof HttpErrorResponse) || ![403, 404, 409, 422].includes(error.status)) throw error;

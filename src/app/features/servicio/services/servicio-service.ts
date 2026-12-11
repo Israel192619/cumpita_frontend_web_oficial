@@ -29,7 +29,31 @@ export interface TarjetaDelivery {
   pago: 'pagado' | 'parcial' | 'pendiente'; ubicacion_id: UbicacionDelivery['id']; platos_devueltos: boolean;
   comentarios?: ComentarioDelivery[]; resumen_productos?: ProductosDelivery;
 }
-export interface TableroDelivery { ubicaciones: UbicacionDelivery[]; pedidos: TarjetaDelivery[]; }
+export interface TableroDelivery {
+  ubicaciones: UbicacionDelivery[];
+  pedidos: TarjetaDelivery[];
+  cobros_pendientes?: CobroOfflineDelivery[];
+}
+export interface CobroOfflineDelivery {
+  id: string;
+  orden_id: number | null;
+  numero_orden: number;
+  metodo_pago: 'efectivo' | 'qr';
+  monto_recibido: number;
+  cambio_devuelto: number;
+  referencia?: string | null;
+  estado: 'pendiente_sync' | 'por_verificar' | 'por_revisar' | 'registrado' | 'descartado';
+  motivo?: string | null;
+}
+export interface RegistroCobroOffline {
+  tipo: 'cobro_offline';
+  orden_id: number;
+  numero_orden: number;
+  metodo_pago: CobroOfflineDelivery['metodo_pago'];
+  saldo_esperado: number;
+  monto_recibido: number;
+  referencia?: string;
+}
 export interface ProductosDelivery {
   cantidad: number;
   entregadas: number;
@@ -43,9 +67,16 @@ export type CambioDelivery =
   | { tipo: 'ordenar'; orden_id: number; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
   | { tipo: 'mover'; orden_id: number; ubicacion_id: UbicacionDelivery['id'] }
   | { tipo: 'platos'; orden_id: number; platos_devueltos: boolean }
-  | { tipo: 'comentario'; orden_id: number; texto: string };
+  | { tipo: 'comentario'; orden_id: number; texto: string }
+  | RegistroCobroOffline;
 export type OperacionDelivery = CambioDelivery & { id: string; bloqueado?: string; requiereConfirmacion?: boolean };
-export interface ReciboDelivery { ubicacion?: { id: number; nombre: string }; guardado?: boolean; }
+export interface ReciboCobroOffline { cobro: CobroOfflineDelivery; saldo_pendiente: number | null; }
+export interface ReciboDelivery {
+  ubicacion?: { id: number; nombre: string };
+  guardado?: boolean;
+  cobro?: CobroOfflineDelivery;
+  saldo_pendiente?: number | null;
+}
 export interface DetalleCobroDelivery {
   total: number; saldo: number; efectivo_habilitado: boolean;
   productos: { id: number; producto: string; cantidad: number; precio: number; descuento: number }[];
@@ -77,6 +108,16 @@ export class ServicioService {
     return this.http.post<ReciboDelivery>(this.api + '/delivery/sincronizar', operacion, {
       headers: this.opciones(token).headers.set('X-Offline-Queue', '1'),
     });
+  }
+  subirCobroDelivery(operacion: RegistroCobroOffline & { id: string }, token?: string) {
+    const { id, orden_id, metodo_pago, saldo_esperado, monto_recibido, referencia } = operacion;
+    return this.http.post<ReciboCobroOffline>(this.api + '/delivery/cobros-sin-conexion', {
+      id, orden_id, metodo_pago, saldo_esperado, monto_recibido, referencia,
+    }, { headers: this.opciones(token).headers.set('X-Offline-Queue', '1') });
+  }
+  resolverQrDelivery(id: string, accion: 'verificar' | 'descartar', token?: string) {
+    return this.http.post<ReciboCobroOffline>(this.api + '/delivery/cobros-sin-conexion/' + id + '/resolver',
+      { accion }, this.opciones(token));
   }
   detalleCobroDelivery(id: number, token?: string) {
     return this.http.get<DetalleCobroDelivery>(this.api + '/delivery/tarjetas/' + id + '/cobro', this.opciones(token));
