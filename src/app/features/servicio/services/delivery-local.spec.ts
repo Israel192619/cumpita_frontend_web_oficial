@@ -208,26 +208,26 @@ describe('Cola local de delivery', () => {
     expect(datos.pendientes).toEqual([]);
   });
 
-  it('proyecta anotaciones sin cambiar el pago y separa el efectivo de los cobros mixtos', () => {
-    const efectivo: OperacionDelivery = { id: 'cash', tipo: 'anotacion_cobro', orden_id: 1, revision_base: null,
-      efectivo: true, qr: false, efectivo_centavos: null, qr_centavos: null, saldo_centavos: 13000 };
-    const qr: OperacionDelivery = { ...efectivo, id: 'qr', orden_id: 2, efectivo: false, qr: true, saldo_centavos: 5000 };
-    const mixto: OperacionDelivery = { ...efectivo, id: 'mixto', orden_id: 3, qr: true, saldo_centavos: 10000 };
-    const datos = estado([efectivo, qr, mixto]);
+
+  it('suma los importes anotados de la zona sin clasificar el método ni cambiar el pago', () => {
+    const recibido: OperacionDelivery = { id: 'recibido', tipo: 'anotacion_cobro', orden_id: 1, revision_base: null,
+      recibido: true, monto_centavos: 13000, saldo_centavos: 13000 };
+    const datos = estado([
+      recibido,
+      { ...recibido, id: 'otro', orden_id: 2, monto_centavos: 5000, saldo_centavos: 5000 },
+      { ...recibido, id: 'parcial', orden_id: 3, monto_centavos: 4000, saldo_centavos: 10000 },
+    ]);
     const tablero = datos.tableros[fecha].datos;
     const ficha = { ...tablero.pedidos[0], saldo: 130, pago: 'pendiente' as const };
     tablero.pedidos = [ficha, { ...ficha, id: 2, saldo: 50 }, { ...ficha, id: 3, saldo: 100 }];
     const resumen = () => resumenCobroRapido(proyectarDelivery(datos, fecha)!.pedidos);
-    expect(resumen()).toEqual({ efectivo: 130, mixtas: 1, anotadas: 3 });
-
-    datos.pendientes.push({ ...mixto, id: 'parcial', revision_base: mixto.id, efectivo_centavos: 4000 });
-    expect(resumen().efectivo).toBe(130);
-    datos.pendientes.push({ ...mixto, id: 'ambos', revision_base: 'parcial', efectivo_centavos: 4000, qr_centavos: 6000 });
-    expect(resumen()).toEqual({ efectivo: 170, mixtas: 1, anotadas: 3 });
-
-    confirmarDelivery(datos, efectivo, { guardado: true });
+    expect(resumen()).toEqual({ total: 220, anotadas: 3 });
+    confirmarDelivery(datos, recibido, { guardado: true });
     expect(proyectarDelivery(datos, fecha)?.pedidos[0]).toMatchObject({ pago: 'pendiente', saldo: 130 });
-    expect(resumen()).toEqual({ efectivo: 170, mixtas: 1, anotadas: 3 });
+    expect(resumen()).toEqual({ total: 220, anotadas: 3 });
+
+    datos.pendientes.push({ ...recibido, id: 'quitar', orden_id: 2, revision_base: 'otro', recibido: false, monto_centavos: 0 });
+    expect(resumen()).toEqual({ total: 170, anotadas: 2 });
   });
 
 });

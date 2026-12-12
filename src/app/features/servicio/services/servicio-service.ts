@@ -34,7 +34,7 @@ export interface UltimaUbicacionDelivery {
 export interface UbicacionesAplicadasDelivery { ubicacion_id: number; ordenes: number[]; }
 export interface ComentarioDelivery { id: string; texto: string; }
 export interface DatosAnotacionDelivery {
-  efectivo: boolean; qr: boolean; efectivo_centavos: number | null; qr_centavos: number | null; saldo_centavos: number;
+  monto_centavos: number; saldo_centavos: number;
 }
 export interface AnotacionCobroDelivery extends DatosAnotacionDelivery { revision: string; }
 export interface TarjetaDelivery {
@@ -88,7 +88,7 @@ export type CambioDelivery =
   | { tipo: 'ordenar'; orden_id: number; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
   | { tipo: 'mover'; orden_id: number; ubicacion_id: UbicacionDelivery['id'] }
   | { tipo: 'platos'; orden_id: number; platos_devueltos: boolean }
-  | ({ tipo: 'anotacion_cobro'; orden_id: number; revision_base: string | null } & DatosAnotacionDelivery)
+  | ({ tipo: 'anotacion_cobro'; orden_id: number; recibido: boolean; revision_base: string | null } & DatosAnotacionDelivery)
   | { tipo: 'comentario'; orden_id: number; texto: string }
   | RegistroCobroOffline;
 export type OperacionDelivery = CambioDelivery & { id: string; bloqueado?: string; requiereConfirmacion?: boolean };

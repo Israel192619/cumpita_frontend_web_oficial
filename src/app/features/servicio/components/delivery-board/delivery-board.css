@@ -149,7 +149,7 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
 
 .quick-zone-total { display: grid; gap: .18rem; padding: .28rem .45rem; font-size: .78rem; }
 .quick-zone-total strong { margin-inline-start: .2rem; font-variant-numeric: tabular-nums; }
-.qr-variance { color: var(--color-danger, #d13454); font-weight: 700; }
+.quick-note-alert { color: var(--color-danger, #d13454); font-weight: 700; }
 .quick-receipt, .quick-note { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .45rem; padding: 0 .4rem; }
 .quick-note { justify-content: space-between; font-size: .74rem; color: var(--color-text-secondary); }
 .quick-note button, .quick-receipt button { min-height: 40px; padding-inline: .25rem; border-color: transparent; background: transparent; font-size: .76rem; }

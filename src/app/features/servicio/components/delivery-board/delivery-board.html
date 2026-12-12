@@ -182,11 +182,7 @@
           @let cuentaCobro = resumenCobroRapido(columna.tarjetas);
           @if (cobroRapido() || cuentaCobro.anotadas) {
             <div class="quick-zone-total">
-              <span>Efectivo anotado <strong>{{ moneda(cuentaCobro.efectivo) }}</strong></span>
-              @if (cuentaCobro.mixtas) {
-                <span class="qr-variance">Variación por QR · {{ cuentaCobro.mixtas }}
-                  {{ cuentaCobro.mixtas === 1 ? 'ficha por revisar' : 'fichas por revisar' }}</span>
-              }
+              <span>Total recibido <strong>{{ moneda(cuentaCobro.total) }}</strong></span>
             </div>
           }
           @for (tarjeta of columna.tarjetas; track tarjeta.id) {
@@ -240,31 +236,29 @@
               </div>
               @let nota = tarjeta.anotacion_cobro;
               @if (cobroRapido() && (tarjeta.saldo > 0 || nota) && !cobrosPorOrden().has(tarjeta.id)) {
-                <div class="quick-receipt" role="group" [attr.aria-label]="'Cobro rápido del pedido ' + tarjeta.numero_orden" deliveryDragControl>
-                  @for (metodo of metodosAnotacion; track metodo) {
-                    <button type="button" role="checkbox" class="quick-check" data-entrega-sostenida
-                      [attr.aria-checked]="nota?.[metodo] ?? false" aria-description="Mantén pulsado para cambiar el estado"
-                      [attr.aria-label]="(metodo === 'efectivo' ? 'Recibí efectivo' : 'Recibí QR') + ', pedido ' + tarjeta.numero_orden"
-                      [disabled]="ocupado() || procesandoPago()"
-                      [appEntregaSostenida]="tarjeta.id + ':' + metodo + ':' + (nota?.revision ?? '')" [entregaDuracion]="400"
-                      (entregaSostenida)="marcarCobroRapido(tarjeta, metodo)" (contextmenu)="$event.preventDefault()"
-                      (click)="$event.detail === 0 && !$event.pointerType && marcarCobroRapido(tarjeta, metodo)">
-                      <span class="quick-check-icon" aria-hidden="true">
-                        <svg viewBox="0 0 28 28" class="quick-progress"><circle cx="14" cy="14" r="12" pathLength="100" /></svg>
-                        <span class="quick-check-mark">{{ nota?.[metodo] ? '✓' : '' }}</span>
-                      </span>
-                      {{ metodo === 'efectivo' ? 'Recibí efectivo' : 'Recibí QR' }}
-                    </button>
-                  }
+                <div class="quick-receipt" deliveryDragControl>
+                  <button type="button" role="checkbox" class="quick-check" data-entrega-sostenida
+                    [attr.aria-checked]="!!nota" aria-description="Mantén pulsado para cambiar el estado"
+                    [attr.aria-label]="'Pago recibido, pedido ' + tarjeta.numero_orden"
+                    [disabled]="ocupado() || procesandoPago()"
+                    [appEntregaSostenida]="tarjeta.id + ':' + (nota?.revision ?? '')" [entregaDuracion]="400"
+                    (entregaSostenida)="marcarCobroRapido(tarjeta)" (contextmenu)="$event.preventDefault()"
+                    (click)="$event.detail === 0 && !$event.pointerType && marcarCobroRapido(tarjeta)">
+                    <span class="quick-check-icon" aria-hidden="true">
+                      <svg viewBox="0 0 28 28" class="quick-progress"><circle cx="14" cy="14" r="12" pathLength="100" /></svg>
+                      <span class="quick-check-mark">{{ nota ? '✓' : '' }}</span>
+                    </span>
+                    Pago recibido
+                  </button>
                 </div>
               }
               @if (nota) {
                 <div class="quick-note" deliveryDragControl>
-                  <span>{{ nota.efectivo && nota.qr ? 'Efectivo + QR anotados' : nota.efectivo ? 'Efectivo anotado' : 'QR anotado' }}</span>
+                  <span>Anotado <strong>{{ moneda(nota.monto_centavos / 100) }}</strong></span>
                   @if (moneda(tarjeta.saldo) !== moneda(nota.saldo_centavos / 100)) {
-                    <span class="qr-variance">Saldo cambió</span>
+                    <span class="quick-note-alert">Saldo cambió</span>
                   }
-                  <button type="button" [disabled]="ocupado() || procesandoPago()" (click)="editarAnotacion(tarjeta)">Montos</button>
+                  <button type="button" [disabled]="ocupado() || procesandoPago()" (click)="editarAnotacion(tarjeta)">Editar importe</button>
                 </div>
               }
               @if (comentarioAbierto() === tarjeta.id) {
@@ -411,27 +405,21 @@
 
 @if (tarjetaAnotacion(); as tarjeta) {
   @if (tarjeta.anotacion_cobro; as nota) {
-    <app-modal [open]="true" [title]="'Montos anotados · #' + tarjeta.numero_orden" size="small" [busy]="ocupado()"
+    <app-modal [open]="true" [title]="'Importe recibido · #' + tarjeta.numero_orden" size="small" [busy]="ocupado()"
       (closed)="anotacionEditada.set(null)" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-      <form id="delivery-quick-amounts" class="offline-payment-form" (submit)="$event.preventDefault(); guardarMontosAnotados()">
+      <form id="delivery-quick-amounts" class="offline-payment-form" (submit)="$event.preventDefault(); guardarMontoAnotado()">
         <p>Saldo al anotar {{ moneda(nota.saldo_centavos / 100) }}</p>
-        @if (nota.efectivo) {
-          <label>Efectivo en mano (después del cambio)
-            <input type="text" inputmode="decimal" [value]="efectivoAnotado()" (input)="efectivoAnotado.set($any($event.target).value)">
-          </label>
+        <label>Importe recibido
+          <input type="text" inputmode="decimal" [value]="montoAnotado()" (input)="montoAnotado.set($any($event.target).value)">
+        </label>
+        @if (!anotacionValida()) {
+          <small class="quick-note-alert">Ingresa un importe positivo que no supere el saldo al anotar.</small>
         }
-        @if (nota.qr) {
-          <label>Monto QR
-            <input type="text" inputmode="decimal" [value]="qrAnotado()" (input)="qrAnotado.set($any($event.target).value)">
-          </label>
-        }
-        <small>{{ nota.efectivo && nota.qr ? 'Anota ambos importes para calcular el efectivo en mano.' : 'Si dejas el monto vacío se toma el saldo al anotar.' }}</small>
-        @if (!anotacionValida()) { <small class="qr-variance">Revisa los importes. Deben ser positivos y su suma no puede superar el saldo al anotar.</small> }
         @if (error()) { <small role="alert">{{ error() }}</small> }
       </form>
       <div modal-actions class="pending-payment-actions">
         <button type="button" (click)="anotacionEditada.set(null)" [disabled]="ocupado()">Cancelar</button>
-        <button type="submit" form="delivery-quick-amounts" [disabled]="ocupado() || !anotacionValida()">Guardar montos</button>
+        <button type="submit" form="delivery-quick-amounts" [disabled]="ocupado() || !anotacionValida()">Guardar importe</button>
       </div>
     </app-modal>
   }

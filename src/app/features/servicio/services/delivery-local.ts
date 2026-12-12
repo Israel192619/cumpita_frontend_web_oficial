@@ -143,9 +143,9 @@ function aplicar(tablero: TableroDelivery, fecha: string, op: OperacionDelivery,
     if (op.tipo === 'platos') return { ...pedido, platos_devueltos: op.platos_devueltos };
     if (op.tipo === 'anotacion_cobro') {
       if (op.bloqueado || (pedido.anotacion_cobro?.revision ?? null) !== op.revision_base) return pedido;
-      const { efectivo, qr, efectivo_centavos, qr_centavos, saldo_centavos } = op;
-      return { ...pedido, anotacion_cobro: efectivo || qr
-        ? { revision: op.id, efectivo, qr, efectivo_centavos, qr_centavos, saldo_centavos } : null };
+      const { recibido, monto_centavos, saldo_centavos } = op;
+      return { ...pedido, anotacion_cobro: recibido
+        ? { revision: op.id, monto_centavos, saldo_centavos } : null };
     }
     const comentarios = pedido.comentarios ?? [];
     if (comentarios.some(nota => nota.id === op.id)) return pedido;

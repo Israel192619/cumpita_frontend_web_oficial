@@ -14,10 +14,10 @@ import { Modal } from '../../../../shared/components/modal/modal';
 import { CheckoutModalComponent, PaymentMethodType, SplitPaymentInput } from '../../../pos/components/checkout-modal/checkout-modal';
 import type { CartItem } from '../../../pos/services/pos-service';
 import { DeliveryLocal, EstadoDeliveryLocal, ordenesAutomaticas, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
-import { CambioDelivery, CobroOfflineDelivery, DatosAnotacionDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, PuntoRecorridoDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
+import { CambioDelivery, CobroOfflineDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, PuntoRecorridoDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
 
 import { DeliveryRouteMap } from '../delivery-route-map/delivery-route-map';
-import { montoAnotado, resumenCobroRapido } from '../../services/delivery-quick-payment';
+import { resumenCobroRapido } from '../../services/delivery-quick-payment';
 import { EntregaSostenida } from '../../pages/servicio-home/entrega-sostenida';
 import { DeliveryDragControl } from './delivery-drag-control';
 
@@ -104,27 +104,23 @@ export class DeliveryBoard {
   readonly mostrandoFormulario = signal(false);
   readonly mostrandoArchivadas = signal(false);
   readonly cobroRapido = signal(false);
-  readonly metodosAnotacion = ['efectivo', 'qr'] as const;
   readonly resumenCobroRapido = resumenCobroRapido;
   readonly anotacionEditada = signal<number | null>(null);
-  readonly efectivoAnotado = signal('');
-  readonly qrAnotado = signal('');
+  readonly montoAnotado = signal('');
   private readonly anotacionesPendientes = signal<ReadonlySet<number>>(new Set());
   readonly tarjetaAnotacion = computed(() => this.tablero()?.pedidos.find(item => item.id === this.anotacionEditada()));
   readonly pagoAnotado = computed(() => {
-    const nota = this.cobro()?.tarjeta.anotacion_cobro;
-    if (!nota) return [];
-    return this.metodosAnotacion.filter(metodo => nota[metodo]).map(metodo => {
-      const importe = montoAnotado(nota, metodo);
-      return { metodo, monto: importe === null ? null : importe / 100 };
-    });
+    const tarjeta = this.cobro()?.tarjeta;
+    const nota = tarjeta?.anotacion_cobro;
+    return nota && tarjeta ? {
+      monto: nota.monto_centavos / 100,
+      comentarios: tarjeta.comentarios?.map(comentario => comentario.texto) ?? [],
+    } : null;
   });
   readonly anotacionValida = computed(() => {
     const nota = this.tarjetaAnotacion()?.anotacion_cobro;
-    if (!nota) return false;
-    const efectivo = this.leerCentavos(this.efectivoAnotado());
-    const qr = this.leerCentavos(this.qrAnotado());
-    return efectivo !== undefined && qr !== undefined && (efectivo ?? 0) + (qr ?? 0) <= nota.saldo_centavos;
+    const monto = this.leerCentavos(this.montoAnotado());
+    return !!nota && monto !== null && monto <= nota.saldo_centavos;
   });
   readonly mapa = signal<VistaMapaDelivery | null>(null);
   readonly borradorRecorrido = signal<PuntoRecorridoDelivery[]>([]);
@@ -806,44 +802,38 @@ export class DeliveryBoard {
     }
   }
 
-  marcarCobroRapido(tarjeta: TarjetaDelivery, metodo: PaymentMethodType): void {
+  marcarCobroRapido(tarjeta: TarjetaDelivery): void {
     const anterior = tarjeta.anotacion_cobro;
     if (!this.cobroRapido() || this.procesandoPago() || (!anterior && tarjeta.saldo <= 0)
       || this.cobrosPorOrden().has(tarjeta.id)) return;
-    const nota: DatosAnotacionDelivery = {
-      efectivo: anterior?.efectivo ?? false, qr: anterior?.qr ?? false,
-      efectivo_centavos: anterior?.efectivo_centavos ?? null, qr_centavos: anterior?.qr_centavos ?? null,
-      saldo_centavos: anterior?.saldo_centavos ?? Math.round(tarjeta.saldo * 100),
-    };
-    nota[metodo] = !nota[metodo];
-    if (!nota[metodo]) nota[`${metodo}_centavos`] = null;
-    void this.encolar({ tipo: 'anotacion_cobro', orden_id: tarjeta.id, revision_base: anterior?.revision ?? null, ...nota });
+    const saldo = anterior?.saldo_centavos ?? Math.round(tarjeta.saldo * 100);
+    void this.encolar({
+      tipo: 'anotacion_cobro', orden_id: tarjeta.id, revision_base: anterior?.revision ?? null,
+      recibido: !anterior, monto_centavos: anterior ? 0 : saldo, saldo_centavos: saldo,
+    });
   }
 
   editarAnotacion(tarjeta: TarjetaDelivery): void {
     const nota = tarjeta.anotacion_cobro;
     if (!nota || this.ocupado() || this.procesandoPago()) return;
-    this.efectivoAnotado.set(nota.efectivo_centavos === null ? '' : String(nota.efectivo_centavos / 100));
-    this.qrAnotado.set(nota.qr_centavos === null ? '' : String(nota.qr_centavos / 100));
+    this.montoAnotado.set(String(nota.monto_centavos / 100));
     this.anotacionEditada.set(tarjeta.id);
   }
 
-  async guardarMontosAnotados(): Promise<void> {
+  async guardarMontoAnotado(): Promise<void> {
     const tarjeta = this.tarjetaAnotacion();
     const nota = tarjeta?.anotacion_cobro;
-    if (!tarjeta || !nota || !this.anotacionValida() || this.procesandoPago()) return;
+    const monto = this.leerCentavos(this.montoAnotado());
+    if (!tarjeta || !nota || monto === null || monto > nota.saldo_centavos || this.procesandoPago()) return;
     if (await this.encolar({
-      tipo: 'anotacion_cobro', orden_id: tarjeta.id, revision_base: nota.revision, efectivo: nota.efectivo, qr: nota.qr,
-      efectivo_centavos: this.leerCentavos(this.efectivoAnotado()) ?? null,
-      qr_centavos: this.leerCentavos(this.qrAnotado()) ?? null,
-      saldo_centavos: nota.saldo_centavos,
+      tipo: 'anotacion_cobro', orden_id: tarjeta.id, revision_base: nota.revision,
+      recibido: true, monto_centavos: monto, saldo_centavos: nota.saldo_centavos,
     })) this.anotacionEditada.set(null);
   }
 
-  private leerCentavos(texto: string): number | null | undefined {
+  private leerCentavos(texto: string): number | null {
     const limpio = texto.trim().replace(',', '.');
-    if (!limpio) return null;
-    if (!/^\d{1,8}(\.\d{1,2})?$/.test(limpio) || Number(limpio) <= 0) return undefined;
+    if (!/^\d{1,8}(\.\d{1,2})?$/.test(limpio) || Number(limpio) <= 0) return null;
     return Math.round(Number(limpio) * 100);
   }
 
