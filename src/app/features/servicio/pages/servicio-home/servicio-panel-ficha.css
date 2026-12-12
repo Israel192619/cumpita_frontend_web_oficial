@@ -287,3 +287,6 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+.preorder-delivery-timing { font-size: .68rem; font-weight: 750; }
+.delivered-ticket .preorder-ticket-badge { margin-inline-start: .4rem; }

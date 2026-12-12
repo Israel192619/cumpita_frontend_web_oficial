@@ -8,3 +8,7 @@
 .served-summary__meta{display:flex;flex-wrap:wrap;gap:.35rem 1rem;color:var(--color-text-secondary);font-size:.75rem;line-height:1.5}
 .served-products{padding:0 1rem .8rem}.served-products__item{display:grid;gap:.2rem;padding:.65rem 0;border-top:1px solid var(--color-border);font-size:.86rem}.served-products__item small,.served-products__note{color:var(--color-text-secondary);font-size:.76rem;overflow-wrap:anywhere}
 :host-context([data-theme='dark']) .served-summary__status{color:#9ee6bb}
+
+.kds-ticket--preorden:not(.kds-ticket--programada) .served-summary {
+  border-top: 3px solid var(--kds-ticket-destination, transparent);
+}

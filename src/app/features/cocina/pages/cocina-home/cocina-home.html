@@ -217,9 +217,9 @@
       [class.kds-ticket--selectable]="puedeSeleccionarObjetivo(orden)" (click)="seleccionarObjetivoDesdeTarjeta(orden, $event)"
       [class.kds-ticket--served-waiting]="!verServidos() && esFichaServidaParrilla(orden) && !idsOrdenesSaliendo().has(claveOrden(orden))"
       [class.ticket-confirmed-exit]="idsOrdenesSaliendo().has(claveOrden(orden))"
-      [class.kds-ticket--mesa]="orden.tipo_orden === 'dine-in'"
-      [class.kds-ticket--llevar]="orden.tipo_orden === 'to-go' || orden.destino_entrega === 'llevar'"
-      [class.kds-ticket--delivery]="orden.tipo_orden === 'delivery'"
+      [class.kds-ticket--mesa]="orden.destino_entrega ? orden.destino_entrega === 'mesa' : orden.tipo_orden === 'dine-in'"
+      [class.kds-ticket--llevar]="orden.destino_entrega ? orden.destino_entrega === 'llevar' : orden.tipo_orden === 'to-go'"
+      [class.kds-ticket--delivery]="orden.destino_entrega ? orden.destino_entrega === 'delivery' : orden.tipo_orden === 'delivery'"
       [class.kds-ticket--preorden]="orden.tipo_flujo === 'preorden'"
       [class.kds-ticket--programada]="esPreordenProgramada(orden)"
       [class.kds-ticket--asignada-amarillo]="orden.asignacion?.color === 'amarillo'"
@@ -245,6 +245,7 @@
           [attr.aria-expanded]="!plegada" [attr.aria-controls]="'served-products-' + claveOrden(orden)"
           [title]="plegada ? 'Desplegar productos servidos' : 'Plegar productos servidos'">
           <span class="served-summary__status">✓ Servido · pendiente de entrega</span>
+          <mark *ngIf="orden.tipo_flujo === 'preorden'" class="preorder-ticket-badge">Preorden</mark>
           <span class="served-summary__identity"><b>{{ numeroVisualFicha(orden) }}</b><strong>{{ orden.cliente?.nombre || 'Cliente sin nombre' }}</strong><span class="served-summary__chevron" aria-hidden="true">{{ plegada ? '+' : '−' }}</span></span>
           <span class="served-summary__meta"><span>{{ etiquetaTipoOrden(orden) }}</span><span>Mesero: <b>{{ orden.mesero?.name || 'Sin asignar' }}</b></span></span>
         </button>
@@ -297,7 +298,7 @@
         <strong>{{ numeroVisualFicha(orden) }}</strong>
         <span>{{ etiquetaTipoOrden(orden) }}</span>
         <span *ngIf="orden.es_mixta" class="ticket-preorder-badge">PEDIDO MIXTO</span>
-        <span *ngIf="orden.tipo_flujo === 'preorden'" class="ticket-preorder-badge">Preorden</span>
+        <mark *ngIf="orden.tipo_flujo === 'preorden'" class="preorder-ticket-badge">Preorden</mark>
         <span *ngIf="avisoPreorden(orden) as aviso" class="ticket-preorder-start" [class.ticket-preorder-start--late]="orden.preorden_cliente_no_llego">{{ aviso }}</span>
         <span *ngIf="orden.estado !== 'preparando' && orden.estado !== 'pendiente'" class="ticket-state" [class.ticket-state--cancelled]="orden.estado === 'cancelado'">{{ orden.estado }}</span>
       </div>
