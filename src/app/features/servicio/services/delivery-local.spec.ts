@@ -1,4 +1,4 @@
-import { confirmarDelivery, proyectarDelivery, siguienteOperacion } from './delivery-local';
+import { confirmarDelivery, ordenesAutomaticas, proyectarDelivery, siguienteOperacion } from './delivery-local';
 import type { EstadoDeliveryLocal } from './delivery-local';
 import type { OperacionDelivery } from './servicio-service';
 
@@ -153,6 +153,32 @@ describe('Cola local de delivery', () => {
     confirmarDelivery(datos, op, { ubicaciones_aplicadas: [{ ubicacion_id: 9, ordenes: [2] }] });
     expect(enCentro()).toEqual([3, 2]);
     expect(datos.pendientes).toEqual([]);
+  });
+
+  it('desactiva las asignaciones automáticas del día sin perder las manuales ni el historial', () => {
+    const apagar: OperacionDelivery = { id: 'off', tipo: 'preferencia_ultima_vez', fecha, activa: false };
+    const datos = estado([apagar]);
+    const tablero = datos.tableros[fecha].datos;
+    tablero.ubicaciones = [{ id: 9, nombre: 'Centro' }];
+    const ficha = { ...tablero.pedidos[0], ultima_ubicacion: { id: 9, nombre: 'Centro', posicion: 0, archivada: false } };
+    tablero.pedidos = [
+      { ...ficha, ubicacion_id: 9, ubicacion_manual: false },
+      { ...ficha, id: 2, ubicacion_id: 9, ubicacion_manual: true },
+      { ...ficha, id: 3 },
+    ];
+    const anterior = '2026-12-09';
+    datos.tableros[anterior] = { actualizado: 1, datos: structuredClone(tablero) };
+    expect(proyectarDelivery(datos, fecha)?.ultima_vez_activa).toBe(false);
+    expect(proyectarDelivery(datos, fecha)?.pedidos.map(pedido => pedido.ubicacion_id)).toEqual([null, 9, null]);
+    expect(proyectarDelivery(datos, anterior)?.pedidos[0].ubicacion_id).toBe(9);
+    expect(ordenesAutomaticas(datos, fecha)).toEqual([]);
+    datos.pendientes.push(
+      { tipo: 'ordenar', id: 'manual', fecha, orden_id: 1, ubicacion_id: 10, antes_de: null },
+      { ...apagar, id: 'on', activa: true },
+    );
+    confirmarDelivery(datos, apagar, { ordenes_reiniciadas: [1] });
+    expect(proyectarDelivery(datos, fecha)?.pedidos.find(pedido => pedido.id === 1)?.ubicacion_id).toBe(10);
+    expect(ordenesAutomaticas(datos, fecha)).toEqual([3]);
   });
 
 });

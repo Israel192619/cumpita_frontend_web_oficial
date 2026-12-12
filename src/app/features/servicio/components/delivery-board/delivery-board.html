@@ -27,8 +27,12 @@
 
   @if (tablero(); as datos) {
     <div class="location-tools">
-      <button type="button" (click)="usarUltimaVez()"
-        [disabled]="ocupado() || procesandoPago() || !tarjetasUltimaVez().length">Última vez</button>
+      @if (fecha() === fechaHoy()) {
+        <button type="button" class="location-switch" role="switch" [attr.aria-checked]="ultimaVezActiva()"
+          [disabled]="ocupado() || procesandoPago() || confirmandoUltimaVez()" (click)="cambiarUltimaVez()">
+          <span class="location-switch-track" aria-hidden="true"></span> Última vez
+        </button>
+      }
       @if (datos.ubicaciones_archivadas?.length) {
         <button type="button" (click)="mostrandoArchivadas.update(valor => !valor)"
           [attr.aria-expanded]="mostrandoArchivadas()">Archivadas</button>

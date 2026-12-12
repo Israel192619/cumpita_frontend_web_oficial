@@ -13,7 +13,7 @@ import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog
 import { Modal } from '../../../../shared/components/modal/modal';
 import { CheckoutModalComponent, PaymentMethodType, SplitPaymentInput } from '../../../pos/components/checkout-modal/checkout-modal';
 import type { CartItem } from '../../../pos/services/pos-service';
-import { DeliveryLocal, EstadoDeliveryLocal, destinosUltimaVez, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
+import { DeliveryLocal, EstadoDeliveryLocal, ordenesAutomaticas, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
 import { CambioDelivery, CobroOfflineDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
 
 import { DeliveryDragControl } from './delivery-drag-control';
@@ -36,6 +36,7 @@ const DEMORA_AVISO_SYNC_MS = 900;
 export class DeliveryBoard {
   readonly sesion = input.required<ServicioSesion>();
   readonly fecha = input.required<string>();
+  readonly fechaHoy = input.required<string>();
   readonly cerrar = output<void>();
   readonly cobrado = output<void>();
 
@@ -95,10 +96,8 @@ export class DeliveryBoard {
     columna.tarjetas.filter(tarjeta => this.seleccionadas().has(tarjeta.id))));
   readonly mostrandoFormulario = signal(false);
   readonly mostrandoArchivadas = signal(false);
-  readonly tarjetasUltimaVez = computed(() => {
-    const tablero = this.tablero();
-    return tablero ? destinosUltimaVez(tablero).flatMap(grupo => grupo.ordenes) : [];
-  });
+  readonly ultimaVezActiva = computed(() => this.tablero()?.ultima_vez_activa !== false);
+  readonly confirmandoUltimaVez = signal(false);
   readonly nuevoNombre = signal('');
   readonly editandoUbicacion = signal<NonNullable<UbicacionDelivery['id']> | null>(null);
   readonly nombreEditado = signal('');
@@ -187,10 +186,15 @@ export class DeliveryBoard {
     const sesion = this.sesion();
     const fecha = this.fecha();
     const cuenta = sesion.user.id;
+    let estado: EstadoDeliveryLocal | undefined;
     try {
-      let estado = await this.local.leer(cuenta);
+      estado = await this.local.leer(cuenta);
       this.presentar(estado, fecha);
-      if (!navigator.onLine) { this.sinConexion.set(true); return; }
+      if (!navigator.onLine) {
+        this.sinConexion.set(true);
+        await this.acomodarAutomaticas(estado, fecha, sesion);
+        return;
+      }
 
       this.sincronizando.set(!!siguienteOperacion(estado));
       estado = await this.local.sincronizar(sesion, estado,
@@ -206,6 +210,7 @@ export class DeliveryBoard {
       this.sinConexion.set(false);
       this.falloCarga.set(false);
       this.presentar(estado, fecha);
+      await this.acomodarAutomaticas(estado, fecha, sesion);
     } catch (error) {
       if (this.destruido) return;
       if (error instanceof HttpErrorResponse && [401, 403].includes(error.status)) {
@@ -214,6 +219,11 @@ export class DeliveryBoard {
         this.error.set('Vuelve a ingresar para sincronizar tus cambios guardados.');
       } else if (connectivityFailure(error) || (error instanceof Error && error.name === 'TimeoutError')) {
         this.sinConexion.set(true);
+        if (estado) {
+          await this.acomodarAutomaticas(estado, fecha, sesion).catch(() => {
+            if (!this.destruido) this.error.set('El celular no pudo guardar las ubicaciones automáticas.');
+          });
+        }
       } else {
         this.error.set('No se pudo actualizar el tablero de delivery. Los cambios pendientes se conservan.');
       }
@@ -223,6 +233,22 @@ export class DeliveryBoard {
       this.cicloActivo = false;
       if (this.releer && !this.destruido) { this.releer = false; this.cargar(); }
     }
+  }
+
+  private async acomodarAutomaticas(estado: EstadoDeliveryLocal, fecha: string, sesion: ServicioSesion): Promise<void> {
+    if (this.destruido || this.fecha() !== fecha || fecha !== this.fechaHoy() || this.arrastrando
+      || this.sesion().session_id !== sesion.session_id || !ordenesAutomaticas(estado, fecha).length) return;
+
+    let guardada = false;
+    const actual = await this.local.guardar(sesion.user.id, datos => {
+      const ordenes = ordenesAutomaticas(datos, fecha);
+      if (!ordenes.length) return;
+      datos.pendientes.push({ tipo: 'ultima_vez', id: crypto.randomUUID(), fecha, ordenes });
+      guardada = true;
+    });
+    if (this.destruido || this.sesion().session_id !== sesion.session_id) return;
+    this.presentar(actual, fecha);
+    if (guardada && !this.sinConexion()) this.releer = true;
   }
 
   private presentar(estado: EstadoDeliveryLocal, fecha: string): void {
@@ -336,11 +362,29 @@ export class DeliveryBoard {
     void this.encolar({ tipo: 'restaurar_ubicacion', ubicacion_id: ubicacion.id, fecha: this.fecha() });
   }
 
-  async usarUltimaVez(): Promise<void> {
-    if (this.procesandoPago()) return;
-    const ordenes = this.tarjetasUltimaVez();
-    if (ordenes.length && await this.encolar({ tipo: 'ultima_vez', fecha: this.fecha(), ordenes })) {
-      this.confirmacion.set('Se reacomodaron las fichas con ubicación conocida.');
+  async cambiarUltimaVez(): Promise<void> {
+    const fecha = this.fecha();
+    if (fecha !== this.fechaHoy() || this.ocupado() || this.procesandoPago() || this.confirmandoUltimaVez()) return;
+    const activa = !this.ultimaVezActiva();
+    const sesion = this.sesion().session_id;
+    if (!activa) {
+      this.confirmandoUltimaVez.set(true);
+      try {
+        const aceptado = await firstValueFrom(this.dialogo.confirm({
+          title: '¿Desactivar Última vez?',
+          message: 'Las fichas que se acomodaron automáticamente hoy volverán a Sin ubicación. '
+            + 'Las fichas que moviste a mano se quedan donde las pusiste.',
+          confirmText: 'Desactivar',
+          cancelText: 'Cancelar',
+        }).pipe(takeUntilDestroyed(this.destroyRef)), { defaultValue: false });
+        if (!aceptado) return;
+      } finally {
+        this.confirmandoUltimaVez.set(false);
+      }
+    }
+    if (this.destruido || this.fecha() !== fecha || this.sesion().session_id !== sesion) return;
+    if (await this.encolar({ tipo: 'preferencia_ultima_vez', fecha, activa }) && !activa) {
+      this.posicionarColumna(columna => columna.id === null);
     }
   }
 
@@ -626,6 +670,10 @@ export class DeliveryBoard {
           || datos.tableros[fecha]?.datos.cobros_pendientes?.some(item => item.orden_id === op.orden_id)
         )) throw new Error('Ya hay un cobro pendiente para este pedido.');
         datos.pendientes.push(op);
+        if (op.tipo === 'preferencia_ultima_vez' && op.activa) {
+          const ordenes = ordenesAutomaticas(datos, fecha);
+          if (ordenes.length) datos.pendientes.push({ tipo: 'ultima_vez', id: crypto.randomUUID(), fecha, ordenes });
+        }
         if (op.tipo === 'comentario' && datos.borradores[op.orden_id]?.trim() === op.texto) delete datos.borradores[op.orden_id];
       });
       this.presentar(estado, fecha);

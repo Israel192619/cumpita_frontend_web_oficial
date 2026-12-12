@@ -37,6 +37,7 @@ export interface TarjetaDelivery {
 export interface TableroDelivery {
   ubicaciones: UbicacionDelivery[];
   ubicaciones_archivadas?: UbicacionDelivery[];
+  ultima_vez_activa?: boolean;
   pedidos: TarjetaDelivery[];
   cobros_pendientes?: CobroOfflineDelivery[];
 }
@@ -70,6 +71,7 @@ export type CambioDelivery =
   | { tipo: 'renombrar'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; nombre: string; fecha?: string }
   | { tipo: 'eliminar_ubicacion'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; confirmado: boolean; fecha?: string }
   | { tipo: 'restaurar_ubicacion'; ubicacion_id: number; fecha: string }
+  | { tipo: 'preferencia_ultima_vez'; fecha: string; activa: boolean }
   | { tipo: 'ultima_vez'; ordenes: number[]; fecha: string }
   | { tipo: 'ordenar_grupo'; ordenes: number[]; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
   | { tipo: 'ordenar'; orden_id: number; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
@@ -82,6 +84,7 @@ export interface ReciboCobroOffline { cobro: CobroOfflineDelivery; saldo_pendien
 export interface ReciboDelivery {
   ubicacion?: { id: number; nombre: string };
   guardado?: boolean;
+  ordenes_reiniciadas?: number[];
   ubicaciones_aplicadas?: UbicacionesAplicadasDelivery[];
   cobro?: CobroOfflineDelivery;
   saldo_pendiente?: number | null;

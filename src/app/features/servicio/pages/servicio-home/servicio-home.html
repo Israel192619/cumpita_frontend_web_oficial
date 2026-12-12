@@ -82,7 +82,7 @@
     @if (viendoTableroDelivery()) {
       @for (sesion of [sesionDelivery]; track sesion.session_id) {
         @defer (when viendoTableroDelivery()) {
-          <app-delivery-board [sesion]="sesion" [fecha]="fechaTablero()" (cerrar)="viendoTableroDelivery.set(false)" (cobrado)="cargar(false)" />
+          <app-delivery-board [sesion]="sesion" [fecha]="fechaTablero()" [fechaHoy]="fechaHoy" (cerrar)="viendoTableroDelivery.set(false)" (cobrado)="cargar(false)" />
         } @loading {
           <p role="status">Cargando tablero…</p>
         }

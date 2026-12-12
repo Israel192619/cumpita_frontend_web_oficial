@@ -40,6 +40,14 @@ export function destinosUltimaVez(tablero: TableroDelivery, ordenes?: Set<number
 }
 
 function aplicar(tablero: TableroDelivery, fecha: string, op: OperacionDelivery, recibo?: ReciboDelivery): TableroDelivery {
+  if (op.tipo === 'preferencia_ultima_vez') {
+    if (op.bloqueado) return tablero;
+    const reiniciadas = recibo?.ordenes_reiniciadas && new Set(recibo.ordenes_reiniciadas);
+    const pedidos = op.activa || fecha !== op.fecha ? tablero.pedidos : tablero.pedidos.map(pedido =>
+      (reiniciadas ? reiniciadas.has(pedido.id) : pedido.ubicacion_id !== null && pedido.ubicacion_manual === false)
+        ? { ...pedido, ubicacion_id: null, ubicacion_manual: false } : pedido);
+    return { ...tablero, ultima_vez_activa: op.activa, pedidos };
+  }
   if ('fecha' in op && op.fecha && (op.tipo === 'ordenar' || op.tipo === 'ordenar_grupo' || op.tipo === 'ultima_vez'
     ? fecha !== op.fecha : fecha < op.fecha)) return tablero;
   if (op.tipo === 'cobro_offline') {
@@ -93,7 +101,7 @@ function aplicar(tablero: TableroDelivery, fecha: string, op: OperacionDelivery,
     };
   }
   if (op.tipo === 'ultima_vez') {
-    if (op.bloqueado) return tablero;
+    if (op.bloqueado || tablero.ultima_vez_activa === false) return tablero;
     const destinos = recibo?.ubicaciones_aplicadas ?? destinosUltimaVez(tablero, new Set(op.ordenes));
     const porId = new Map(tablero.pedidos.map(item => [item.id, item]));
     const movidas = new Set(destinos.flatMap(destino => destino.ordenes));
@@ -133,6 +141,14 @@ export function proyectarDelivery(estado: EstadoDeliveryLocal, fecha: string): T
   return tablero ? estado.pendientes.reduce((datos, op) => aplicar(datos, fecha, op), tablero) : null;
 }
 
+export function ordenesAutomaticas(estado: EstadoDeliveryLocal, fecha: string): number[] {
+  const tablero = proyectarDelivery(estado, fecha);
+  if (!tablero || tablero.ultima_vez_activa === false) return [];
+  const bloqueadas = new Set(estado.pendientes.flatMap(op =>
+    op.tipo === 'ultima_vez' && op.bloqueado && op.fecha === fecha ? op.ordenes : []));
+  return destinosUltimaVez(tablero).flatMap(grupo => grupo.ordenes.filter(id => !bloqueadas.has(id)));
+}
+
 export function confirmarDelivery(estado: EstadoDeliveryLocal, op: OperacionDelivery, recibo: ReciboDelivery): void {
   if (!estado.pendientes.some(item => item.id === op.id)) return;
   for (const [fecha, entrada] of Object.entries(estado.tableros)) {
@@ -153,7 +169,9 @@ export function siguienteOperacion(estado: EstadoDeliveryLocal): OperacionDelive
   const ordenes = new Set<number>();
   const ubicaciones = new Set<number>();
   for (const op of estado.pendientes) {
-    if (op.tipo === 'ubicacion') {
+    if (op.tipo === 'preferencia_ultima_vez') {
+      if (!op.bloqueado) return op;
+    } else if (op.tipo === 'ubicacion') {
       if (!op.bloqueado) return op;
     } else if (op.tipo === 'renombrar' || op.tipo === 'eliminar_ubicacion' || op.tipo === 'restaurar_ubicacion') {
       if (typeof op.ubicacion_id === 'number') {
