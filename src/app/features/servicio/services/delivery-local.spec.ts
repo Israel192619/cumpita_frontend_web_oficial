@@ -181,4 +181,30 @@ describe('Cola local de delivery', () => {
     expect(ordenesAutomaticas(datos, fecha)).toEqual([3]);
   });
 
+  it('restaura la referencia de un recorrido guardado sin conexión y conserva las otras fechas', () => {
+    const ayer = '2026-12-09';
+    const manana = '2026-12-11';
+    const crear: OperacionDelivery = { id: 'provisional', tipo: 'ubicacion', fecha: ayer, nombre: 'Centro' };
+    const puntos = [{ latitud: -17.39, longitud: -66.15 }, { latitud: -17.4, longitud: -66.16 }];
+    const recorrer: OperacionDelivery = {
+      id: 'trayecto', tipo: 'recorrido_ubicacion', fecha, ubicacion_id: crear.id, puntos,
+    };
+    const datos = estado([crear, recorrer]);
+    datos.tableros[ayer] = { actualizado: 1, datos: structuredClone(datos.tableros[fecha].datos) };
+    datos.tableros[manana] = { actualizado: 1, datos: structuredClone(datos.tableros[fecha].datos) };
+    expect(proyectarDelivery(datos, fecha)?.ubicaciones[0].recorrido?.puntos).toEqual(puntos);
+    expect(proyectarDelivery(datos, ayer)?.ubicaciones[0].recorrido).toBeUndefined();
+
+    confirmarDelivery(datos, crear, { ubicacion: { id: 22, nombre: 'Centro' } });
+    const cambio = siguienteOperacion(datos)!;
+    expect(cambio).toEqual({ ...recorrer, ubicacion_id: 22 });
+
+    const trazadoPosterior = { fecha: manana, puntos: [...puntos].reverse() };
+    datos.tableros[manana].datos.ubicaciones = [{ id: 22, nombre: 'Centro', recorrido: trazadoPosterior }];
+    confirmarDelivery(datos, cambio, { guardado: true });
+    expect(proyectarDelivery(datos, fecha)?.ubicaciones[0].recorrido?.puntos).toEqual(puntos);
+    expect(proyectarDelivery(datos, manana)?.ubicaciones[0].recorrido).toEqual(trazadoPosterior);
+    expect(datos.pendientes).toEqual([]);
+  });
+
 });

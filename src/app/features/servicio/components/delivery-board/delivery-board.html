@@ -27,6 +27,9 @@
 
   @if (tablero(); as datos) {
     <div class="location-tools">
+      <button type="button" (click)="mapa.set({ tipo: 'general' })" [disabled]="ocupado() || procesandoPago()">
+        <app-icon name="map-pin" [size]="15" aria-hidden="true" /> Mapa general
+      </button>
       @if (fecha() === fechaHoy()) {
         <button type="button" class="location-switch" role="switch" [attr.aria-checked]="ultimaVezActiva()"
           [disabled]="ocupado() || procesandoPago() || confirmandoUltimaVez()" (click)="cambiarUltimaVez()">
@@ -165,6 +168,13 @@
               <span class="column-count">{{ columna.tarjetas.length }}</span>
             </div>
           </div>
+          @if (columna.id !== null) {
+            <button type="button" class="column-route" (click)="editarRecorrido(columna)" [disabled]="ocupado() || procesandoPago()"
+              [attr.aria-label]="(columna.recorrido?.puntos?.length ? 'Ver recorrido de ' : 'Marcar recorrido en mapa de ') + columna.nombre">
+              <app-icon name="map-pin" [size]="14" aria-hidden="true" />
+              {{ columna.recorrido?.puntos?.length ? 'Ver recorrido' : 'Marcar recorrido en mapa' }}
+            </button>
+          }
           @for (tarjeta of columna.tarjetas; track tarjeta.id) {
             <article class="delivery-card" [attr.data-orden]="tarjeta.id"
               [class.unplaced-card]="tarjeta.ubicacion_id === null && (!tarjeta.ultima_ubicacion || tarjeta.ultima_ubicacion.archivada)"
@@ -278,6 +288,40 @@
     <p role="status">Cargando pedidos…</p>
   }
 </section>
+
+@if (mapa(); as vista) {
+  <app-modal [open]="true" [title]="vista.tipo === 'general' ? 'Mapa general de Delivery' : 'Recorrido · ' + vista.ubicacion.nombre"
+    size="large" [busy]="ocupado()" [closeOnOverlay]="vista.tipo === 'general'" (closed)="cerrarMapa()"
+    cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    @if (vista.tipo === 'general' && !recorridosVisibles().length) {
+      <p class="route-empty">Todavía no hay recorridos guardados. Puedes marcar uno desde cualquier ubicación.</p>
+    } @else {
+      @defer {
+        <app-delivery-route-map [ubicaciones]="recorridosVisibles()"
+          [puntos]="vista.tipo === 'recorrido' ? borradorRecorrido() : null"
+          (puntosChange)="borradorRecorrido.set($event)" />
+      } @placeholder {
+        <p role="status">Cargando mapa…</p>
+      } @error {
+        <p role="alert">No se pudo abrir el mapa. Cierra esta ventana e intenta de nuevo.</p>
+      }
+    }
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    @if (vista.tipo === 'recorrido' && borradorRecorrido().length === 1) {
+      <p class="route-empty">Marca al menos dos puntos para guardar.</p>
+    }
+    <div modal-actions class="route-actions">
+      @if (vista.tipo === 'recorrido') {
+        @if (borradorRecorrido().length > 0) {
+          <button type="button" (click)="borradorRecorrido.set([])" [disabled]="ocupado()">Limpiar recorrido</button>
+        }
+        <button type="button" class="save-route" (click)="guardarRecorrido()"
+          [disabled]="ocupado() || !recorridoEditado() || borradorRecorrido().length === 1">Guardar recorrido</button>
+      }
+      <button type="button" (click)="cerrarMapa()" [disabled]="ocupado()">Cerrar</button>
+    </div>
+  </app-modal>
+}
 
 @if (tarjetaProductos(); as tarjeta) {
   <app-modal [open]="true" [title]="'Productos · #' + tarjeta.numero_orden" size="small"

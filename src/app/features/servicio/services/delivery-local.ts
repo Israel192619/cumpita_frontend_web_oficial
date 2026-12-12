@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, Observable, timeout } from 'rxjs';
 import { ServicioService } from './servicio-service';
-import type { CobroOfflineDelivery, OperacionDelivery, ReciboDelivery, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionesAplicadasDelivery } from './servicio-service';
+import type { CobroOfflineDelivery, OperacionDelivery, ReciboDelivery, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery, UbicacionesAplicadasDelivery } from './servicio-service';
 
 export interface EstadoDeliveryLocal {
   tableros: Record<string, { datos: TableroDelivery; actualizado: number }>;
@@ -65,6 +65,16 @@ function aplicar(tablero: TableroDelivery, fecha: string, op: OperacionDelivery,
     const nueva = recibo?.ubicacion ?? { id: op.id, nombre: op.nombre };
     return tablero.ubicaciones.some(item => item.id === nueva.id)
       ? tablero : { ...tablero, ubicaciones: [...tablero.ubicaciones, nueva] };
+  }
+  if (op.tipo === 'recorrido_ubicacion') {
+    if (op.bloqueado) return tablero;
+    const actualizar = (ubicacion: UbicacionDelivery): UbicacionDelivery =>
+      ubicacion.id === op.ubicacion_id && (!ubicacion.recorrido || ubicacion.recorrido.fecha <= op.fecha)
+        ? { ...ubicacion, recorrido: { fecha: op.fecha, puntos: op.puntos } } : ubicacion;
+    return {
+      ...tablero, ubicaciones: tablero.ubicaciones.map(actualizar),
+      ubicaciones_archivadas: tablero.ubicaciones_archivadas?.map(actualizar),
+    };
   }
   if (op.tipo === 'renombrar') {
     if (op.bloqueado) return tablero;
@@ -173,7 +183,7 @@ export function siguienteOperacion(estado: EstadoDeliveryLocal): OperacionDelive
       if (!op.bloqueado) return op;
     } else if (op.tipo === 'ubicacion') {
       if (!op.bloqueado) return op;
-    } else if (op.tipo === 'renombrar' || op.tipo === 'eliminar_ubicacion' || op.tipo === 'restaurar_ubicacion') {
+    } else if (op.tipo === 'renombrar' || op.tipo === 'eliminar_ubicacion' || op.tipo === 'restaurar_ubicacion' || op.tipo === 'recorrido_ubicacion') {
       if (typeof op.ubicacion_id === 'number') {
         if (!op.bloqueado && !ubicaciones.has(op.ubicacion_id)) return op;
         ubicaciones.add(op.ubicacion_id);

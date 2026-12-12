@@ -140,3 +140,9 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
 }
 .location-switch[aria-checked="true"] .location-switch-track { background: #67e8f9; box-shadow: none; }
 .location-switch[aria-checked="true"] .location-switch-track::before { inset-inline-start: 1rem; background: #123344; }
+
+.location-tools { flex-wrap: wrap; }
+.column-route { justify-content: flex-start; min-height: 38px; padding: .25rem .45rem; font-size: .78rem; color: var(--color-primary); }
+.route-empty { margin: .35rem 0; color: var(--color-text-secondary); font-size: .85rem; }
+.route-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .4rem; }
+.save-route { color: var(--color-primary); }
