@@ -74,8 +74,6 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
 .productos-delivery small { display: block; margin-top: .15rem; }
 .card-address { display: flex; align-items: start; gap: .25rem; margin: 0; color: var(--color-text-secondary); font-size: .83rem; overflow-wrap: anywhere; }
 .card-address app-icon { flex: none; }
-.return-check { display: flex; align-items: center; gap: .4rem; min-height: 40px; font-size: .83rem; cursor: pointer; }
-.return-check input { inline-size: 1.05rem; block-size: 1.05rem; margin: 0; accent-color: var(--color-primary); }
 .card-actions select { min-width: 0; flex: 1 1 6rem; min-height: 42px; padding: .42rem .3rem; font-size: .78rem; }
 .charge { flex: 1 0 auto; color: var(--color-primary); font-size: .83rem; }
 .empty-column { min-height: 2.5rem; margin: 0; padding: .65rem .25rem; color: var(--color-text-secondary); font-size: .82rem; }
@@ -162,7 +160,7 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
 .quick-note-alert { color: var(--color-danger, #d13454); font-weight: 700; }
 .quick-receipt, .quick-note { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .45rem; padding: 0 .4rem; }
 .quick-note { justify-content: space-between; font-size: .74rem; color: var(--color-text-secondary); }
-.quick-note button, .quick-receipt button { min-height: 40px; padding-inline: .25rem; border-color: transparent; background: transparent; font-size: .76rem; }
+.quick-note button, .quick-check { min-height: 40px; padding-inline: .25rem; border-color: transparent; background: transparent; font-size: .76rem; }
 .quick-check { touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
 .quick-check-icon { position: relative; display: grid; place-items: center; inline-size: 25px; block-size: 25px; }
 .quick-check-mark { display: grid; place-items: center; inline-size: 16px; block-size: 16px; border: 1px solid var(--color-text-secondary); border-radius: .25rem; }

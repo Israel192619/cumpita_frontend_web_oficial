@@ -1,6 +1,7 @@
 import { CdkDrag, CdkDragDrop, CdkDragMove, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -35,7 +36,7 @@ const DEMORA_AVISO_SYNC_MS = 900;
 
 @Component({
   selector: 'app-delivery-board',
-  imports: [CdkDrag, DeliveryDragControl, CdkDropList, CdkDropListGroup, CdkScrollable, CdkTrapFocus, Icon, Modal, CheckoutModalComponent, DeliveryRouteMap, EntregaSostenida],
+  imports: [CdkDrag, DeliveryDragControl, CdkDropList, CdkDropListGroup, CdkScrollable, CdkTrapFocus, Icon, Modal, CheckoutModalComponent, DeliveryRouteMap, EntregaSostenida, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './delivery-board.html',
   styleUrl: './delivery-board.css',
@@ -685,10 +686,9 @@ export class DeliveryBoard {
     tablero.scrollBy({ left: desplazamiento, behavior });
   }
 
-  async marcarPlatos(tarjeta: TarjetaDelivery, casilla: HTMLInputElement): Promise<void> {
-    if (!await this.encolar({ tipo: 'platos', orden_id: tarjeta.id, platos_devueltos: casilla.checked })) {
-      casilla.checked = tarjeta.platos_devueltos;
-    }
+  marcarPlatos(tarjeta: TarjetaDelivery): void {
+    if (this.procesandoPago()) return;
+    void this.encolar({ tipo: 'platos', orden_id: tarjeta.id, platos_devueltos: !tarjeta.platos_devueltos });
   }
 
   abrirProductos(id: number): void {

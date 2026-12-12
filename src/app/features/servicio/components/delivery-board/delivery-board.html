@@ -303,12 +303,7 @@
                     </form>
                   }
                   <div class="card-actions card-product-actions">
-                    <label class="return-check" deliveryDragControl>
-                      <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado() || procesandoPago()"
-                        [attr.aria-label]="'Platos devueltos, pedido ' + tarjeta.numero_orden"
-                        (change)="marcarPlatos(tarjeta, $any($event.target))">
-                      Platos devueltos
-                    </label>
+                    <ng-container [ngTemplateOutlet]="checkPlatos" [ngTemplateOutletContext]="{ $implicit: tarjeta }" />
                     <button type="button" class="ver-productos" deliveryDragControl (click)="abrirProductos(tarjeta.id)"
                       [disabled]="ocupado() || procesandoPago()">Ver productos</button>
                   </div>
@@ -402,11 +397,7 @@
           }
         </ul>
         <p class="productos-ayuda">Usa estas cantidades como referencia para recoger los platos.</p>
-        <label class="return-check" deliveryDragControl>
-          <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado()"
-            (change)="marcarPlatos(tarjeta, $any($event.target))">
-          Platos devueltos
-        </label>
+        <ng-container [ngTemplateOutlet]="checkPlatos" [ngTemplateOutletContext]="{ $implicit: tarjeta }" />
       } @else {
         <p>No hay productos registrados para este delivery.</p>
       }
@@ -482,3 +473,19 @@
     </div>
   </app-modal>
 }
+
+<ng-template #checkPlatos let-tarjeta>
+  <button type="button" role="checkbox" class="quick-check" deliveryDragControl data-entrega-sostenida
+    [disabled]="ocupado() || procesandoPago()" [attr.aria-checked]="tarjeta.platos_devueltos"
+    [attr.aria-label]="'Platos devueltos, pedido ' + tarjeta.numero_orden"
+    aria-description="Mantén pulsado para cambiar el estado"
+    [appEntregaSostenida]="tarjeta.id + ':' + tarjeta.platos_devueltos" [entregaDuracion]="400"
+    (entregaSostenida)="marcarPlatos(tarjeta)" (contextmenu)="$event.preventDefault()"
+    (click)="$event.detail === 0 && !$event.pointerType && marcarPlatos(tarjeta)">
+    <span class="quick-check-icon" aria-hidden="true">
+      <svg viewBox="0 0 28 28" class="quick-progress"><circle cx="14" cy="14" r="12" pathLength="100" /></svg>
+      <span class="quick-check-mark">{{ tarjeta.platos_devueltos ? '✓' : '' }}</span>
+    </span>
+    Platos devueltos
+  </button>
+</ng-template>
