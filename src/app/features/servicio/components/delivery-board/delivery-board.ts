@@ -6,6 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime, filter, firstValueFrom, fromEvent, interval, merge, Subscription, timeout } from 'rxjs';
+import { ConfiguracionService } from '../../../../core/services/configuracion-service';
 import { ConnectionState, connectivityFailure } from '../../../../core/services/connection-state';
 import { formatCurrency } from '../../../../core/config/currency.config';
 import { ReverbService } from '../../../../core/services/reverb-service';
@@ -17,6 +18,7 @@ import type { CartItem } from '../../../pos/services/pos-service';
 import { DeliveryLocal, EstadoDeliveryLocal, ordenesAutomaticas, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
 import { CambioDelivery, CobroOfflineDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, PuntoRecorridoDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
 
+import { MAX_PUNTOS_RECORRIDO, separarOrigen, trazarRecorrido } from '../../services/delivery-route';
 import { DeliveryRouteMap } from '../delivery-route-map/delivery-route-map';
 import { porCobrarCentavos, resumenCobroRapido } from '../../services/delivery-quick-payment';
 import { EntregaSostenida } from '../../pages/servicio-home/entrega-sostenida';
@@ -25,7 +27,7 @@ import { DeliveryDragControl } from './delivery-drag-control';
 type ColumnaDelivery = UbicacionDelivery & { tarjetas: TarjetaDelivery[] };
 type VistaMapaDelivery =
   | { tipo: 'general' }
-  | { tipo: 'recorrido'; ubicacion: UbicacionDelivery; puntosIniciales: PuntoRecorridoDelivery[] };
+  | { tipo: 'recorrido'; ubicacion: UbicacionDelivery; puntosIniciales: PuntoRecorridoDelivery[]; origen: PuntoRecorridoDelivery | null };
 
 type PuntoArrastre = { x: number; y: number };
 
@@ -126,10 +128,27 @@ export class DeliveryBoard {
     const monto = this.leerCentavos(this.montoAnotado());
     return !!nota && monto !== null && monto <= nota.saldo_centavos;
   });
+  private readonly configuracion = inject(ConfiguracionService);
+  readonly restaurante = computed(() => {
+    const guardado = this.tablero()?.origen_restaurante;
+    const punto = guardado === undefined ? this.configuracion.ubicacionRestaurante() : guardado;
+    return punto && Math.abs(punto.latitud) <= 85.051128 && Math.abs(punto.longitud) <= 180 ? punto : null;
+  });
   readonly mapa = signal<VistaMapaDelivery | null>(null);
   readonly borradorRecorrido = signal<PuntoRecorridoDelivery[]>([]);
   readonly recorridosVisibles = computed(() =>
     this.tablero()?.ubicaciones.filter(item => (item.recorrido?.puntos.length ?? 0) >= 2) ?? []);
+  readonly puntosRecorrido = computed(() => {
+    const vista = this.mapa();
+    const paradas = this.borradorRecorrido();
+    return vista?.tipo === 'recorrido' && paradas.length ? trazarRecorrido(paradas, vista.origen) : [];
+  });
+  readonly errorRecorrido = computed(() => {
+    const cantidad = this.puntosRecorrido().length;
+    if (cantidad === 1) return 'Marca al menos dos puntos para guardar.';
+    if (cantidad > MAX_PUNTOS_RECORRIDO) return 'Quita el último punto para guardar el recorrido con la salida.';
+    return '';
+  });
   readonly recorridoEditado = computed(() => {
     const vista = this.mapa();
     return vista?.tipo === 'recorrido' && JSON.stringify(vista.puntosIniciales) !== JSON.stringify(this.borradorRecorrido());
@@ -414,9 +433,9 @@ export class DeliveryBoard {
 
   editarRecorrido(ubicacion: UbicacionDelivery): void {
     if (ubicacion.id === null || this.ocupado() || this.procesandoPago()) return;
-    const puntos = ubicacion.recorrido?.puntos ?? [];
-    this.borradorRecorrido.set(puntos);
-    this.mapa.set({ tipo: 'recorrido', ubicacion, puntosIniciales: puntos });
+    const { origen, paradas } = separarOrigen(ubicacion.recorrido?.puntos ?? [], this.restaurante());
+    this.borradorRecorrido.set(paradas);
+    this.mapa.set({ tipo: 'recorrido', ubicacion, puntosIniciales: paradas, origen });
   }
 
   async cerrarMapa(): Promise<void> {
@@ -436,9 +455,9 @@ export class DeliveryBoard {
 
   async guardarRecorrido(): Promise<void> {
     const vista = this.mapa();
-    const puntos = this.borradorRecorrido();
+    const puntos = this.puntosRecorrido();
     const ubicacion = vista?.tipo === 'recorrido' ? vista.ubicacion : null;
-    if (!ubicacion || ubicacion.id === null || !this.recorridoEditado() || puntos.length === 1 || this.procesandoPago()) return;
+    if (!ubicacion || ubicacion.id === null || !this.recorridoEditado() || this.errorRecorrido() || this.procesandoPago()) return;
     const fecha = this.fecha();
     if (await this.encolar({ tipo: 'recorrido_ubicacion', fecha, ubicacion_id: ubicacion.id, puntos })
       && this.fecha() === fecha && this.mapa()?.tipo === 'recorrido') {

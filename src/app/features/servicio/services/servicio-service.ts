@@ -22,7 +22,7 @@ export interface ServicioLogrosResumen { habilitado_desde?: string; es_historial
 export interface ServicioColaFila { ficha_clave: string; orden_id: number; numero_orden: number; sufijo_ficha?: string | null; cliente?: string | null; mesa?: string | null; destino_entrega: string; mesero_id?: number | null; mesero?: string | null; preorden: boolean; espera_otra_estacion: boolean; estado: 'pendiente' | 'en_preparacion' | 'terminada'; posicion: number | null; }
 export interface ServicioColaEstacion { id: number; nombre: string; codigo: string; pendientes: ServicioColaFila[]; terminadas: ServicioColaFila[]; }
 export interface ServicioTablero { tablero_delivery_habilitado?: boolean; ayudas_pendientes?: ServicioAyuda[]; cola_estaciones?: ServicioColaEstacion[]; modo_logros_habilitado?: boolean; logros?: ServicioLogrosResumen | null; todas_fichas?: ServicioFicha[]; disponibles: ServicioFicha[]; mis_fichas: ServicioFicha[]; mis_entregadas?: ServicioFicha[]; preordenes_programadas?: ServicioFicha[]; mis_preordenes_programadas?: ServicioFicha[]; disponibilidad?: ServicioDisponibilidad; }
-export interface PuntoRecorridoDelivery { latitud: number; longitud: number; }
+export interface PuntoRecorridoDelivery { latitud: number; longitud: number; es_origen_restaurante?: true; }
 export interface UbicacionDelivery {
   id: number | string | null;
   nombre: string;
@@ -49,6 +49,7 @@ export interface TarjetaDelivery {
   comentarios?: ComentarioDelivery[]; resumen_productos?: ProductosDelivery;
 }
 export interface TableroDelivery {
+  origen_restaurante?: PuntoRecorridoDelivery | null;
   ubicaciones: UbicacionDelivery[];
   ubicaciones_archivadas?: UbicacionDelivery[];
   ultima_vez_activa?: boolean;

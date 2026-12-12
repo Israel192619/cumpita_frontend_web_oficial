@@ -49,7 +49,7 @@
 :host-context([data-theme='dark']) .ticket-time--urgent {
   color:#ffb8bc;
 }
-:host-context([data-theme='dark']) .kds-ticket--preorden .ticket-header {
+:host-context([data-theme='dark']) .kds-ticket--programada .ticket-header {
   background:#164c63;
 }
 :host-context([data-theme='dark']) .kds-filters input::placeholder {

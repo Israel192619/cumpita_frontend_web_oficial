@@ -24,3 +24,13 @@
   box-sizing: border-box; border-radius: 50%; border: 2px solid #fff;
   background: #087c88; color: #fff; font-weight: 750; box-shadow: 0 1px 3px #1118;
 }
+
+:host ::ng-deep .delivery-route-origin {
+  display: grid; place-items: center; position: relative; height: 25px;
+  border: 2px solid #fff; border-radius: .45rem; background: #9a3412; color: #fff;
+  font-weight: 750; box-shadow: 0 1px 3px #1118;
+}
+:host ::ng-deep .delivery-route-origin::after {
+  content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 5px solid transparent; border-top-color: #9a3412;
+}

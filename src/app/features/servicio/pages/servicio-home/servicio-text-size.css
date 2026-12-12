@@ -30,7 +30,7 @@
 .service-page.text-enlarged .ticket-table { font-size: calc(12px * var(--service-text-scale)) !important; line-height: 1.5; }
 .service-page.text-enlarged .ticket-number h3 { font-size: calc(24px * var(--service-title-scale)); }
 .service-page.text-enlarged .ticket-number span,
-.service-page.text-enlarged .preorder-priority { font-size: calc(8px * var(--service-text-scale)); }
+.service-page.text-enlarged .preorder-ticket-badge { font-size: calc(.68rem * var(--service-text-scale)); }
 .service-page.text-enlarged .ticket-detail-meta,
 .service-page.text-enlarged .service-category { font-size: calc(10px * var(--service-text-scale)); line-height: 1.6; }
 .service-page.text-enlarged .ticket-detail-meta { flex-wrap: wrap; }

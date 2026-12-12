@@ -10,7 +10,6 @@
 }
 .work-ticket::before { content: ''; position: absolute; z-index: 0; inset: 0 auto 62px 0; width: 68px; background: var(--ticket-accent); }
 .work-ticket > * { position: relative; z-index: 1; }
-.work-ticket--preorden { --ticket-accent: #525866; }
 .work-ticket--mesa { --ticket-accent: #ff5a1f; }
 .work-ticket--llevar { --ticket-accent: #22a06b; }
 .work-ticket--delivery { --ticket-accent: #2f80d9; }
@@ -19,7 +18,6 @@
 .ticket-number { display: grid; align-content: center; justify-items: center; align-self: stretch; min-width: 0; margin: -.8rem 0 -.75rem; background: var(--ticket-accent); color: #fff; }
 .ticket-number > span { color: rgb(255 255 255 / .88) !important; }
 .ticket-number h3 { margin: .2rem 0 0; color: #fff; font-size: 1.75rem; }
-.ticket-number .preorder-priority { max-width: 60px; font-size: .52rem; text-align: center; }
 .ticket-head-customer { display: grid; align-content: center; gap: .15rem; min-width: 0; text-align: left; }
 .ticket-head-customer strong { overflow: hidden; color: var(--color-text); font-size: clamp(1.3rem, 2vw, 1.75rem); font-weight: 950; line-height: 1.05; text-overflow: ellipsis; white-space: nowrap; }
 .ticket-head-customer small { color: var(--color-text-secondary) !important; font-size: 1rem !important; font-weight: 800 !important; }

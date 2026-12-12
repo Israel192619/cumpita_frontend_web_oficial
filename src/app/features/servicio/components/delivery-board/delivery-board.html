@@ -347,9 +347,11 @@
     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
     @if (vista.tipo === 'general' && !recorridosVisibles().length) {
       <p class="route-empty">Todavía no hay recorridos guardados. Puedes marcar uno desde cualquier ubicación.</p>
-    } @else {
+    }
+    @if (vista.tipo === 'recorrido' || recorridosVisibles().length || restaurante()) {
       @defer {
-        <app-delivery-route-map [ubicaciones]="recorridosVisibles()"
+        <app-delivery-route-map [origen]="vista.tipo === 'recorrido' ? vista.origen : restaurante()"
+          [ubicaciones]="recorridosVisibles()"
           [puntos]="vista.tipo === 'recorrido' ? borradorRecorrido() : null"
           (puntosChange)="borradorRecorrido.set($event)" />
       } @placeholder {
@@ -359,8 +361,8 @@
       }
     }
     @if (error()) { <p role="alert">{{ error() }}</p> }
-    @if (vista.tipo === 'recorrido' && borradorRecorrido().length === 1) {
-      <p class="route-empty">Marca al menos dos puntos para guardar.</p>
+    @if (errorRecorrido(); as aviso) {
+      <p class="route-empty">{{ aviso }}</p>
     }
     <div modal-actions class="route-actions">
       @if (vista.tipo === 'recorrido') {
@@ -368,7 +370,7 @@
           <button type="button" (click)="borradorRecorrido.set([])" [disabled]="ocupado()">Limpiar recorrido</button>
         }
         <button type="button" class="save-route" (click)="guardarRecorrido()"
-          [disabled]="ocupado() || !recorridoEditado() || borradorRecorrido().length === 1">Guardar recorrido</button>
+          [disabled]="ocupado() || !recorridoEditado() || !!errorRecorrido()">Guardar recorrido</button>
       }
       <button type="button" (click)="cerrarMapa()" [disabled]="ocupado()">Cerrar</button>
     </div>
