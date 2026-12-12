@@ -34,11 +34,13 @@
   position: static;
 }
 
-.service-page .work-ticket:not(.delivered-ticket) .ticket-head-actions :is(.ticket-corner-buttons, .progress) {
+.service-page .work-ticket:not(.delivered-ticket) .ticket-head-actions .ticket-corner-buttons {
   position: static;
 }
 
 .service-page .work-ticket:not(.delivered-ticket) .ticket-head-actions .progress {
+  position: relative;
+  inset: auto;
   height: auto;
   padding: 4px 7px;
 }
