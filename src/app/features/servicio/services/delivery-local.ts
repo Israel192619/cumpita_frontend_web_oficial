@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, Observable, timeout } from 'rxjs';
 import { ServicioService } from './servicio-service';
-import type { CobroOfflineDelivery, OperacionDelivery, ReciboDelivery, ServicioSesion, TableroDelivery } from './servicio-service';
+import type { CobroOfflineDelivery, OperacionDelivery, ReciboDelivery, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionesAplicadasDelivery } from './servicio-service';
 
 export interface EstadoDeliveryLocal {
   tableros: Record<string, { datos: TableroDelivery; actualizado: number }>;
@@ -20,7 +20,28 @@ function aplicarCobro(tablero: TableroDelivery, cobro: CobroOfflineDelivery, sal
   };
 }
 
-function aplicar(tablero: TableroDelivery, op: OperacionDelivery, recibo?: ReciboDelivery): TableroDelivery {
+export function destinosUltimaVez(tablero: TableroDelivery, ordenes?: Set<number>): UbicacionesAplicadasDelivery[] {
+  const activas = new Set(tablero.ubicaciones.map(item => item.id));
+  const grupos = new Map<number, TarjetaDelivery[]>();
+  for (const pedido of tablero.pedidos) {
+    const id = pedido.ultima_ubicacion?.id;
+    if (pedido.ubicacion_id !== null || pedido.ubicacion_manual || id === undefined || !activas.has(id)
+      || (ordenes && !ordenes.has(pedido.id))) continue;
+    const grupo = grupos.get(id) ?? [];
+    grupo.push(pedido);
+    grupos.set(id, grupo);
+  }
+  return Array.from(grupos, ([ubicacion_id, pedidos]) => ({
+    ubicacion_id,
+    ordenes: pedidos.sort((a, b) =>
+      (a.ultima_ubicacion?.posicion ?? Infinity) - (b.ultima_ubicacion?.posicion ?? Infinity) || a.id - b.id
+    ).map(pedido => pedido.id),
+  }));
+}
+
+function aplicar(tablero: TableroDelivery, fecha: string, op: OperacionDelivery, recibo?: ReciboDelivery): TableroDelivery {
+  if ('fecha' in op && op.fecha && (op.tipo === 'ordenar' || op.tipo === 'ordenar_grupo' || op.tipo === 'ultima_vez'
+    ? fecha !== op.fecha : fecha < op.fecha)) return tablero;
   if (op.tipo === 'cobro_offline') {
     const confirmado = recibo?.cobro ?? (tablero.cobros_pendientes ?? []).find(item => item.id === op.id);
     const cobro: CobroOfflineDelivery = confirmado ?? {
@@ -38,15 +59,52 @@ function aplicar(tablero: TableroDelivery, op: OperacionDelivery, recibo?: Recib
       ? tablero : { ...tablero, ubicaciones: [...tablero.ubicaciones, nueva] };
   }
   if (op.tipo === 'renombrar') {
-    return { ...tablero, ubicaciones: tablero.ubicaciones.map(item => item.id === op.ubicacion_id
-      ? { ...item, nombre: op.nombre } : item) };
-  }
-  if (op.tipo === 'eliminar_ubicacion') {
     if (op.bloqueado) return tablero;
+    return { ...tablero, ubicaciones: tablero.ubicaciones.map(item => item.id === op.ubicacion_id
+      ? { ...item, nombre: op.nombre } : item),
+    pedidos: tablero.pedidos.map(item => item.ultima_ubicacion?.id === op.ubicacion_id
+      ? { ...item, ultima_ubicacion: { ...item.ultima_ubicacion, nombre: op.nombre } } : item) };
+  }
+  if (op.tipo === 'eliminar_ubicacion' || op.tipo === 'restaurar_ubicacion') {
+    if (op.bloqueado) return tablero;
+    const archivando = op.tipo === 'eliminar_ubicacion';
+    const archivadas = tablero.ubicaciones_archivadas ?? [];
+    const origen = archivando ? tablero.ubicaciones : archivadas;
+    const ubicacion = origen.find(item => item.id === op.ubicacion_id);
+    if (!ubicacion) return tablero;
     return {
-      ubicaciones: tablero.ubicaciones.filter(item => item.id !== op.ubicacion_id),
-      pedidos: tablero.pedidos.map(item => item.ubicacion_id === op.ubicacion_id ? { ...item, ubicacion_id: null } : item),
+      ...tablero,
+      ubicaciones: archivando ? tablero.ubicaciones.filter(item => item.id !== op.ubicacion_id)
+        : [...tablero.ubicaciones, ubicacion],
+      ubicaciones_archivadas: archivando ? [...archivadas, ubicacion]
+        : archivadas.filter(item => item.id !== op.ubicacion_id),
+      pedidos: tablero.pedidos.map((item, posicion) => {
+        const referencia = item.ultima_ubicacion;
+        if (archivando && item.ubicacion_id === op.ubicacion_id) {
+          const ultima_ubicacion = typeof ubicacion.id === 'number' && item.ubicacion_manual
+            ? { id: ubicacion.id, nombre: ubicacion.nombre, posicion, archivada: true }
+            : referencia?.id === op.ubicacion_id ? { ...referencia, archivada: true } : referencia;
+          return { ...item, ubicacion_id: null, ubicacion_manual: false, ultima_ubicacion };
+        }
+        return referencia?.id === op.ubicacion_id
+          ? { ...item, ultima_ubicacion: { ...referencia, archivada: archivando } }
+          : item;
+      }),
     };
+  }
+  if (op.tipo === 'ultima_vez') {
+    if (op.bloqueado) return tablero;
+    const destinos = recibo?.ubicaciones_aplicadas ?? destinosUltimaVez(tablero, new Set(op.ordenes));
+    const porId = new Map(tablero.pedidos.map(item => [item.id, item]));
+    const movidas = new Set(destinos.flatMap(destino => destino.ordenes));
+    const pedidos = tablero.pedidos.filter(item => !movidas.has(item.id));
+    for (const destino of destinos) {
+      for (const id of destino.ordenes) {
+        const item = porId.get(id);
+        if (item) pedidos.push({ ...item, ubicacion_id: destino.ubicacion_id, ubicacion_manual: false });
+      }
+    }
+    return { ...tablero, pedidos };
   }
   if (op.tipo === 'ordenar' || op.tipo === 'ordenar_grupo') {
     const ids = op.tipo === 'ordenar_grupo' ? op.ordenes : [op.orden_id];
@@ -57,12 +115,12 @@ function aplicar(tablero: TableroDelivery, op: OperacionDelivery, recibo?: Recib
     const pedidos = tablero.pedidos.filter(item => !movidas.has(item.id));
     const indice = pedidos.findIndex(item => item.id === op.antes_de && item.ubicacion_id === op.ubicacion_id);
     pedidos.splice(indice === -1 ? pedidos.length : indice, 0,
-      ...tarjetas.map(item => ({ ...item, ubicacion_id: op.ubicacion_id })));
+      ...tarjetas.map(item => ({ ...item, ubicacion_id: op.ubicacion_id, ubicacion_manual: true })));
     return { ...tablero, pedidos };
   }
   return { ...tablero, pedidos: tablero.pedidos.map(pedido => {
     if (pedido.id !== op.orden_id) return pedido;
-    if (op.tipo === 'mover') return { ...pedido, ubicacion_id: op.ubicacion_id };
+    if (op.tipo === 'mover') return { ...pedido, ubicacion_id: op.ubicacion_id, ubicacion_manual: true };
     if (op.tipo === 'platos') return { ...pedido, platos_devueltos: op.platos_devueltos };
     const comentarios = pedido.comentarios ?? [];
     if (comentarios.some(nota => nota.id === op.id)) return pedido;
@@ -72,13 +130,15 @@ function aplicar(tablero: TableroDelivery, op: OperacionDelivery, recibo?: Recib
 
 export function proyectarDelivery(estado: EstadoDeliveryLocal, fecha: string): TableroDelivery | null {
   const tablero = estado.tableros[fecha]?.datos;
-  return tablero ? estado.pendientes.reduce((datos, op) => aplicar(datos, op), tablero) : null;
+  return tablero ? estado.pendientes.reduce((datos, op) => aplicar(datos, fecha, op), tablero) : null;
 }
 
 export function confirmarDelivery(estado: EstadoDeliveryLocal, op: OperacionDelivery, recibo: ReciboDelivery): void {
   if (!estado.pendientes.some(item => item.id === op.id)) return;
-  for (const entrada of Object.values(estado.tableros)) {
-    entrada.datos = aplicar(entrada.datos, op, recibo);
+  for (const [fecha, entrada] of Object.entries(estado.tableros)) {
+    const datos = aplicar(entrada.datos, fecha, op, recibo);
+    if (datos === entrada.datos) continue;
+    entrada.datos = datos;
     entrada.actualizado = Date.now();
   }
   estado.pendientes = estado.pendientes.filter(item => item.id !== op.id);
@@ -95,13 +155,13 @@ export function siguienteOperacion(estado: EstadoDeliveryLocal): OperacionDelive
   for (const op of estado.pendientes) {
     if (op.tipo === 'ubicacion') {
       if (!op.bloqueado) return op;
-    } else if (op.tipo === 'renombrar' || op.tipo === 'eliminar_ubicacion') {
+    } else if (op.tipo === 'renombrar' || op.tipo === 'eliminar_ubicacion' || op.tipo === 'restaurar_ubicacion') {
       if (typeof op.ubicacion_id === 'number') {
         if (!op.bloqueado && !ubicaciones.has(op.ubicacion_id)) return op;
         ubicaciones.add(op.ubicacion_id);
       }
     } else {
-      const ids = op.tipo === 'ordenar_grupo' ? op.ordenes : [op.orden_id];
+      const ids = 'ordenes' in op ? op.ordenes : [op.orden_id];
       const esperaUbicacion = 'ubicacion_id' in op && typeof op.ubicacion_id === 'string';
       const esperaTarjeta = 'antes_de' in op && op.antes_de !== null && ordenes.has(op.antes_de);
       if (!op.bloqueado && !ids.some(id => ordenes.has(id)) && !esperaUbicacion && !esperaTarjeta) return op;

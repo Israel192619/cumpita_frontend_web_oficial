@@ -13,7 +13,7 @@ import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog
 import { Modal } from '../../../../shared/components/modal/modal';
 import { CheckoutModalComponent, PaymentMethodType, SplitPaymentInput } from '../../../pos/components/checkout-modal/checkout-modal';
 import type { CartItem } from '../../../pos/services/pos-service';
-import { DeliveryLocal, EstadoDeliveryLocal, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
+import { DeliveryLocal, EstadoDeliveryLocal, destinosUltimaVez, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
 import { CambioDelivery, CobroOfflineDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
 
 import { DeliveryDragControl } from './delivery-drag-control';
@@ -94,6 +94,11 @@ export class DeliveryBoard {
   readonly fichasSeleccionadas = computed(() => this.columnas().flatMap(columna =>
     columna.tarjetas.filter(tarjeta => this.seleccionadas().has(tarjeta.id))));
   readonly mostrandoFormulario = signal(false);
+  readonly mostrandoArchivadas = signal(false);
+  readonly tarjetasUltimaVez = computed(() => {
+    const tablero = this.tablero();
+    return tablero ? destinosUltimaVez(tablero).flatMap(grupo => grupo.ordenes) : [];
+  });
   readonly nuevoNombre = signal('');
   readonly editandoUbicacion = signal<NonNullable<UbicacionDelivery['id']> | null>(null);
   readonly nombreEditado = signal('');
@@ -257,7 +262,7 @@ export class DeliveryBoard {
       this.error.set('Ya existe una ubicación con ese nombre.');
       return;
     }
-    if (await this.encolar({ tipo: 'ubicacion', nombre })) {
+    if (await this.encolar({ tipo: 'ubicacion', nombre, fecha: this.fecha() })) {
       this.nuevoNombre.set('');
       this.mostrandoFormulario.set(false);
       this.posicionarColumna(columna => columna.nombre === nombre);
@@ -287,7 +292,7 @@ export class DeliveryBoard {
       this.error.set('Ya existe una ubicación con ese nombre.');
       return;
     }
-    if (nombre === ubicacion.nombre || await this.encolar({ tipo: 'renombrar', ubicacion_id: ubicacion.id, nombre })) {
+    if (nombre === ubicacion.nombre || await this.encolar({ tipo: 'renombrar', ubicacion_id: ubicacion.id, nombre, fecha: this.fecha() })) {
       this.editandoUbicacion.set(null);
     }
   }
@@ -296,12 +301,13 @@ export class DeliveryBoard {
     if (columna.id === null || this.ocupado() || this.procesandoPago()) return;
     const pendiente = this.bloqueadosSync().find(item => item.tipo === 'eliminar_ubicacion'
       && item.ubicacion_id === columna.id && item.requiereConfirmacion);
-    const requiereConfirmacion = columna.tarjetas.length > 0 || (columna.tarjetas_fuera_fecha ?? 0) > 0 || !!pendiente;
+    const fecha = this.fecha();
+    const requiereConfirmacion = columna.tarjetas.length > 0 || !!pendiente;
     if (requiereConfirmacion) {
       const aceptado = await firstValueFrom(this.dialogo.confirm({
-        title: 'Eliminar ' + columna.nombre,
-        message: 'Todas las fichas de esta ubicación volverán a Sin ubicación. ¿Deseas eliminarla?',
-        confirmText: 'Eliminar ubicación',
+        title: 'Archivar ' + columna.nombre,
+        message: 'Las fichas de este día volverán a Sin ubicación. ¿Deseas archivar la ubicación?',
+        confirmText: 'Archivar ubicación',
         confirmColor: 'danger',
       }).pipe(takeUntilDestroyed(this.destroyRef)), { defaultValue: false });
       if (!aceptado) {
@@ -318,9 +324,23 @@ export class DeliveryBoard {
         return;
       }
     }
-    if (await this.encolar({ tipo: 'eliminar_ubicacion', ubicacion_id: columna.id, confirmado: requiereConfirmacion })
+    if (fecha !== this.fecha()) return;
+    if (await this.encolar({ tipo: 'eliminar_ubicacion', ubicacion_id: columna.id, confirmado: requiereConfirmacion, fecha })
         && requiereConfirmacion) {
       this.posicionarColumna(item => item.id === null);
+    }
+  }
+
+  restaurarUbicacion(ubicacion: UbicacionDelivery): void {
+    if (typeof ubicacion.id !== 'number' || this.procesandoPago()) return;
+    void this.encolar({ tipo: 'restaurar_ubicacion', ubicacion_id: ubicacion.id, fecha: this.fecha() });
+  }
+
+  async usarUltimaVez(): Promise<void> {
+    if (this.procesandoPago()) return;
+    const ordenes = this.tarjetasUltimaVez();
+    if (ordenes.length && await this.encolar({ tipo: 'ultima_vez', fecha: this.fecha(), ordenes })) {
+      this.confirmacion.set('Se reacomodaron las fichas con ubicación conocida.');
     }
   }
 

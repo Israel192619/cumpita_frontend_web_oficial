@@ -116,4 +116,43 @@ describe('Cola local de delivery', () => {
     expect(datos.pendientes).toEqual([rechazado, posterior]);
     expect(siguienteOperacion(datos)).toBeUndefined();
   });
+  it('conserva las ubicaciones anteriores al renombrar y archivar una fecha', () => {
+    const ayer = '2026-12-09';
+    const ubicacion = { id: 9, nombre: 'Centro' };
+    const renombrar: OperacionDelivery = { id: 'a', tipo: 'renombrar', fecha, ubicacion_id: 9, nombre: 'Centro nuevo' };
+    const archivar: OperacionDelivery = { id: 'b', tipo: 'eliminar_ubicacion', fecha, ubicacion_id: 9, confirmado: true };
+    const datos = estado([renombrar, archivar]);
+    const tablero = datos.tableros[fecha].datos;
+    tablero.ubicaciones = [ubicacion];
+    tablero.pedidos[0].ubicacion_id = 9;
+    datos.tableros[ayer] = { actualizado: 1, datos: structuredClone(tablero) };
+    expect(proyectarDelivery(datos, fecha)?.ubicaciones_archivadas).toEqual([{ id: 9, nombre: 'Centro nuevo' }]);
+    confirmarDelivery(datos, renombrar, { guardado: true });
+    confirmarDelivery(datos, archivar, { guardado: true });
+    expect(proyectarDelivery(datos, ayer)?.ubicaciones).toEqual([ubicacion]);
+    expect(proyectarDelivery(datos, ayer)?.pedidos[0].ubicacion_id).toBe(9);
+    expect(proyectarDelivery(datos, fecha)?.pedidos[0].ubicacion_id).toBeNull();
+  });
+
+  it('aplica Última vez desde la cola solo al día y a los clientes elegibles', () => {
+    const op: OperacionDelivery = { id: 'ultima', tipo: 'ultima_vez', fecha, ordenes: [1, 2, 3, 4, 5] };
+    const datos = estado([op]);
+    const tablero = datos.tableros[fecha].datos;
+    tablero.ubicaciones = [{ id: 9, nombre: 'Centro' }];
+    const ficha = tablero.pedidos[0];
+    const recuerdo = { id: 9, nombre: 'Centro', posicion: 2, archivada: false };
+    tablero.pedidos = [
+      { ...ficha, ultima_ubicacion: recuerdo },
+      { ...ficha, id: 2, ultima_ubicacion: { ...recuerdo, posicion: 0 } },
+      { ...ficha, id: 3, ultima_ubicacion: recuerdo, ubicacion_id: 9, ubicacion_manual: true },
+      { ...ficha, id: 4, ultima_ubicacion: { ...recuerdo, id: 10, archivada: true } },
+      { ...ficha, id: 5 },
+    ];
+    const enCentro = () => proyectarDelivery(datos, fecha)?.pedidos.filter(item => item.ubicacion_id === 9).map(item => item.id);
+    expect(enCentro()).toEqual([3, 2, 1]);
+    confirmarDelivery(datos, op, { ubicaciones_aplicadas: [{ ubicacion_id: 9, ordenes: [2] }] });
+    expect(enCentro()).toEqual([3, 2]);
+    expect(datos.pendientes).toEqual([]);
+  });
+
 });

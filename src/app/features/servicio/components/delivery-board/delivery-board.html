@@ -25,6 +25,27 @@
     </form>
   }
 
+  @if (tablero(); as datos) {
+    <div class="location-tools">
+      <button type="button" (click)="usarUltimaVez()"
+        [disabled]="ocupado() || procesandoPago() || !tarjetasUltimaVez().length">Última vez</button>
+      @if (datos.ubicaciones_archivadas?.length) {
+        <button type="button" (click)="mostrandoArchivadas.update(valor => !valor)"
+          [attr.aria-expanded]="mostrandoArchivadas()">Archivadas</button>
+      }
+    </div>
+    @if (mostrandoArchivadas() && datos.ubicaciones_archivadas?.length) {
+      <ul class="archived-locations" aria-label="Ubicaciones archivadas">
+        @for (ubicacion of datos.ubicaciones_archivadas; track ubicacion.id) {
+          <li><span>{{ ubicacion.nombre }}</span>
+            <button type="button" [disabled]="ocupado() || procesandoPago()"
+              [attr.aria-label]="'Restaurar ' + ubicacion.nombre" (click)="restaurarUbicacion(ubicacion)">Restaurar</button>
+          </li>
+        }
+      </ul>
+    }
+  }
+
   @if (error()) { <p class="board-feedback feedback-error" role="alert">{{ error() }}</p> }
   @if (confirmacion()) { <p class="board-feedback" role="status">{{ confirmacion() }}</p> }
   @if (mostrarEstadoSync()) {
@@ -133,7 +154,7 @@
             <div class="column-actions">
               @if (columna.id !== null && editandoUbicacion() !== columna.id) {
                 <button type="button" class="remove-location" [disabled]="ocupado() || procesandoPago()"
-                  (click)="eliminarUbicacion(columna)" [attr.aria-label]="'Eliminar ubicación ' + columna.nombre">
+                  (click)="eliminarUbicacion(columna)" [attr.aria-label]="'Archivar ubicación ' + columna.nombre">
                   <app-icon name="trash" [size]="16" aria-hidden="true" />
                 </button>
               }
@@ -142,6 +163,7 @@
           </div>
           @for (tarjeta of columna.tarjetas; track tarjeta.id) {
             <article class="delivery-card" [attr.data-orden]="tarjeta.id"
+              [class.unplaced-card]="tarjeta.ubicacion_id === null && (!tarjeta.ultima_ubicacion || tarjeta.ultima_ubicacion.archivada)"
               [class.insertar-antes]="destino?.dentro && destino?.antesDe === tarjeta.id"
               [class.card-selected]="seleccionando() && seleccionadas().has(tarjeta.id)"
               cdkDrag [cdkDragData]="tarjeta" [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
@@ -160,7 +182,11 @@
                   }
                 }
                 <div class="card-summary" (click)="pulsarTarjeta(tarjeta)">
-                  <span class="card-name">{{ tarjeta.cliente || 'Cliente sin nombre' }}</span>
+                  <span class="card-name">{{ tarjeta.cliente || 'Cliente sin nombre' }}
+                    @if (tarjeta.ubicacion_id === null && tarjeta.ultima_ubicacion?.archivada) {
+                      <small class="previous-location">Antes en {{ tarjeta.ultima_ubicacion?.nombre }}</small>
+                    }
+                  </span>
                   <span class="card-status">
                     <span class="payment-label" [attr.data-pago]="tarjeta.pago">{{ etiquetasPago[tarjeta.pago] }}</span>
                     @if (tarjeta.platos_devueltos) {

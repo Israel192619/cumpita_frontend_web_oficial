@@ -23,14 +23,20 @@ export interface ServicioColaFila { ficha_clave: string; orden_id: number; numer
 export interface ServicioColaEstacion { id: number; nombre: string; codigo: string; pendientes: ServicioColaFila[]; terminadas: ServicioColaFila[]; }
 export interface ServicioTablero { tablero_delivery_habilitado?: boolean; ayudas_pendientes?: ServicioAyuda[]; cola_estaciones?: ServicioColaEstacion[]; modo_logros_habilitado?: boolean; logros?: ServicioLogrosResumen | null; todas_fichas?: ServicioFicha[]; disponibles: ServicioFicha[]; mis_fichas: ServicioFicha[]; mis_entregadas?: ServicioFicha[]; preordenes_programadas?: ServicioFicha[]; mis_preordenes_programadas?: ServicioFicha[]; disponibilidad?: ServicioDisponibilidad; }
 export interface UbicacionDelivery { id: number | string | null; nombre: string; tarjetas_fuera_fecha?: number; }
+export interface UltimaUbicacionDelivery {
+  id: number; nombre: string; posicion: number | null; archivada: boolean;
+}
+export interface UbicacionesAplicadasDelivery { ubicacion_id: number; ordenes: number[]; }
 export interface ComentarioDelivery { id: string; texto: string; }
 export interface TarjetaDelivery {
   id: number; numero_orden: number; cliente: string | null; direccion: string | null; saldo: number;
   pago: 'pagado' | 'parcial' | 'pendiente'; ubicacion_id: UbicacionDelivery['id']; platos_devueltos: boolean;
+  ubicacion_manual?: boolean; ultima_ubicacion?: UltimaUbicacionDelivery | null;
   comentarios?: ComentarioDelivery[]; resumen_productos?: ProductosDelivery;
 }
 export interface TableroDelivery {
   ubicaciones: UbicacionDelivery[];
+  ubicaciones_archivadas?: UbicacionDelivery[];
   pedidos: TarjetaDelivery[];
   cobros_pendientes?: CobroOfflineDelivery[];
 }
@@ -60,9 +66,11 @@ export interface ProductosDelivery {
   productos: { id: number; nombre: string; cantidad: number; entregadas: number }[];
 }
 export type CambioDelivery =
-  | { tipo: 'ubicacion'; nombre: string }
-  | { tipo: 'renombrar'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; nombre: string }
-  | { tipo: 'eliminar_ubicacion'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; confirmado: boolean }
+  | { tipo: 'ubicacion'; nombre: string; fecha?: string }
+  | { tipo: 'renombrar'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; nombre: string; fecha?: string }
+  | { tipo: 'eliminar_ubicacion'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; confirmado: boolean; fecha?: string }
+  | { tipo: 'restaurar_ubicacion'; ubicacion_id: number; fecha: string }
+  | { tipo: 'ultima_vez'; ordenes: number[]; fecha: string }
   | { tipo: 'ordenar_grupo'; ordenes: number[]; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
   | { tipo: 'ordenar'; orden_id: number; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
   | { tipo: 'mover'; orden_id: number; ubicacion_id: UbicacionDelivery['id'] }
@@ -74,6 +82,7 @@ export interface ReciboCobroOffline { cobro: CobroOfflineDelivery; saldo_pendien
 export interface ReciboDelivery {
   ubicacion?: { id: number; nombre: string };
   guardado?: boolean;
+  ubicaciones_aplicadas?: UbicacionesAplicadasDelivery[];
   cobro?: CobroOfflineDelivery;
   saldo_pendiente?: number | null;
 }
