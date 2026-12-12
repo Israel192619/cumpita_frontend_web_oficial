@@ -1,5 +1,8 @@
 <app-modal [open]="isOpen()" [title]="titulo() || (isRefundMode() ? 'Devolución' : 'Pago y cierre')" size="large" panelClass="checkout-modal" [busy]="isProcessing() || parteProductosAbierta() !== null" [closeOnEscape]="parteProductosAbierta() === null" [closeOnOverlay]="parteProductosAbierta() === null" [attr.inert]="parteProductosAbierta() !== null ? '' : null" [attr.aria-hidden]="parteProductosAbierta() !== null ? 'true' : null" (closed)="onCancel()">
     <div class="modal-body">
+      @if (anotacionDelivery().length) {
+        <p class="split-context">Revisa los métodos y los importes anotados antes de registrar el pago en Caja.</p>
+      }
       @if (errorPago()) { <p class="split-context split-context--notice" role="alert">{{ errorPago() }}</p> }
       @if (!efectivoHabilitado()) {
         <p class="split-context split-context--notice">La caja de delivery no está disponible. Puedes registrar el pago por QR.</p>

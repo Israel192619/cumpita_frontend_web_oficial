@@ -33,9 +33,14 @@ export interface UltimaUbicacionDelivery {
 }
 export interface UbicacionesAplicadasDelivery { ubicacion_id: number; ordenes: number[]; }
 export interface ComentarioDelivery { id: string; texto: string; }
+export interface DatosAnotacionDelivery {
+  efectivo: boolean; qr: boolean; efectivo_centavos: number | null; qr_centavos: number | null; saldo_centavos: number;
+}
+export interface AnotacionCobroDelivery extends DatosAnotacionDelivery { revision: string; }
 export interface TarjetaDelivery {
   id: number; numero_orden: number; cliente: string | null; direccion: string | null; saldo: number;
   pago: 'pagado' | 'parcial' | 'pendiente'; ubicacion_id: UbicacionDelivery['id']; platos_devueltos: boolean;
+  anotacion_cobro?: AnotacionCobroDelivery | null;
   ubicacion_manual?: boolean; ultima_ubicacion?: UltimaUbicacionDelivery | null;
   comentarios?: ComentarioDelivery[]; resumen_productos?: ProductosDelivery;
 }
@@ -83,6 +88,7 @@ export type CambioDelivery =
   | { tipo: 'ordenar'; orden_id: number; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
   | { tipo: 'mover'; orden_id: number; ubicacion_id: UbicacionDelivery['id'] }
   | { tipo: 'platos'; orden_id: number; platos_devueltos: boolean }
+  | ({ tipo: 'anotacion_cobro'; orden_id: number; revision_base: string | null } & DatosAnotacionDelivery)
   | { tipo: 'comentario'; orden_id: number; texto: string }
   | RegistroCobroOffline;
 export type OperacionDelivery = CambioDelivery & { id: string; bloqueado?: string; requiereConfirmacion?: boolean };
@@ -139,13 +145,13 @@ export class ServicioService {
   productosDelivery(id: number, token?: string) {
     return this.http.get<ProductosDelivery>(this.api + '/delivery/tarjetas/' + id + '/productos', this.opciones(token));
   }
-  cobrarDelivery(id: number, saldo: number, pago: { metodo_pago: 'efectivo' | 'qr'; monto_recibido: number }, token?: string) {
+  cobrarDelivery(id: number, saldo: number, pago: { metodo_pago: 'efectivo' | 'qr'; monto_recibido: number }, token?: string, revision_anotacion?: string) {
     return this.http.post<ResultadoCobroDelivery>(this.api + '/delivery/tarjetas/' + id + '/cobro',
-      { saldo_esperado: saldo, ...pago }, this.opciones(token));
+      { saldo_esperado: saldo, ...pago, revision_anotacion }, this.opciones(token));
   }
-  cobrarDeliveryDividido(id: number, saldo: number, pagos: { metodo_pago: 'efectivo' | 'qr'; monto_aplicado: number; monto_recibido: number }[], token?: string) {
+  cobrarDeliveryDividido(id: number, saldo: number, pagos: { metodo_pago: 'efectivo' | 'qr'; monto_aplicado: number; monto_recibido: number }[], token?: string, revision_anotacion?: string) {
     return this.http.post<ResultadoCobroDelivery>(this.api + '/delivery/tarjetas/' + id + '/cobro-dividido',
-      { saldo_esperado: saldo, pagos }, this.opciones(token));
+      { saldo_esperado: saldo, pagos, revision_anotacion }, this.opciones(token));
   }
   tomar(id: number, destino: 'mesa' | 'llevar' | 'delivery' | undefined, token?: string) { return this.http.post<{ message: string; orden_id: number; recomendacion?: string | null }>(`${this.api}/fichas/${id}/tomar`, { destino_entrega: destino }, this.opciones(token)); }
   darToqueCocina(id: number, destino: 'mesa' | 'llevar' | 'delivery', token?: string) { return this.http.post<{ message: string }>(`${this.api}/fichas/${id}/toque-cocina`, { destino_entrega: destino }, this.opciones(token)); }

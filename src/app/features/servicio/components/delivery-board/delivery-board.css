@@ -146,3 +146,22 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
 .route-empty { margin: .35rem 0; color: var(--color-text-secondary); font-size: .85rem; }
 .route-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .4rem; }
 .save-route { color: var(--color-primary); }
+
+.quick-zone-total { display: grid; gap: .18rem; padding: .28rem .45rem; font-size: .78rem; }
+.quick-zone-total strong { margin-inline-start: .2rem; font-variant-numeric: tabular-nums; }
+.qr-variance { color: var(--color-danger, #d13454); font-weight: 700; }
+.quick-receipt, .quick-note { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .45rem; padding: 0 .4rem; }
+.quick-note { justify-content: space-between; font-size: .74rem; color: var(--color-text-secondary); }
+.quick-note button, .quick-receipt button { min-height: 40px; padding-inline: .25rem; border-color: transparent; background: transparent; font-size: .76rem; }
+.quick-check { touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
+.quick-check-icon { position: relative; display: grid; place-items: center; inline-size: 25px; block-size: 25px; }
+.quick-check-mark { display: grid; place-items: center; inline-size: 16px; block-size: 16px; border: 1px solid var(--color-text-secondary); border-radius: .25rem; }
+.quick-check[aria-checked='true'] .quick-check-mark { background: #67e8f9; border-color: #67e8f9; color: #123344; }
+.quick-progress { position: absolute; inset: 0; inline-size: 100%; transform: rotate(-90deg); fill: none;
+  stroke: #67e8f9; stroke-width: 2; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; pointer-events: none; }
+.quick-check.entrega-en-curso .quick-progress { opacity: 1; filter: drop-shadow(0 0 3px #67e8f9);
+  animation: quick-receipt-hold var(--entrega-duracion) linear forwards; }
+@keyframes quick-receipt-hold { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .quick-check.entrega-en-curso .quick-progress { animation-timing-function: steps(3, jump-start); }
+}

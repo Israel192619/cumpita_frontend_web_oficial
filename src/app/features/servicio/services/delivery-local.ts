@@ -8,6 +8,7 @@ export interface EstadoDeliveryLocal {
   tableros: Record<string, { datos: TableroDelivery; actualizado: number }>;
   pendientes: OperacionDelivery[];
   borradores: Record<number, string>;
+  cobroRapido?: boolean;
 }
 
 function aplicarCobro(tablero: TableroDelivery, cobro: CobroOfflineDelivery, saldo?: number | null): TableroDelivery {
@@ -140,6 +141,12 @@ function aplicar(tablero: TableroDelivery, fecha: string, op: OperacionDelivery,
     if (pedido.id !== op.orden_id) return pedido;
     if (op.tipo === 'mover') return { ...pedido, ubicacion_id: op.ubicacion_id, ubicacion_manual: true };
     if (op.tipo === 'platos') return { ...pedido, platos_devueltos: op.platos_devueltos };
+    if (op.tipo === 'anotacion_cobro') {
+      if (op.bloqueado || (pedido.anotacion_cobro?.revision ?? null) !== op.revision_base) return pedido;
+      const { efectivo, qr, efectivo_centavos, qr_centavos, saldo_centavos } = op;
+      return { ...pedido, anotacion_cobro: efectivo || qr
+        ? { revision: op.id, efectivo, qr, efectivo_centavos, qr_centavos, saldo_centavos } : null };
+    }
     const comentarios = pedido.comentarios ?? [];
     if (comentarios.some(nota => nota.id === op.id)) return pedido;
     return { ...pedido, comentarios: [...comentarios, { id: op.id, texto: op.texto }] };

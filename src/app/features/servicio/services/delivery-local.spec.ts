@@ -1,3 +1,4 @@
+import { resumenCobroRapido } from './delivery-quick-payment';
 import { confirmarDelivery, ordenesAutomaticas, proyectarDelivery, siguienteOperacion } from './delivery-local';
 import type { EstadoDeliveryLocal } from './delivery-local';
 import type { OperacionDelivery } from './servicio-service';
@@ -205,6 +206,28 @@ describe('Cola local de delivery', () => {
     expect(proyectarDelivery(datos, fecha)?.ubicaciones[0].recorrido?.puntos).toEqual(puntos);
     expect(proyectarDelivery(datos, manana)?.ubicaciones[0].recorrido).toEqual(trazadoPosterior);
     expect(datos.pendientes).toEqual([]);
+  });
+
+  it('proyecta anotaciones sin cambiar el pago y separa el efectivo de los cobros mixtos', () => {
+    const efectivo: OperacionDelivery = { id: 'cash', tipo: 'anotacion_cobro', orden_id: 1, revision_base: null,
+      efectivo: true, qr: false, efectivo_centavos: null, qr_centavos: null, saldo_centavos: 13000 };
+    const qr: OperacionDelivery = { ...efectivo, id: 'qr', orden_id: 2, efectivo: false, qr: true, saldo_centavos: 5000 };
+    const mixto: OperacionDelivery = { ...efectivo, id: 'mixto', orden_id: 3, qr: true, saldo_centavos: 10000 };
+    const datos = estado([efectivo, qr, mixto]);
+    const tablero = datos.tableros[fecha].datos;
+    const ficha = { ...tablero.pedidos[0], saldo: 130, pago: 'pendiente' as const };
+    tablero.pedidos = [ficha, { ...ficha, id: 2, saldo: 50 }, { ...ficha, id: 3, saldo: 100 }];
+    const resumen = () => resumenCobroRapido(proyectarDelivery(datos, fecha)!.pedidos);
+    expect(resumen()).toEqual({ efectivo: 130, mixtas: 1, anotadas: 3 });
+
+    datos.pendientes.push({ ...mixto, id: 'parcial', revision_base: mixto.id, efectivo_centavos: 4000 });
+    expect(resumen().efectivo).toBe(130);
+    datos.pendientes.push({ ...mixto, id: 'ambos', revision_base: 'parcial', efectivo_centavos: 4000, qr_centavos: 6000 });
+    expect(resumen()).toEqual({ efectivo: 170, mixtas: 1, anotadas: 3 });
+
+    confirmarDelivery(datos, efectivo, { guardado: true });
+    expect(proyectarDelivery(datos, fecha)?.pedidos[0]).toMatchObject({ pago: 'pendiente', saldo: 130 });
+    expect(resumen()).toEqual({ efectivo: 170, mixtas: 1, anotadas: 3 });
   });
 
 });
