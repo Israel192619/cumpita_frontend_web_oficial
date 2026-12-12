@@ -17,7 +17,7 @@ import { DeliveryLocal, EstadoDeliveryLocal, ordenesAutomaticas, proyectarDelive
 import { CambioDelivery, CobroOfflineDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, PuntoRecorridoDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
 
 import { DeliveryRouteMap } from '../delivery-route-map/delivery-route-map';
-import { resumenCobroRapido } from '../../services/delivery-quick-payment';
+import { porCobrarCentavos, resumenCobroRapido } from '../../services/delivery-quick-payment';
 import { EntregaSostenida } from '../../pages/servicio-home/entrega-sostenida';
 import { DeliveryDragControl } from './delivery-drag-control';
 
@@ -105,6 +105,9 @@ export class DeliveryBoard {
   readonly mostrandoArchivadas = signal(false);
   readonly cobroRapido = signal(false);
   readonly resumenCobroRapido = resumenCobroRapido;
+  porCobrar(tarjeta: TarjetaDelivery): number {
+    return porCobrarCentavos(tarjeta, this.cobrosPorOrden().get(tarjeta.id)) / 100;
+  }
   readonly anotacionEditada = signal<number | null>(null);
   readonly montoAnotado = signal('');
   private readonly anotacionesPendientes = signal<ReadonlySet<number>>(new Set());

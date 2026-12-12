@@ -46,6 +46,9 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
 .payment-label[data-pago=pendiente] { color: #771d29; background: #ffd0d5; }
 .payment-label[data-pago=parcial] { color: #624500; background: #ffe49a; }
 .card-status { display: inline-flex; align-items: center; gap: .25rem; }
+.card-payment-labels { display: grid; justify-items: end; gap: .2rem; }
+.payment-received { color: #154252; background: #c6edf7; }
+.card-collect-amount { display: block; color: var(--color-text-secondary); font-size: .73rem; margin-block-start: .18rem; }
 .plate-status { width: 16px; height: 16px; fill: none; stroke: var(--color-primary); stroke-width: 1.5; }
 .comment-toggle { flex: 0 0 32px; padding: .2rem; border: 0; border-inline-start: 1px solid var(--color-border); border-radius: 0; background: transparent; color: var(--color-text-secondary); }
 .comment-toggle.has-comment, .comment-toggle[aria-expanded=true] { color: var(--color-primary); }
@@ -147,8 +150,12 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
 .route-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .4rem; }
 .save-route { color: var(--color-primary); }
 
-.quick-zone-total { display: grid; gap: .18rem; padding: .28rem .45rem; font-size: .78rem; }
-.quick-zone-total strong { margin-inline-start: .2rem; font-variant-numeric: tabular-nums; }
+.quick-zone-total {
+  display: grid; grid-template-columns: 1fr auto; gap: .2rem .6rem; margin: 0;
+  padding: .28rem .45rem; font-size: .78rem;
+}
+.quick-zone-total dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.quick-zone-total .quick-due { font-weight: 750; }
 .quick-note-alert { color: var(--color-danger, #d13454); font-weight: 700; }
 .quick-receipt, .quick-note { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .45rem; padding: 0 .4rem; }
 .quick-note { justify-content: space-between; font-size: .74rem; color: var(--color-text-secondary); }

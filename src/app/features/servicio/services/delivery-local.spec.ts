@@ -1,7 +1,7 @@
 import { resumenCobroRapido } from './delivery-quick-payment';
 import { confirmarDelivery, ordenesAutomaticas, proyectarDelivery, siguienteOperacion } from './delivery-local';
 import type { EstadoDeliveryLocal } from './delivery-local';
-import type { OperacionDelivery } from './servicio-service';
+import type { CobroOfflineDelivery, OperacionDelivery } from './servicio-service';
 
 describe('Cola local de delivery', () => {
   const fecha = '2026-12-10';
@@ -221,13 +221,27 @@ describe('Cola local de delivery', () => {
     const ficha = { ...tablero.pedidos[0], saldo: 130, pago: 'pendiente' as const };
     tablero.pedidos = [ficha, { ...ficha, id: 2, saldo: 50 }, { ...ficha, id: 3, saldo: 100 }];
     const resumen = () => resumenCobroRapido(proyectarDelivery(datos, fecha)!.pedidos);
-    expect(resumen()).toEqual({ total: 220, anotadas: 3 });
+    expect(resumen()).toEqual({ total: 220, porCobrar: 60, anotadas: 3 });
     confirmarDelivery(datos, recibido, { guardado: true });
     expect(proyectarDelivery(datos, fecha)?.pedidos[0]).toMatchObject({ pago: 'pendiente', saldo: 130 });
-    expect(resumen()).toEqual({ total: 220, anotadas: 3 });
+    expect(resumen()).toEqual({ total: 220, porCobrar: 60, anotadas: 3 });
 
     datos.pendientes.push({ ...recibido, id: 'quitar', orden_id: 2, revision_base: 'otro', recibido: false, monto_centavos: 0 });
-    expect(resumen()).toEqual({ total: 170, anotadas: 2 });
+    expect(resumen()).toEqual({ total: 170, porCobrar: 110, anotadas: 2 });
+  });
+
+  it('descuenta el cobro sin señal y evita descontar otra vez la parte registrada en Caja', () => {
+    const datos = estado([]);
+    const base = datos.tableros[fecha].datos.pedidos[0];
+    const cobro: CobroOfflineDelivery = { id: 'offline', orden_id: 3, numero_orden: 3, metodo_pago: 'efectivo',
+      monto_recibido: 20, cambio_devuelto: 2, estado: 'pendiente_sync' };
+    const resultado = resumenCobroRapido([
+      { ...base, saldo: 0 },
+      { ...base, id: 2, saldo: 15, anotacion_cobro: { revision: 'nota', saldo_centavos: 3000, monto_centavos: 2500 } },
+      { ...base, id: 3, saldo: 30 },
+    ], new Map([[3, cobro]]));
+
+    expect(resultado).toEqual({ total: 25, porCobrar: 17, anotadas: 1 });
   });
 
 });

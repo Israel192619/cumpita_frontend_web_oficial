@@ -179,13 +179,20 @@
               {{ columna.recorrido?.puntos?.length ? 'Ver recorrido' : 'Marcar recorrido en mapa' }}
             </button>
           }
-          @let cuentaCobro = resumenCobroRapido(columna.tarjetas);
-          @if (cobroRapido() || cuentaCobro.anotadas) {
-            <div class="quick-zone-total">
-              <span>Total recibido <strong>{{ moneda(cuentaCobro.total) }}</strong></span>
-            </div>
+          @let cuentaCobro = resumenCobroRapido(columna.tarjetas, cobrosPorOrden());
+          @if (cobroRapido() || cuentaCobro.anotadas || columna.tarjetas.length) {
+            <dl class="quick-zone-total" [attr.aria-label]="'Totales de ' + columna.nombre">
+              <dt>Total a cobrar</dt>
+              <dd class="quick-due">{{ moneda(cuentaCobro.porCobrar) }}</dd>
+              @if (cobroRapido() || cuentaCobro.anotadas) {
+                <dt>Total recibido</dt>
+                <dd>{{ moneda(cuentaCobro.total) }}</dd>
+              }
+            </dl>
           }
           @for (tarjeta of columna.tarjetas; track tarjeta.id) {
+            @let nota = tarjeta.anotacion_cobro;
+            @let saldoCobro = porCobrar(tarjeta);
             <article class="delivery-card" [attr.data-orden]="tarjeta.id"
               [class.unplaced-card]="tarjeta.ubicacion_id === null && (!tarjeta.ultima_ubicacion || tarjeta.ultima_ubicacion.archivada)"
               [class.insertar-antes]="destino?.dentro && destino?.antesDe === tarjeta.id"
@@ -207,12 +214,20 @@
                 }
                 <div class="card-summary" (click)="pulsarTarjeta(tarjeta)">
                   <span class="card-name">{{ tarjeta.cliente || 'Cliente sin nombre' }}
+                    @if (cobroRapido() && saldoCobro > 0) {
+                      <small class="card-collect-amount">Por cobrar {{ moneda(saldoCobro) }}</small>
+                    }
                     @if (tarjeta.ubicacion_id === null && tarjeta.ultima_ubicacion?.archivada) {
                       <small class="previous-location">Antes en {{ tarjeta.ultima_ubicacion?.nombre }}</small>
                     }
                   </span>
                   <span class="card-status">
-                    <span class="payment-label" [attr.data-pago]="tarjeta.pago">{{ etiquetasPago[tarjeta.pago] }}</span>
+                    <span class="card-payment-labels">
+                      <span class="payment-label" [attr.data-pago]="tarjeta.pago">{{ etiquetasPago[tarjeta.pago] }}</span>
+                      @if (nota) {
+                        <span class="payment-label payment-received">Recibido</span>
+                      }
+                    </span>
                     @if (tarjeta.platos_devueltos) {
                       <svg class="plate-status" viewBox="0 0 24 24" role="img" aria-label="Platos devueltos">
                         <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" />
@@ -234,7 +249,6 @@
                   <app-icon name="edit" [size]="15" />
                 </button>
               </div>
-              @let nota = tarjeta.anotacion_cobro;
               @if (cobroRapido() && (tarjeta.saldo > 0 || nota) && !cobrosPorOrden().has(tarjeta.id)) {
                 <div class="quick-receipt" deliveryDragControl>
                   <button type="button" role="checkbox" class="quick-check" data-entrega-sostenida
@@ -254,7 +268,7 @@
               }
               @if (nota) {
                 <div class="quick-note" deliveryDragControl>
-                  <span>Anotado <strong>{{ moneda(nota.monto_centavos / 100) }}</strong></span>
+                  <strong [attr.aria-label]="'Importe anotado ' + moneda(nota.monto_centavos / 100)">{{ moneda(nota.monto_centavos / 100) }}</strong>
                   @if (moneda(tarjeta.saldo) !== moneda(nota.saldo_centavos / 100)) {
                     <span class="quick-note-alert">Saldo cambió</span>
                   }
