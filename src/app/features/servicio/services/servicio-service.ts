@@ -22,15 +22,36 @@ export interface ServicioLogrosResumen { habilitado_desde?: string; es_historial
 export interface ServicioColaFila { ficha_clave: string; orden_id: number; numero_orden: number; sufijo_ficha?: string | null; cliente?: string | null; mesa?: string | null; destino_entrega: string; mesero_id?: number | null; mesero?: string | null; preorden: boolean; espera_otra_estacion: boolean; estado: 'pendiente' | 'en_preparacion' | 'terminada'; posicion: number | null; }
 export interface ServicioColaEstacion { id: number; nombre: string; codigo: string; pendientes: ServicioColaFila[]; terminadas: ServicioColaFila[]; }
 export interface ServicioTablero { tablero_delivery_habilitado?: boolean; ayudas_pendientes?: ServicioAyuda[]; cola_estaciones?: ServicioColaEstacion[]; modo_logros_habilitado?: boolean; logros?: ServicioLogrosResumen | null; todas_fichas?: ServicioFicha[]; disponibles: ServicioFicha[]; mis_fichas: ServicioFicha[]; mis_entregadas?: ServicioFicha[]; preordenes_programadas?: ServicioFicha[]; mis_preordenes_programadas?: ServicioFicha[]; disponibilidad?: ServicioDisponibilidad; }
-export interface UbicacionDelivery { id: number | string | null; nombre: string; tarjetas_fuera_fecha?: number; }
+export interface PuntoRecorridoDelivery { latitud: number; longitud: number; }
+export interface UbicacionDelivery {
+  id: number | string | null;
+  nombre: string;
+  recorrido?: { fecha: string; puntos: PuntoRecorridoDelivery[] } | null;
+}
+export interface UltimaUbicacionDelivery {
+  id: number; nombre: string; posicion: number | null; archivada: boolean;
+}
+export interface UbicacionesAplicadasDelivery {
+  ubicacion_id: number;
+  ordenes: number[];
+  orden_columna?: number[];
+}
 export interface ComentarioDelivery { id: string; texto: string; }
+export interface DatosAnotacionDelivery {
+  monto_centavos: number; saldo_centavos: number;
+}
+export interface AnotacionCobroDelivery extends DatosAnotacionDelivery { revision: string; }
 export interface TarjetaDelivery {
   id: number; numero_orden: number; cliente: string | null; direccion: string | null; saldo: number;
   pago: 'pagado' | 'parcial' | 'pendiente'; ubicacion_id: UbicacionDelivery['id']; platos_devueltos: boolean;
+  anotacion_cobro?: AnotacionCobroDelivery | null;
+  ubicacion_manual?: boolean; ultima_ubicacion?: UltimaUbicacionDelivery | null;
   comentarios?: ComentarioDelivery[]; resumen_productos?: ProductosDelivery;
 }
 export interface TableroDelivery {
   ubicaciones: UbicacionDelivery[];
+  ubicaciones_archivadas?: UbicacionDelivery[];
+  ultima_vez_activa?: boolean;
   pedidos: TarjetaDelivery[];
   cobros_pendientes?: CobroOfflineDelivery[];
 }
@@ -60,13 +81,18 @@ export interface ProductosDelivery {
   productos: { id: number; nombre: string; cantidad: number; entregadas: number }[];
 }
 export type CambioDelivery =
-  | { tipo: 'ubicacion'; nombre: string }
-  | { tipo: 'renombrar'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; nombre: string }
-  | { tipo: 'eliminar_ubicacion'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; confirmado: boolean }
+  | { tipo: 'ubicacion'; nombre: string; fecha?: string }
+  | { tipo: 'renombrar'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; nombre: string; fecha?: string }
+  | { tipo: 'eliminar_ubicacion'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; confirmado: boolean; fecha?: string }
+  | { tipo: 'recorrido_ubicacion'; ubicacion_id: NonNullable<UbicacionDelivery['id']>; fecha: string; puntos: PuntoRecorridoDelivery[] }
+  | { tipo: 'restaurar_ubicacion'; ubicacion_id: number; fecha: string }
+  | { tipo: 'preferencia_ultima_vez'; fecha: string; activa: boolean }
+  | { tipo: 'ultima_vez'; ordenes: number[]; fecha: string }
   | { tipo: 'ordenar_grupo'; ordenes: number[]; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
   | { tipo: 'ordenar'; orden_id: number; ubicacion_id: UbicacionDelivery['id']; antes_de: number | null; fecha: string }
   | { tipo: 'mover'; orden_id: number; ubicacion_id: UbicacionDelivery['id'] }
   | { tipo: 'platos'; orden_id: number; platos_devueltos: boolean }
+  | ({ tipo: 'anotacion_cobro'; orden_id: number; recibido: boolean; revision_base: string | null } & DatosAnotacionDelivery)
   | { tipo: 'comentario'; orden_id: number; texto: string }
   | RegistroCobroOffline;
 export type OperacionDelivery = CambioDelivery & { id: string; bloqueado?: string; requiereConfirmacion?: boolean };
@@ -74,6 +100,8 @@ export interface ReciboCobroOffline { cobro: CobroOfflineDelivery; saldo_pendien
 export interface ReciboDelivery {
   ubicacion?: { id: number; nombre: string };
   guardado?: boolean;
+  ordenes_reiniciadas?: number[];
+  ubicaciones_aplicadas?: UbicacionesAplicadasDelivery[];
   cobro?: CobroOfflineDelivery;
   saldo_pendiente?: number | null;
 }
@@ -121,13 +149,13 @@ export class ServicioService {
   productosDelivery(id: number, token?: string) {
     return this.http.get<ProductosDelivery>(this.api + '/delivery/tarjetas/' + id + '/productos', this.opciones(token));
   }
-  cobrarDelivery(id: number, saldo: number, pago: { metodo_pago: 'efectivo' | 'qr'; monto_recibido: number }, token?: string) {
+  cobrarDelivery(id: number, saldo: number, pago: { metodo_pago: 'efectivo' | 'qr'; monto_recibido: number }, token?: string, revision_anotacion?: string) {
     return this.http.post<ResultadoCobroDelivery>(this.api + '/delivery/tarjetas/' + id + '/cobro',
-      { saldo_esperado: saldo, ...pago }, this.opciones(token));
+      { saldo_esperado: saldo, ...pago, revision_anotacion }, this.opciones(token));
   }
-  cobrarDeliveryDividido(id: number, saldo: number, pagos: { metodo_pago: 'efectivo' | 'qr'; monto_aplicado: number; monto_recibido: number }[], token?: string) {
+  cobrarDeliveryDividido(id: number, saldo: number, pagos: { metodo_pago: 'efectivo' | 'qr'; monto_aplicado: number; monto_recibido: number }[], token?: string, revision_anotacion?: string) {
     return this.http.post<ResultadoCobroDelivery>(this.api + '/delivery/tarjetas/' + id + '/cobro-dividido',
-      { saldo_esperado: saldo, pagos }, this.opciones(token));
+      { saldo_esperado: saldo, pagos, revision_anotacion }, this.opciones(token));
   }
   tomar(id: number, destino: 'mesa' | 'llevar' | 'delivery' | undefined, token?: string) { return this.http.post<{ message: string; orden_id: number; recomendacion?: string | null }>(`${this.api}/fichas/${id}/tomar`, { destino_entrega: destino }, this.opciones(token)); }
   darToqueCocina(id: number, destino: 'mesa' | 'llevar' | 'delivery', token?: string) { return this.http.post<{ message: string }>(`${this.api}/fichas/${id}/toque-cocina`, { destino_entrega: destino }, this.opciones(token)); }

@@ -25,6 +25,38 @@
     </form>
   }
 
+  @if (tablero(); as datos) {
+    <div class="location-tools">
+      <button type="button" (click)="mapa.set({ tipo: 'general' })" [disabled]="ocupado() || procesandoPago()">
+        <app-icon name="map-pin" [size]="15" aria-hidden="true" /> Mapa general
+      </button>
+      <button type="button" class="location-switch" role="switch" [attr.aria-checked]="cobroRapido()"
+        [disabled]="ocupado() || procesandoPago()" (click)="cambiarCobroRapido()">
+        <span class="location-switch-track" aria-hidden="true"></span> Cobro rápido
+      </button>
+      @if (fecha() === fechaHoy()) {
+        <button type="button" class="location-switch" role="switch" [attr.aria-checked]="ultimaVezActiva()"
+          [disabled]="ocupado() || procesandoPago() || confirmandoUltimaVez()" (click)="cambiarUltimaVez()">
+          <span class="location-switch-track" aria-hidden="true"></span> Última vez
+        </button>
+      }
+      @if (datos.ubicaciones_archivadas?.length) {
+        <button type="button" (click)="mostrandoArchivadas.update(valor => !valor)"
+          [attr.aria-expanded]="mostrandoArchivadas()">Archivadas</button>
+      }
+    </div>
+    @if (mostrandoArchivadas() && datos.ubicaciones_archivadas?.length) {
+      <ul class="archived-locations" aria-label="Ubicaciones archivadas">
+        @for (ubicacion of datos.ubicaciones_archivadas; track ubicacion.id) {
+          <li><span>{{ ubicacion.nombre }}</span>
+            <button type="button" [disabled]="ocupado() || procesandoPago()"
+              [attr.aria-label]="'Restaurar ' + ubicacion.nombre" (click)="restaurarUbicacion(ubicacion)">Restaurar</button>
+          </li>
+        }
+      </ul>
+    }
+  }
+
   @if (error()) { <p class="board-feedback feedback-error" role="alert">{{ error() }}</p> }
   @if (confirmacion()) { <p class="board-feedback" role="status">{{ confirmacion() }}</p> }
   @if (mostrarEstadoSync()) {
@@ -133,15 +165,37 @@
             <div class="column-actions">
               @if (columna.id !== null && editandoUbicacion() !== columna.id) {
                 <button type="button" class="remove-location" [disabled]="ocupado() || procesandoPago()"
-                  (click)="eliminarUbicacion(columna)" [attr.aria-label]="'Eliminar ubicación ' + columna.nombre">
+                  (click)="eliminarUbicacion(columna)" [attr.aria-label]="'Archivar ubicación ' + columna.nombre">
                   <app-icon name="trash" [size]="16" aria-hidden="true" />
                 </button>
               }
               <span class="column-count">{{ columna.tarjetas.length }}</span>
             </div>
           </div>
+          @if (columna.id !== null) {
+            <button type="button" class="column-route" (click)="editarRecorrido(columna)" [disabled]="ocupado() || procesandoPago()"
+              [attr.aria-label]="(columna.recorrido?.puntos?.length ? 'Ver recorrido de ' : 'Marcar recorrido en mapa de ') + columna.nombre">
+              <app-icon name="map-pin" [size]="14" aria-hidden="true" />
+              {{ columna.recorrido?.puntos?.length ? 'Ver recorrido' : 'Marcar recorrido en mapa' }}
+            </button>
+          }
+          @let cuentaCobro = resumenCobroRapido(columna.tarjetas, cobrosPorOrden());
+          @if (cobroRapido() || cuentaCobro.anotadas || columna.tarjetas.length) {
+            <dl class="quick-zone-total" [attr.aria-label]="'Totales de ' + columna.nombre">
+              <dt>Total a cobrar</dt>
+              <dd class="quick-due">{{ moneda(cuentaCobro.porCobrar) }}</dd>
+              @if (cobroRapido() || cuentaCobro.anotadas) {
+                <dt>Total recibido</dt>
+                <dd>{{ moneda(cuentaCobro.total) }}</dd>
+              }
+            </dl>
+          }
           @for (tarjeta of columna.tarjetas; track tarjeta.id) {
+            @let nota = tarjeta.anotacion_cobro;
+            @let saldoCobro = porCobrar(tarjeta);
+            @let desplegada = tarjetaAbierta() === tarjeta.id;
             <article class="delivery-card" [attr.data-orden]="tarjeta.id"
+              [class.unplaced-card]="tarjeta.ubicacion_id === null && (!tarjeta.ultima_ubicacion || tarjeta.ultima_ubicacion.archivada)"
               [class.insertar-antes]="destino?.dentro && destino?.antesDe === tarjeta.id"
               [class.card-selected]="seleccionando() && seleccionadas().has(tarjeta.id)"
               cdkDrag [cdkDragData]="tarjeta" [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
@@ -159,23 +213,37 @@
                     <span class="delivery-group-count">{{ fichasSeleccionadas().length }} fichas</span>
                   }
                 }
-                <div class="card-summary" (click)="pulsarTarjeta(tarjeta)">
-                  <span class="card-name">{{ tarjeta.cliente || 'Cliente sin nombre' }}</span>
-                  <span class="card-status">
-                    <span class="payment-label" [attr.data-pago]="tarjeta.pago">{{ etiquetasPago[tarjeta.pago] }}</span>
+                <button type="button" class="card-summary" (click)="pulsarTarjeta(tarjeta)"
+                  [attr.aria-label]="'Detalles del pedido ' + tarjeta.numero_orden + ' · ' + (tarjeta.cliente || 'Cliente sin nombre')"
+                  [attr.aria-describedby]="'estado-delivery-' + tarjeta.id"
+                  [attr.aria-expanded]="seleccionando() ? null : desplegada"
+                  [attr.aria-pressed]="seleccionando() ? seleccionadas().has(tarjeta.id) : null"
+                  [attr.aria-controls]="desplegada ? 'delivery-detalle-' + tarjeta.id : null">
+                  <span class="card-name">{{ tarjeta.cliente || 'Cliente sin nombre' }}
+                    @if (saldoCobro > 0) {
+                      <small class="card-collect-amount">Por cobrar {{ moneda(saldoCobro) }}</small>
+                    }
+                  </span>
+                  <span class="card-status" [id]="'estado-delivery-' + tarjeta.id">
+                    <span class="card-payment-labels">
+                      @if (!desplegada && nota && tarjeta.pago !== 'pagado') {
+                        <span class="payment-dot" [attr.data-pago]="tarjeta.pago" role="img"
+                          [attr.aria-label]="etiquetasPago[tarjeta.pago]" [attr.title]="etiquetasPago[tarjeta.pago]"></span>
+                        <span class="payment-label payment-received">Recibido</span>
+                      } @else {
+                        <span class="payment-label" [attr.data-pago]="tarjeta.pago">{{ etiquetasPago[tarjeta.pago] }}</span>
+                        @if (desplegada && nota) {
+                          <span class="payment-label payment-received">Recibido</span>
+                        }
+                      }
+                    </span>
                     @if (tarjeta.platos_devueltos) {
                       <svg class="plate-status" viewBox="0 0 24 24" role="img" aria-label="Platos devueltos">
-                        <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" />
+                        <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="4" />
+                        <path d="M1 4v5c0 1.2.7 2 1.8 2S4.5 10.2 4.5 9V4m-1.7 0v16M22 4c-1.3 1.5-2 4-2 7h2m0-7v16" />
                       </svg>
                     }
                   </span>
-                </div>
-                <button type="button" class="card-toggle" deliveryDragControl
-                  [attr.aria-label]="'Detalles del pedido ' + tarjeta.numero_orden"
-                  [attr.aria-expanded]="tarjetaAbierta() === tarjeta.id"
-                  [attr.aria-controls]="tarjetaAbierta() === tarjeta.id ? 'delivery-detalle-' + tarjeta.id : null"
-                  (click)="tarjetaAbierta.set(tarjetaAbierta() === tarjeta.id ? null : tarjeta.id)">
-                  <app-icon [name]="tarjetaAbierta() === tarjeta.id ? 'chevron-up' : 'chevron-down'" [size]="14" aria-hidden="true" />
                 </button>
                 <button type="button" class="comment-toggle" deliveryDragControl (click)="alternarComentario(tarjeta.id)"
                   [attr.aria-label]="'Comentario del pedido ' + tarjeta.numero_orden"
@@ -184,20 +252,7 @@
                   <app-icon name="edit" [size]="15" />
                 </button>
               </div>
-              @if (comentarioAbierto() === tarjeta.id) {
-                <form class="card-detail comentario-delivery" deliveryDragControl (submit)="guardarComentario($event, tarjeta.id)">
-                  @if (tarjeta.comentarios?.length) {
-                    <ul>
-                      @for (nota of tarjeta.comentarios; track nota.id) { <li>{{ nota.texto }}</li> }
-                    </ul>
-                  }
-                  <label [for]="'comentario-delivery-' + tarjeta.id">Comentario</label>
-                  <input type="text" [id]="'comentario-delivery-' + tarjeta.id" maxlength="500" [value]="borrador()"
-                    (input)="escribirComentario(tarjeta.id, $any($event.target).value)">
-                  <button type="submit" [disabled]="ocupado() || !borrador().trim()">Guardar</button>
-                </form>
-              }
-              @if (tarjetaAbierta() === tarjeta.id) {
+              @if (desplegada) {
                 <div class="card-detail" [id]="'delivery-detalle-' + tarjeta.id">
                   <div class="card-meta">
                     <span class="order-number">#{{ tarjeta.numero_orden }}</span>
@@ -205,13 +260,50 @@
                       <p class="card-address"><app-icon name="map-pin" [size]="14" />{{ tarjeta.direccion }}</p>
                     }
                   </div>
+                  @if (tarjeta.ubicacion_id === null && tarjeta.ultima_ubicacion?.archivada) {
+                    <p class="previous-location">Antes en {{ tarjeta.ultima_ubicacion?.nombre }}</p>
+                  }
+                  @if (cobroRapido() && (tarjeta.saldo > 0 || nota) && !cobrosPorOrden().has(tarjeta.id)) {
+                    <div class="quick-receipt" deliveryDragControl>
+                      <button type="button" role="checkbox" class="quick-check" data-entrega-sostenida
+                        [attr.aria-checked]="!!nota" aria-description="Mantén pulsado para cambiar el estado"
+                        [attr.aria-label]="'Pago recibido, pedido ' + tarjeta.numero_orden"
+                        [disabled]="ocupado() || procesandoPago()"
+                        [appEntregaSostenida]="tarjeta.id + ':' + (nota?.revision ?? '')" [entregaDuracion]="400"
+                        (entregaSostenida)="marcarCobroRapido(tarjeta)" (contextmenu)="$event.preventDefault()"
+                        (click)="$event.detail === 0 && !$event.pointerType && marcarCobroRapido(tarjeta)">
+                        <span class="quick-check-icon" aria-hidden="true">
+                          <svg viewBox="0 0 28 28" class="quick-progress"><circle cx="14" cy="14" r="12" pathLength="100" /></svg>
+                          <span class="quick-check-mark">{{ nota ? '✓' : '' }}</span>
+                        </span>
+                        Pago recibido
+                      </button>
+                    </div>
+                  }
+                  @if (nota) {
+                    <div class="quick-note" deliveryDragControl>
+                      <strong [attr.aria-label]="'Importe anotado ' + moneda(nota.monto_centavos / 100)">{{ moneda(nota.monto_centavos / 100) }}</strong>
+                      @if (moneda(tarjeta.saldo) !== moneda(nota.saldo_centavos / 100)) {
+                        <span class="quick-note-alert">Saldo cambió</span>
+                      }
+                      <button type="button" [disabled]="ocupado() || procesandoPago()" (click)="editarAnotacion(tarjeta)">Editar importe</button>
+                    </div>
+                  }
+                  @if (comentarioAbierto() === tarjeta.id) {
+                    <form class="comentario-delivery" deliveryDragControl (submit)="guardarComentario($event, tarjeta.id)">
+                      @if (tarjeta.comentarios?.length) {
+                        <ul>
+                          @for (nota of tarjeta.comentarios; track nota.id) { <li>{{ nota.texto }}</li> }
+                        </ul>
+                      }
+                      <label [for]="'comentario-delivery-' + tarjeta.id">Comentario</label>
+                      <input type="text" [id]="'comentario-delivery-' + tarjeta.id" maxlength="500" [value]="borrador()"
+                        (input)="escribirComentario(tarjeta.id, $any($event.target).value)">
+                      <button type="submit" [disabled]="ocupado() || !borrador().trim()">Guardar</button>
+                    </form>
+                  }
                   <div class="card-actions card-product-actions">
-                    <label class="return-check" deliveryDragControl>
-                      <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado() || procesandoPago()"
-                        [attr.aria-label]="'Platos devueltos, pedido ' + tarjeta.numero_orden"
-                        (change)="marcarPlatos(tarjeta, $any($event.target))">
-                      Platos devueltos
-                    </label>
+                    <ng-container [ngTemplateOutlet]="checkPlatos" [ngTemplateOutletContext]="{ $implicit: tarjeta }" />
                     <button type="button" class="ver-productos" deliveryDragControl (click)="abrirProductos(tarjeta.id)"
                       [disabled]="ocupado() || procesandoPago()">Ver productos</button>
                   </div>
@@ -229,7 +321,7 @@
                       <span class="payment-pending">{{ estadosCobro[pendiente.estado] }}</span>
                     } @else if (tarjeta.saldo > 0) {
                       <button type="button" class="charge" deliveryDragControl (click)="abrirCobro(tarjeta)" [disabled]="ocupado() || procesandoPago()">
-                        {{ (sinConexion() || sinRed() ? 'Anotar cobro ' : 'Cobrar ') + moneda(tarjeta.saldo) }}
+                        {{ (nota ? 'Registrar cobro ' : sinConexion() || sinRed() ? 'Anotar cobro ' : 'Cobrar ') + moneda(nota ? nota.monto_centavos / 100 : tarjeta.saldo) }}
                       </button>
                     }
                   </div>
@@ -248,6 +340,40 @@
     <p role="status">Cargando pedidos…</p>
   }
 </section>
+
+@if (mapa(); as vista) {
+  <app-modal [open]="true" [title]="vista.tipo === 'general' ? 'Mapa general de Delivery' : 'Recorrido · ' + vista.ubicacion.nombre"
+    size="large" [busy]="ocupado()" [closeOnOverlay]="vista.tipo === 'general'" (closed)="cerrarMapa()"
+    cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    @if (vista.tipo === 'general' && !recorridosVisibles().length) {
+      <p class="route-empty">Todavía no hay recorridos guardados. Puedes marcar uno desde cualquier ubicación.</p>
+    } @else {
+      @defer {
+        <app-delivery-route-map [ubicaciones]="recorridosVisibles()"
+          [puntos]="vista.tipo === 'recorrido' ? borradorRecorrido() : null"
+          (puntosChange)="borradorRecorrido.set($event)" />
+      } @placeholder {
+        <p role="status">Cargando mapa…</p>
+      } @error {
+        <p role="alert">No se pudo abrir el mapa. Cierra esta ventana e intenta de nuevo.</p>
+      }
+    }
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    @if (vista.tipo === 'recorrido' && borradorRecorrido().length === 1) {
+      <p class="route-empty">Marca al menos dos puntos para guardar.</p>
+    }
+    <div modal-actions class="route-actions">
+      @if (vista.tipo === 'recorrido') {
+        @if (borradorRecorrido().length > 0) {
+          <button type="button" (click)="borradorRecorrido.set([])" [disabled]="ocupado()">Limpiar recorrido</button>
+        }
+        <button type="button" class="save-route" (click)="guardarRecorrido()"
+          [disabled]="ocupado() || !recorridoEditado() || borradorRecorrido().length === 1">Guardar recorrido</button>
+      }
+      <button type="button" (click)="cerrarMapa()" [disabled]="ocupado()">Cerrar</button>
+    </div>
+  </app-modal>
+}
 
 @if (tarjetaProductos(); as tarjeta) {
   <app-modal [open]="true" [title]="'Productos · #' + tarjeta.numero_orden" size="small"
@@ -271,11 +397,7 @@
           }
         </ul>
         <p class="productos-ayuda">Usa estas cantidades como referencia para recoger los platos.</p>
-        <label class="return-check" deliveryDragControl>
-          <input type="checkbox" [checked]="tarjeta.platos_devueltos" [disabled]="ocupado()"
-            (change)="marcarPlatos(tarjeta, $any($event.target))">
-          Platos devueltos
-        </label>
+        <ng-container [ngTemplateOutlet]="checkPlatos" [ngTemplateOutletContext]="{ $implicit: tarjeta }" />
       } @else {
         <p>No hay productos registrados para este delivery.</p>
       }
@@ -292,11 +414,33 @@
   </app-modal>
 }
 
+@if (tarjetaAnotacion(); as tarjeta) {
+  @if (tarjeta.anotacion_cobro; as nota) {
+    <app-modal [open]="true" [title]="'Importe recibido · #' + tarjeta.numero_orden" size="small" [busy]="ocupado()"
+      (closed)="anotacionEditada.set(null)" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+      <form id="delivery-quick-amounts" class="offline-payment-form" (submit)="$event.preventDefault(); guardarMontoAnotado()">
+        <p>Saldo al anotar {{ moneda(nota.saldo_centavos / 100) }}</p>
+        <label>Importe recibido
+          <input type="text" inputmode="decimal" [value]="montoAnotado()" (input)="montoAnotado.set($any($event.target).value)">
+        </label>
+        @if (!anotacionValida()) {
+          <small class="quick-note-alert">Ingresa un importe positivo que no supere el saldo al anotar.</small>
+        }
+        @if (error()) { <small role="alert">{{ error() }}</small> }
+      </form>
+      <div modal-actions class="pending-payment-actions">
+        <button type="button" (click)="anotacionEditada.set(null)" [disabled]="ocupado()">Cancelar</button>
+        <button type="submit" form="delivery-quick-amounts" [disabled]="ocupado() || !anotacionValida()">Guardar importe</button>
+      </div>
+    </app-modal>
+  }
+}
+
 @if (cobro(); as pago) {
   <app-checkout-modal [titulo]="'Cobrar pedido #' + pago.tarjeta.numero_orden"
     [items]="pago.items" [total]="pago.detalle.total" [remainingAmount]="pago.detalle.saldo"
     [efectivoHabilitado]="pago.detalle.efectivo_habilitado" [errorPago]="errorPago()"
-    [isOpen]="true" [isProcessing]="procesandoPago()" orderType="delivery"
+    [isOpen]="true" [isProcessing]="procesandoPago()" orderType="delivery" [anotacionDelivery]="pagoAnotado()"
     (checkoutConfirmed)="confirmarCobro($event)" (checkoutCancelled)="cobro.set(null)" />
 }
 
@@ -329,3 +473,19 @@
     </div>
   </app-modal>
 }
+
+<ng-template #checkPlatos let-tarjeta>
+  <button type="button" role="checkbox" class="quick-check" deliveryDragControl data-entrega-sostenida
+    [disabled]="ocupado() || procesandoPago()" [attr.aria-checked]="tarjeta.platos_devueltos"
+    [attr.aria-label]="'Platos devueltos, pedido ' + tarjeta.numero_orden"
+    aria-description="Mantén pulsado para cambiar el estado"
+    [appEntregaSostenida]="tarjeta.id + ':' + tarjeta.platos_devueltos" [entregaDuracion]="400"
+    (entregaSostenida)="marcarPlatos(tarjeta)" (contextmenu)="$event.preventDefault()"
+    (click)="$event.detail === 0 && !$event.pointerType && marcarPlatos(tarjeta)">
+    <span class="quick-check-icon" aria-hidden="true">
+      <svg viewBox="0 0 28 28" class="quick-progress"><circle cx="14" cy="14" r="12" pathLength="100" /></svg>
+      <span class="quick-check-mark">{{ tarjeta.platos_devueltos ? '✓' : '' }}</span>
+    </span>
+    Platos devueltos
+  </button>
+</ng-template>

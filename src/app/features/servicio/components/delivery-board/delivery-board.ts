@@ -1,6 +1,7 @@
 import { CdkDrag, CdkDragDrop, CdkDragMove, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,12 +14,19 @@ import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog
 import { Modal } from '../../../../shared/components/modal/modal';
 import { CheckoutModalComponent, PaymentMethodType, SplitPaymentInput } from '../../../pos/components/checkout-modal/checkout-modal';
 import type { CartItem } from '../../../pos/services/pos-service';
-import { DeliveryLocal, EstadoDeliveryLocal, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
-import { CambioDelivery, CobroOfflineDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
+import { DeliveryLocal, EstadoDeliveryLocal, ordenesAutomaticas, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
+import { CambioDelivery, CobroOfflineDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, PuntoRecorridoDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
 
+import { DeliveryRouteMap } from '../delivery-route-map/delivery-route-map';
+import { porCobrarCentavos, resumenCobroRapido } from '../../services/delivery-quick-payment';
+import { EntregaSostenida } from '../../pages/servicio-home/entrega-sostenida';
 import { DeliveryDragControl } from './delivery-drag-control';
 
 type ColumnaDelivery = UbicacionDelivery & { tarjetas: TarjetaDelivery[] };
+type VistaMapaDelivery =
+  | { tipo: 'general' }
+  | { tipo: 'recorrido'; ubicacion: UbicacionDelivery; puntosIniciales: PuntoRecorridoDelivery[] };
+
 type PuntoArrastre = { x: number; y: number };
 
 const DISTANCIA_SALTO_LATERAL = 44;
@@ -28,7 +36,7 @@ const DEMORA_AVISO_SYNC_MS = 900;
 
 @Component({
   selector: 'app-delivery-board',
-  imports: [CdkDrag, DeliveryDragControl, CdkDropList, CdkDropListGroup, CdkScrollable, CdkTrapFocus, Icon, Modal, CheckoutModalComponent],
+  imports: [CdkDrag, DeliveryDragControl, CdkDropList, CdkDropListGroup, CdkScrollable, CdkTrapFocus, Icon, Modal, CheckoutModalComponent, DeliveryRouteMap, EntregaSostenida, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './delivery-board.html',
   styleUrl: './delivery-board.css',
@@ -36,6 +44,7 @@ const DEMORA_AVISO_SYNC_MS = 900;
 export class DeliveryBoard {
   readonly sesion = input.required<ServicioSesion>();
   readonly fecha = input.required<string>();
+  readonly fechaHoy = input.required<string>();
   readonly cerrar = output<void>();
   readonly cobrado = output<void>();
 
@@ -94,6 +103,39 @@ export class DeliveryBoard {
   readonly fichasSeleccionadas = computed(() => this.columnas().flatMap(columna =>
     columna.tarjetas.filter(tarjeta => this.seleccionadas().has(tarjeta.id))));
   readonly mostrandoFormulario = signal(false);
+  readonly mostrandoArchivadas = signal(false);
+  readonly cobroRapido = signal(false);
+  readonly resumenCobroRapido = resumenCobroRapido;
+  porCobrar(tarjeta: TarjetaDelivery): number {
+    return porCobrarCentavos(tarjeta, this.cobrosPorOrden().get(tarjeta.id)) / 100;
+  }
+  readonly anotacionEditada = signal<number | null>(null);
+  readonly montoAnotado = signal('');
+  private readonly anotacionesPendientes = signal<ReadonlySet<number>>(new Set());
+  readonly tarjetaAnotacion = computed(() => this.tablero()?.pedidos.find(item => item.id === this.anotacionEditada()));
+  readonly pagoAnotado = computed(() => {
+    const tarjeta = this.cobro()?.tarjeta;
+    const nota = tarjeta?.anotacion_cobro;
+    return nota && tarjeta ? {
+      monto: nota.monto_centavos / 100,
+      comentarios: tarjeta.comentarios?.map(comentario => comentario.texto) ?? [],
+    } : null;
+  });
+  readonly anotacionValida = computed(() => {
+    const nota = this.tarjetaAnotacion()?.anotacion_cobro;
+    const monto = this.leerCentavos(this.montoAnotado());
+    return !!nota && monto !== null && monto <= nota.saldo_centavos;
+  });
+  readonly mapa = signal<VistaMapaDelivery | null>(null);
+  readonly borradorRecorrido = signal<PuntoRecorridoDelivery[]>([]);
+  readonly recorridosVisibles = computed(() =>
+    this.tablero()?.ubicaciones.filter(item => (item.recorrido?.puntos.length ?? 0) >= 2) ?? []);
+  readonly recorridoEditado = computed(() => {
+    const vista = this.mapa();
+    return vista?.tipo === 'recorrido' && JSON.stringify(vista.puntosIniciales) !== JSON.stringify(this.borradorRecorrido());
+  });
+  readonly ultimaVezActiva = computed(() => this.tablero()?.ultima_vez_activa !== false);
+  readonly confirmandoUltimaVez = signal(false);
   readonly nuevoNombre = signal('');
   readonly editandoUbicacion = signal<NonNullable<UbicacionDelivery['id']> | null>(null);
   readonly nombreEditado = signal('');
@@ -139,6 +181,9 @@ export class DeliveryBoard {
       this.sesion().session_id;
       untracked(() => {
         this.cerrarProductos();
+        this.mapa.set(null);
+        this.anotacionEditada.set(null);
+        this.cobroRapido.set(false);
         this.tarjetaAbierta.set(null);
         this.editandoUbicacion.set(null);
         this.cancelarSeleccion();
@@ -182,10 +227,15 @@ export class DeliveryBoard {
     const sesion = this.sesion();
     const fecha = this.fecha();
     const cuenta = sesion.user.id;
+    let estado: EstadoDeliveryLocal | undefined;
     try {
-      let estado = await this.local.leer(cuenta);
+      estado = await this.local.leer(cuenta);
       this.presentar(estado, fecha);
-      if (!navigator.onLine) { this.sinConexion.set(true); return; }
+      if (!navigator.onLine) {
+        this.sinConexion.set(true);
+        await this.acomodarAutomaticas(estado, fecha, sesion);
+        return;
+      }
 
       this.sincronizando.set(!!siguienteOperacion(estado));
       estado = await this.local.sincronizar(sesion, estado,
@@ -201,14 +251,21 @@ export class DeliveryBoard {
       this.sinConexion.set(false);
       this.falloCarga.set(false);
       this.presentar(estado, fecha);
+      await this.acomodarAutomaticas(estado, fecha, sesion);
     } catch (error) {
       if (this.destruido) return;
       if (error instanceof HttpErrorResponse && [401, 403].includes(error.status)) {
         this.cerrarProductos();
+        this.mapa.set(null);
         this.tablero.set(null);
         this.error.set('Vuelve a ingresar para sincronizar tus cambios guardados.');
       } else if (connectivityFailure(error) || (error instanceof Error && error.name === 'TimeoutError')) {
         this.sinConexion.set(true);
+        if (estado) {
+          await this.acomodarAutomaticas(estado, fecha, sesion).catch(() => {
+            if (!this.destruido) this.error.set('El celular no pudo guardar las ubicaciones automáticas.');
+          });
+        }
       } else {
         this.error.set('No se pudo actualizar el tablero de delivery. Los cambios pendientes se conservan.');
       }
@@ -218,6 +275,22 @@ export class DeliveryBoard {
       this.cicloActivo = false;
       if (this.releer && !this.destruido) { this.releer = false; this.cargar(); }
     }
+  }
+
+  private async acomodarAutomaticas(estado: EstadoDeliveryLocal, fecha: string, sesion: ServicioSesion): Promise<void> {
+    if (this.destruido || this.fecha() !== fecha || fecha !== this.fechaHoy() || this.arrastrando
+      || this.sesion().session_id !== sesion.session_id || !ordenesAutomaticas(estado, fecha).length) return;
+
+    let guardada = false;
+    const actual = await this.local.guardar(sesion.user.id, datos => {
+      const ordenes = ordenesAutomaticas(datos, fecha);
+      if (!ordenes.length) return;
+      datos.pendientes.push({ tipo: 'ultima_vez', id: crypto.randomUUID(), fecha, ordenes });
+      guardada = true;
+    });
+    if (this.destruido || this.sesion().session_id !== sesion.session_id) return;
+    this.presentar(actual, fecha);
+    if (guardada && !this.sinConexion()) this.releer = true;
   }
 
   private presentar(estado: EstadoDeliveryLocal, fecha: string): void {
@@ -231,8 +304,16 @@ export class DeliveryBoard {
         this.editandoUbicacion.set(id);
         if (id !== null) this.enfocarNombre();
       }
+      const vista = this.mapa();
+      if (vista?.tipo === 'recorrido' && typeof vista.ubicacion.id === 'string' && siguiente
+        && !siguiente.ubicaciones.some(item => item.id === vista.ubicacion.id)) {
+        const ubicacion = siguiente.ubicaciones.find(item => item.nombre === vista.ubicacion.nombre);
+        if (ubicacion) this.mapa.set({ ...vista, ubicacion });
+      }
       this.tablero.set(siguiente);
     }
+    this.cobroRapido.set(estado.cobroRapido ?? false);
+    this.anotacionesPendientes.set(new Set(estado.pendientes.flatMap(op => op.tipo === 'anotacion_cobro' ? [op.orden_id] : [])));
     this.pendientes.set(estado.pendientes.length);
     this.bloqueadosSync.set(estado.pendientes.filter(op => op.bloqueado));
     if (this.productosFicha() !== null && !this.tarjetaProductos()) this.cerrarProductos();
@@ -257,7 +338,7 @@ export class DeliveryBoard {
       this.error.set('Ya existe una ubicación con ese nombre.');
       return;
     }
-    if (await this.encolar({ tipo: 'ubicacion', nombre })) {
+    if (await this.encolar({ tipo: 'ubicacion', nombre, fecha: this.fecha() })) {
       this.nuevoNombre.set('');
       this.mostrandoFormulario.set(false);
       this.posicionarColumna(columna => columna.nombre === nombre);
@@ -287,7 +368,7 @@ export class DeliveryBoard {
       this.error.set('Ya existe una ubicación con ese nombre.');
       return;
     }
-    if (nombre === ubicacion.nombre || await this.encolar({ tipo: 'renombrar', ubicacion_id: ubicacion.id, nombre })) {
+    if (nombre === ubicacion.nombre || await this.encolar({ tipo: 'renombrar', ubicacion_id: ubicacion.id, nombre, fecha: this.fecha() })) {
       this.editandoUbicacion.set(null);
     }
   }
@@ -296,12 +377,13 @@ export class DeliveryBoard {
     if (columna.id === null || this.ocupado() || this.procesandoPago()) return;
     const pendiente = this.bloqueadosSync().find(item => item.tipo === 'eliminar_ubicacion'
       && item.ubicacion_id === columna.id && item.requiereConfirmacion);
-    const requiereConfirmacion = columna.tarjetas.length > 0 || (columna.tarjetas_fuera_fecha ?? 0) > 0 || !!pendiente;
+    const fecha = this.fecha();
+    const requiereConfirmacion = columna.tarjetas.length > 0 || !!pendiente;
     if (requiereConfirmacion) {
       const aceptado = await firstValueFrom(this.dialogo.confirm({
-        title: 'Eliminar ' + columna.nombre,
-        message: 'Todas las fichas de esta ubicación volverán a Sin ubicación. ¿Deseas eliminarla?',
-        confirmText: 'Eliminar ubicación',
+        title: 'Archivar ' + columna.nombre,
+        message: 'Las fichas de este día volverán a Sin ubicación. ¿Deseas archivar la ubicación?',
+        confirmText: 'Archivar ubicación',
         confirmColor: 'danger',
       }).pipe(takeUntilDestroyed(this.destroyRef)), { defaultValue: false });
       if (!aceptado) {
@@ -318,9 +400,76 @@ export class DeliveryBoard {
         return;
       }
     }
-    if (await this.encolar({ tipo: 'eliminar_ubicacion', ubicacion_id: columna.id, confirmado: requiereConfirmacion })
+    if (fecha !== this.fecha()) return;
+    if (await this.encolar({ tipo: 'eliminar_ubicacion', ubicacion_id: columna.id, confirmado: requiereConfirmacion, fecha })
         && requiereConfirmacion) {
       this.posicionarColumna(item => item.id === null);
+    }
+  }
+
+  restaurarUbicacion(ubicacion: UbicacionDelivery): void {
+    if (typeof ubicacion.id !== 'number' || this.procesandoPago()) return;
+    void this.encolar({ tipo: 'restaurar_ubicacion', ubicacion_id: ubicacion.id, fecha: this.fecha() });
+  }
+
+  editarRecorrido(ubicacion: UbicacionDelivery): void {
+    if (ubicacion.id === null || this.ocupado() || this.procesandoPago()) return;
+    const puntos = ubicacion.recorrido?.puntos ?? [];
+    this.borradorRecorrido.set(puntos);
+    this.mapa.set({ tipo: 'recorrido', ubicacion, puntosIniciales: puntos });
+  }
+
+  async cerrarMapa(): Promise<void> {
+    const vista = this.mapa();
+    if (!vista || this.ocupado()) return;
+    if (this.recorridoEditado()) {
+      const descartar = await firstValueFrom(this.dialogo.confirm({
+        title: '¿Cerrar sin guardar?',
+        message: 'Los cambios de este recorrido todavía no se guardaron.',
+        confirmText: 'Descartar cambios',
+        cancelText: 'Seguir editando',
+      }).pipe(takeUntilDestroyed(this.destroyRef)), { defaultValue: false });
+      if (!descartar) return;
+    }
+    if (this.mapa() === vista) this.mapa.set(null);
+  }
+
+  async guardarRecorrido(): Promise<void> {
+    const vista = this.mapa();
+    const puntos = this.borradorRecorrido();
+    const ubicacion = vista?.tipo === 'recorrido' ? vista.ubicacion : null;
+    if (!ubicacion || ubicacion.id === null || !this.recorridoEditado() || puntos.length === 1 || this.procesandoPago()) return;
+    const fecha = this.fecha();
+    if (await this.encolar({ tipo: 'recorrido_ubicacion', fecha, ubicacion_id: ubicacion.id, puntos })
+      && this.fecha() === fecha && this.mapa()?.tipo === 'recorrido') {
+      this.mapa.set(null);
+      this.confirmacion.set(puntos.length ? 'Recorrido guardado.' : 'Recorrido quitado.');
+    }
+  }
+
+  async cambiarUltimaVez(): Promise<void> {
+    const fecha = this.fecha();
+    if (fecha !== this.fechaHoy() || this.ocupado() || this.procesandoPago() || this.confirmandoUltimaVez()) return;
+    const activa = !this.ultimaVezActiva();
+    const sesion = this.sesion().session_id;
+    if (!activa) {
+      this.confirmandoUltimaVez.set(true);
+      try {
+        const aceptado = await firstValueFrom(this.dialogo.confirm({
+          title: '¿Desactivar Última vez?',
+          message: 'Las fichas que se acomodaron automáticamente hoy volverán a Sin ubicación. '
+            + 'Las fichas que moviste a mano se quedan donde las pusiste.',
+          confirmText: 'Desactivar',
+          cancelText: 'Cancelar',
+        }).pipe(takeUntilDestroyed(this.destroyRef)), { defaultValue: false });
+        if (!aceptado) return;
+      } finally {
+        this.confirmandoUltimaVez.set(false);
+      }
+    }
+    if (this.destruido || this.fecha() !== fecha || this.sesion().session_id !== sesion) return;
+    if (await this.encolar({ tipo: 'preferencia_ultima_vez', fecha, activa }) && !activa) {
+      this.posicionarColumna(columna => columna.id === null);
     }
   }
 
@@ -350,6 +499,7 @@ export class DeliveryBoard {
     if (this.seleccionando()) {
       this.alternarSeleccion([tarjeta], !this.seleccionadas().has(tarjeta.id));
     } else {
+      this.comentarioAbierto.set(null);
       this.tarjetaAbierta.update(id => id === tarjeta.id ? null : tarjeta.id);
     }
   }
@@ -536,10 +686,9 @@ export class DeliveryBoard {
     tablero.scrollBy({ left: desplazamiento, behavior });
   }
 
-  async marcarPlatos(tarjeta: TarjetaDelivery, casilla: HTMLInputElement): Promise<void> {
-    if (!await this.encolar({ tipo: 'platos', orden_id: tarjeta.id, platos_devueltos: casilla.checked })) {
-      casilla.checked = tarjeta.platos_devueltos;
-    }
+  marcarPlatos(tarjeta: TarjetaDelivery): void {
+    if (this.procesandoPago()) return;
+    void this.encolar({ tipo: 'platos', orden_id: tarjeta.id, platos_devueltos: !tarjeta.platos_devueltos });
   }
 
   abrirProductos(id: number): void {
@@ -567,6 +716,7 @@ export class DeliveryBoard {
 
   async alternarComentario(id: number): Promise<void> {
     if (this.comentarioAbierto() === id) { this.comentarioAbierto.set(null); return; }
+    this.tarjetaAbierta.set(id);
     this.comentarioAbierto.set(id);
     this.borrador.set('');
     try {
@@ -594,6 +744,7 @@ export class DeliveryBoard {
     const fecha = this.fecha();
     try {
       const op: OperacionDelivery = { ...cambio, id: crypto.randomUUID() };
+      const vista = this.mapa();
       const estado = await this.local.guardar(this.sesion().user.id, datos => {
         if (op.tipo === 'renombrar' || op.tipo === 'eliminar_ubicacion') {
           datos.pendientes = datos.pendientes.filter(item => {
@@ -605,7 +756,27 @@ export class DeliveryBoard {
           datos.pendientes.some(item => item.tipo === 'cobro_offline' && item.orden_id === op.orden_id)
           || datos.tableros[fecha]?.datos.cobros_pendientes?.some(item => item.orden_id === op.orden_id)
         )) throw new Error('Ya hay un cobro pendiente para este pedido.');
+        if (op.tipo === 'recorrido_ubicacion') {
+          if (typeof op.ubicacion_id === 'string'
+            && !datos.pendientes.some(item => item.tipo === 'ubicacion' && item.id === op.ubicacion_id)) {
+            const ubicacion = vista?.tipo === 'recorrido'
+              ? proyectarDelivery(datos, fecha)?.ubicaciones.find(item => item.nombre === vista.ubicacion.nombre)
+              : undefined;
+            if (typeof ubicacion?.id !== 'number') throw new Error('No se pudo encontrar la ubicación del recorrido.');
+            op.ubicacion_id = ubicacion.id;
+          }
+          datos.pendientes = datos.pendientes.filter(item => !(item.tipo === 'recorrido_ubicacion' && item.bloqueado
+            && item.ubicacion_id === op.ubicacion_id && item.fecha === op.fecha));
+        }
+        if (op.tipo === 'anotacion_cobro' && datos.pendientes.some(item =>
+          item.tipo === 'anotacion_cobro' && item.bloqueado && item.orden_id === op.orden_id)) {
+          datos.pendientes = datos.pendientes.filter(item => !(item.tipo === 'anotacion_cobro' && item.orden_id === op.orden_id));
+        }
         datos.pendientes.push(op);
+        if (op.tipo === 'preferencia_ultima_vez' && op.activa) {
+          const ordenes = ordenesAutomaticas(datos, fecha);
+          if (ordenes.length) datos.pendientes.push({ tipo: 'ultima_vez', id: crypto.randomUUID(), fecha, ordenes });
+        }
         if (op.tipo === 'comentario' && datos.borradores[op.orden_id]?.trim() === op.texto) delete datos.borradores[op.orden_id];
       });
       this.presentar(estado, fecha);
@@ -620,8 +791,64 @@ export class DeliveryBoard {
     }
   }
 
+  async cambiarCobroRapido(): Promise<void> {
+    if (this.ocupado() || this.procesandoPago()) return;
+    const sesion = this.sesion();
+    const fecha = this.fecha();
+    const activo = !this.cobroRapido();
+    this.iniciarCambio();
+    try {
+      const estado = await this.local.guardar(sesion.user.id, datos => { datos.cobroRapido = activo; });
+      if (sesion.session_id === this.sesion().session_id) this.presentar(estado, fecha);
+    } catch {
+      this.error.set('El celular no pudo guardar el modo de cobro rápido.');
+    } finally {
+      this.ocupado.set(false);
+    }
+  }
+
+  marcarCobroRapido(tarjeta: TarjetaDelivery): void {
+    const anterior = tarjeta.anotacion_cobro;
+    if (!this.cobroRapido() || this.procesandoPago() || (!anterior && tarjeta.saldo <= 0)
+      || this.cobrosPorOrden().has(tarjeta.id)) return;
+    const saldo = anterior?.saldo_centavos ?? Math.round(tarjeta.saldo * 100);
+    void this.encolar({
+      tipo: 'anotacion_cobro', orden_id: tarjeta.id, revision_base: anterior?.revision ?? null,
+      recibido: !anterior, monto_centavos: anterior ? 0 : saldo, saldo_centavos: saldo,
+    });
+  }
+
+  editarAnotacion(tarjeta: TarjetaDelivery): void {
+    const nota = tarjeta.anotacion_cobro;
+    if (!nota || this.ocupado() || this.procesandoPago()) return;
+    this.montoAnotado.set(String(nota.monto_centavos / 100));
+    this.anotacionEditada.set(tarjeta.id);
+  }
+
+  async guardarMontoAnotado(): Promise<void> {
+    const tarjeta = this.tarjetaAnotacion();
+    const nota = tarjeta?.anotacion_cobro;
+    const monto = this.leerCentavos(this.montoAnotado());
+    if (!tarjeta || !nota || monto === null || monto > nota.saldo_centavos || this.procesandoPago()) return;
+    if (await this.encolar({
+      tipo: 'anotacion_cobro', orden_id: tarjeta.id, revision_base: nota.revision,
+      recibido: true, monto_centavos: monto, saldo_centavos: nota.saldo_centavos,
+    })) this.anotacionEditada.set(null);
+  }
+
+  private leerCentavos(texto: string): number | null {
+    const limpio = texto.trim().replace(',', '.');
+    if (!/^\d{1,8}(\.\d{1,2})?$/.test(limpio) || Number(limpio) <= 0) return null;
+    return Math.round(Number(limpio) * 100);
+  }
+
   abrirCobro(tarjeta: TarjetaDelivery): void {
     if (this.ocupado() || this.procesandoPago() || this.cobrosPorOrden().has(tarjeta.id)) return;
+    if (tarjeta.anotacion_cobro && (this.sinConexion() || !navigator.onLine || this.anotacionesPendientes().has(tarjeta.id))) {
+      this.error.set('El cobro anotado sigue guardado. Conéctate y espera a que se sincronice para registrarlo en Caja.');
+      this.cargar();
+      return;
+    }
     if (this.sinConexion() || !navigator.onLine) {
       this.prepararCobroOffline(tarjeta);
       return;
@@ -650,7 +877,9 @@ export class DeliveryBoard {
           if (connectivityFailure(error) || (error instanceof Error && error.name === 'TimeoutError')) {
             this.ocupado.set(false);
             this.sinConexion.set(true);
-            this.prepararCobroOffline(tarjeta);
+            if (tarjeta.anotacion_cobro) {
+              this.error.set('La anotación sigue guardada. Conéctate para registrar el cobro en Caja.');
+            } else this.prepararCobroOffline(tarjeta);
           } else {
             this.fallarCambio(error, 'No se pudo abrir el cobro.');
           }
@@ -662,7 +891,9 @@ export class DeliveryBoard {
     const cobro = this.cobro();
     if (!cobro || this.procesandoPago()) return;
     if (this.sinConexion() || !navigator.onLine) {
-      if (datos.pagosDivididos) {
+      if (cobro.tarjeta.anotacion_cobro) {
+        this.errorPago.set('La anotación sigue guardada. Conéctate para registrar el cobro en Caja.');
+      } else if (datos.pagosDivididos) {
         this.errorPago.set('El pago dividido requiere conexión. Puedes cerrar y anotar un cobro individual.');
       } else {
         this.cobro.set(null);
@@ -677,17 +908,30 @@ export class DeliveryBoard {
     }
     this.procesandoPago.set(true);
     this.errorPago.set('');
-    const token = this.sesion().token;
+    const sesion = this.sesion();
+    const token = sesion.token;
+    const revision = cobro.tarjeta.anotacion_cobro?.revision;
     const solicitud = datos.pagosDivididos
       ? this.servicio.cobrarDeliveryDividido(cobro.tarjeta.id, cobro.detalle.saldo, datos.pagosDivididos.map(pago => ({
         metodo_pago: pago.metodoPago, monto_aplicado: pago.montoAplicado, monto_recibido: pago.montoRecibido,
-      })), token)
-      : this.servicio.cobrarDelivery(cobro.tarjeta.id, cobro.detalle.saldo, { metodo_pago: datos.metodoPago, monto_recibido: monto }, token);
+      })), token, revision)
+      : this.servicio.cobrarDelivery(cobro.tarjeta.id, cobro.detalle.saldo, { metodo_pago: datos.metodoPago, monto_recibido: monto }, token, revision);
     solicitud.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: respuesta => {
         const saldo = respuesta.saldo_pendiente;
         const cambio = respuesta.cambio_devuelto ?? respuesta.pagos?.reduce((total, pago) => total + Number(pago.cambio_devuelto), 0) ?? 0;
-        this.cambiarTarjeta(cobro.tarjeta.id, { saldo, pago: saldo > 0 ? 'parcial' : 'pagado' });
+        const cambios: Partial<TarjetaDelivery> = { saldo, pago: saldo > 0 ? 'parcial' : 'pagado' };
+        if (revision) {
+          cambios.anotacion_cobro = null;
+          void this.local.guardar(sesion.user.id, estado => {
+            for (const entrada of Object.values(estado.tableros)) {
+              entrada.datos.pedidos = entrada.datos.pedidos.map(tarjeta =>
+                tarjeta.id === cobro.tarjeta.id && tarjeta.anotacion_cobro?.revision === revision
+                  ? { ...tarjeta, ...cambios } : tarjeta);
+            }
+          }).catch(() => this.cargar());
+        }
+        this.cambiarTarjeta(cobro.tarjeta.id, cambios);
         this.procesandoPago.set(false);
         this.cobro.set(null);
         this.cobrado.emit();

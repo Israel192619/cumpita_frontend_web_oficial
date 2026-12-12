@@ -1,5 +1,18 @@
 <app-modal [open]="isOpen()" [title]="titulo() || (isRefundMode() ? 'Devolución' : 'Pago y cierre')" size="large" panelClass="checkout-modal" [busy]="isProcessing() || parteProductosAbierta() !== null" [closeOnEscape]="parteProductosAbierta() === null" [closeOnOverlay]="parteProductosAbierta() === null" [attr.inert]="parteProductosAbierta() !== null ? '' : null" [attr.aria-hidden]="parteProductosAbierta() !== null ? 'true' : null" (closed)="onCancel()">
     <div class="modal-body">
+      @if (anotacionDelivery(); as anotacion) {
+        <div class="split-context">
+          <strong>Importe anotado {{ formatPrice(anotacion.monto) }}</strong>
+          @if (anotacion.comentarios.length) {
+            <details>
+              <summary>Comentarios de Delivery</summary>
+              <ul>
+                @for (comentario of anotacion.comentarios; track $index) { <li>{{ comentario }}</li> }
+              </ul>
+            </details>
+          }
+        </div>
+      }
       @if (errorPago()) { <p class="split-context split-context--notice" role="alert">{{ errorPago() }}</p> }
       @if (!efectivoHabilitado()) {
         <p class="split-context split-context--notice">La caja de delivery no está disponible. Puedes registrar el pago por QR.</p>

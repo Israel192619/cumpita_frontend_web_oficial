@@ -4,7 +4,7 @@ import { Directive, NgZone, OnDestroy, inject, input, output, signal } from '@an
   selector: '[appEntregaSostenida]',
   host: {
     '[class.entrega-en-curso]': 'activa()',
-    '[style.--entrega-duracion]': 'duracion + "ms"',
+    '[style.--entrega-duracion]': 'duracion() + "ms"',
     '(pointerdown)': 'iniciarPuntero($event)',
     '(pointerup)': 'soltarPuntero($event)',
     '(pointercancel)': 'soltarPuntero($event)',
@@ -19,7 +19,7 @@ export class EntregaSostenida implements OnDestroy {
   readonly appEntregaSostenida = input.required<string>();
   readonly entregaSostenida = output<void>();
   readonly activa = signal(false);
-  readonly duracion = 600;
+  readonly duracion = input(600, { alias: 'entregaDuracion' });
   private readonly zona = inject(NgZone);
   private movimiento?: AbortController;
   private temporizador?: ReturnType<typeof setTimeout>;
@@ -39,7 +39,7 @@ export class EntregaSostenida implements OnDestroy {
         this.zona.run(() => this.cancelar());
       }
     }, { passive: true, signal: movimiento.signal }));
-    this.iniciar();
+    this.iniciar(boton);
   }
 
   soltarPuntero(evento: PointerEvent): void {
@@ -47,11 +47,12 @@ export class EntregaSostenida implements OnDestroy {
   }
 
   iniciarTecla(evento: KeyboardEvent): void {
-    if (!this.botonEntrega(evento) || (evento.key !== ' ' && evento.key !== 'Enter')) return;
+    const boton = this.botonEntrega(evento);
+    if (!boton || (evento.key !== ' ' && evento.key !== 'Enter')) return;
     evento.preventDefault();
     if (evento.repeat || this.activa()) return;
     this.tecla = evento.key;
-    this.iniciar();
+    this.iniciar(boton);
   }
 
   soltarTecla(evento: KeyboardEvent): void {
@@ -73,18 +74,20 @@ export class EntregaSostenida implements OnDestroy {
 
   ngOnDestroy(): void { this.cancelar(); }
 
-  private iniciar(): void {
+  private iniciar(boton: HTMLButtonElement): void {
     const clave = this.appEntregaSostenida();
     if (!clave) return;
     this.activa.set(true);
     this.temporizador = setTimeout(() => {
       this.cancelar();
-      if (this.appEntregaSostenida() === clave) this.entregaSostenida.emit();
-    }, this.duracion);
+      if (!boton.disabled && this.appEntregaSostenida() === clave) this.entregaSostenida.emit();
+    }, this.duracion());
   }
 
   private botonEntrega(evento: Event): HTMLButtonElement | null {
-    return evento.target instanceof HTMLButtonElement && evento.target.hasAttribute('data-entrega-categoria')
-      && !evento.target.disabled ? evento.target : null;
+    const boton = evento.target instanceof Element
+      ? evento.target.closest<HTMLButtonElement>('button[data-entrega-categoria], button[data-entrega-sostenida]')
+      : null;
+    return boton && !boton.disabled ? boton : null;
   }
 }

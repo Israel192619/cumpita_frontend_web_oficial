@@ -1,0 +1,28 @@
+@if (puntos(); as vertices) {
+  <p class="mapa-instruccion">Toca el mapa para unir puntos. Arrastra un punto para ajustar el camino.</p>
+  <div class="mapa-opciones">
+    <button type="button" (click)="centrarMiUbicacion()">Mi ubicación</button>
+    <button type="button" (click)="agregarAlCentro()" [disabled]="vertices.length >= maxPuntos">Añadir en el centro</button>
+    <button type="button" (click)="deshacer()" [disabled]="!vertices.length">Deshacer</button>
+  </div>
+  @if (avisoUbicacion()) { <p class="mapa-instruccion" role="status">{{ avisoUbicacion() }}</p> }
+  @if (vertices.length >= maxPuntos) { <p class="mapa-instruccion" role="status">Llegaste al máximo de {{ maxPuntos }} puntos.</p> }
+} @else {
+  <div class="mapa-opciones leyenda" aria-label="Recorridos del tablero">
+    @if (enfocada() !== null) {
+      <button type="button" (click)="verTodos()">Ver todos</button>
+    }
+    @for (ubicacion of ubicaciones(); track ubicacion.id) {
+      <button type="button" [attr.aria-pressed]="enfocada() === ubicacion.id" (click)="enfocar(ubicacion)">
+        <span aria-hidden="true" class="muestra" [style.background]="color($index)"></span>{{ ubicacion.nombre }}
+      </button>
+    }
+  </div>
+}
+<div #mapa class="mapa-recorridos" role="region" [attr.aria-label]="puntos() ? 'Dibujar recorrido' : 'Recorridos en el mapa'"></div>
+@if (fondoNoDisponible()) {
+  <div class="mapa-aviso">
+    <p role="status">El mapa de calles no está disponible. Los recorridos guardados siguen visibles.</p>
+    <button type="button" (click)="reintentarMapa()">Reintentar mapa</button>
+  </div>
+}

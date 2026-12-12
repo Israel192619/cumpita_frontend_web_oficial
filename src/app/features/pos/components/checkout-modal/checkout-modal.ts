@@ -29,6 +29,7 @@ interface SplitPaymentLine extends SplitPaymentInput { id: number; }
 export class CheckoutModalComponent implements OnChanges {
   readonly currencySymbol = CURRENCY_CONFIG.symbol;
   titulo = input<string | null>(null);
+  anotacionDelivery = input<{ monto: number; comentarios: string[] } | null>(null);
   efectivoHabilitado = input(true);
   errorPago = input('');
   items = input<CartItem[]>([]);
@@ -147,7 +148,7 @@ export class CheckoutModalComponent implements OnChanges {
       this.modoPagoDividido.set(false);
       this.pagosDivididos.set([]);
       const initialAmount = this.getTargetAmount();
-      this.montoRecibido.set(initialAmount);
+      this.montoRecibido.set(Math.min(initialAmount, this.anotacionDelivery()?.monto ?? initialAmount));
       return;
     }
 
