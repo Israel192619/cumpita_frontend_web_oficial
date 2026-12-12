@@ -1,9 +1,7 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnChanges, OnDestroy, inject, input, output, signal, viewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnChanges, OnDestroy, computed, input, output, signal, viewChild } from '@angular/core';
 import * as L from 'leaflet';
-import { ConfiguracionService } from '../../../../core/services/configuracion-service';
+import { MAX_PUNTOS_RECORRIDO, mismaPosicion, separarOrigen, trazarRecorrido } from '../../services/delivery-route';
 import type { PuntoRecorridoDelivery, UbicacionDelivery } from '../../services/servicio-service';
-
-const MAX_PUNTOS = 200;
 
 @Component({
   selector: 'app-delivery-route-map',
@@ -12,15 +10,15 @@ const MAX_PUNTOS = 200;
   styleUrl: './delivery-route-map.css',
 })
 export class DeliveryRouteMap implements AfterViewInit, OnChanges, OnDestroy {
+  readonly origen = input<PuntoRecorridoDelivery | null>(null);
   readonly puntos = input<PuntoRecorridoDelivery[] | null>(null);
   readonly ubicaciones = input<UbicacionDelivery[]>([]);
   readonly puntosChange = output<PuntoRecorridoDelivery[]>();
-  readonly maxPuntos = MAX_PUNTOS;
+  readonly maxParadas = computed(() => MAX_PUNTOS_RECORRIDO - (this.origen() ? 1 : 0));
   readonly enfocada = signal<UbicacionDelivery['id']>(null);
   readonly fondoNoDisponible = signal(false);
   readonly avisoUbicacion = signal('');
   private readonly contenedor = viewChild.required<ElementRef<HTMLDivElement>>('mapa');
-  private readonly configuracion = inject(ConfiguracionService);
   private mapa?: L.Map;
   private capas?: L.LayerGroup;
   private fondo?: L.TileLayer;
@@ -29,7 +27,7 @@ export class DeliveryRouteMap implements AfterViewInit, OnChanges, OnDestroy {
 
   ngAfterViewInit(): void {
     const contenedor = this.contenedor().nativeElement;
-    const restaurante = this.configuracion.ubicacionRestaurante();
+    const restaurante = this.origen();
     const centro: L.LatLngExpression = restaurante ? [restaurante.latitud, restaurante.longitud] : [-16.5, -64.5];
     const mapa = L.map(contenedor, { maxZoom: 19 }).setView(centro, restaurante ? 16 : 6);
     this.mapa = mapa;
@@ -47,7 +45,8 @@ export class DeliveryRouteMap implements AfterViewInit, OnChanges, OnDestroy {
       this.redimension.observe(contenedor);
     }
     this.dibujar();
-    this.encuadrar(this.puntos() ?? this.ubicaciones().flatMap(item => item.recorrido?.puntos ?? []));
+    const paradas = this.puntos();
+    this.encuadrar(paradas ? trazarRecorrido(paradas, restaurante) : this.ubicaciones().flatMap(item => this.trazado(item)));
   }
 
   ngOnChanges(): void { this.dibujar(); }
@@ -60,12 +59,17 @@ export class DeliveryRouteMap implements AfterViewInit, OnChanges, OnDestroy {
 
   enfocar(ubicacion: UbicacionDelivery): void {
     this.enfocada.set(ubicacion.id);
-    this.encuadrar(ubicacion.recorrido?.puntos ?? []);
+    this.encuadrar(this.trazado(ubicacion));
   }
 
   verTodos(): void {
     this.enfocada.set(null);
-    this.encuadrar(this.ubicaciones().flatMap(item => item.recorrido?.puntos ?? []));
+    this.encuadrar(this.ubicaciones().flatMap(item => this.trazado(item)));
+  }
+
+  centrarSalida(): void {
+    const origen = this.origen();
+    if (origen) this.mapa?.setView([origen.latitud, origen.longitud], 17);
   }
 
   centrarMiUbicacion(): void {
@@ -100,8 +104,11 @@ export class DeliveryRouteMap implements AfterViewInit, OnChanges, OnDestroy {
 
   private agregarPunto(posicion: L.LatLng): void {
     const puntos = this.puntos();
-    if (!puntos || puntos.length >= MAX_PUNTOS) return;
-    this.puntosChange.emit([...puntos, this.coordenadas(posicion)]);
+    if (!puntos || puntos.length >= this.maxParadas()) return;
+    const punto = this.coordenadas(posicion);
+    const origen = this.origen();
+    if (!puntos.length && origen && mismaPosicion(punto, origen)) return;
+    this.puntosChange.emit([...puntos, punto]);
   }
 
   private coordenadas(posicion: L.LatLng): PuntoRecorridoDelivery {
@@ -118,20 +125,32 @@ export class DeliveryRouteMap implements AfterViewInit, OnChanges, OnDestroy {
     capas.clearLayers();
     const puntos = this.puntos();
     if (puntos) {
-      L.polyline(this.posiciones(puntos), { color: '#087c88', weight: 5, interactive: false }).addTo(capas);
+      const origen = this.origen();
+      if (origen) this.marcarSalida(origen, capas);
+      L.polyline(this.posiciones(trazarRecorrido(puntos, origen)), { color: '#087c88', weight: 5, interactive: false }).addTo(capas);
       puntos.forEach((punto, indice) => {
         const marcador = L.marker([punto.latitud, punto.longitud], {
           icon: L.divIcon({ className: '', html: `<span class="delivery-route-point">${indice + 1}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }),
           draggable: true, title: `Punto ${indice + 1}`, alt: `Punto ${indice + 1}`,
         }).addTo(capas);
-        marcador.on('dragend', () => this.puntosChange.emit(puntos.map((item, orden) =>
-          orden === indice ? this.coordenadas(marcador.getLatLng()) : item)));
+        marcador.on('dragend', () => {
+          const nuevo = this.coordenadas(marcador.getLatLng());
+          if (indice === 0 && origen && mismaPosicion(nuevo, origen)) {
+            marcador.setLatLng([punto.latitud, punto.longitud]);
+            return;
+          }
+          this.puntosChange.emit(puntos.map((item, orden) => orden === indice ? nuevo : item));
+        });
       });
       return;
     }
 
+    const salidas: PuntoRecorridoDelivery[] = [];
     this.ubicaciones().forEach((ubicacion, indice) => {
-      const linea = L.polyline(this.posiciones(ubicacion.recorrido?.puntos ?? []), {
+      const trazado = this.trazado(ubicacion);
+      const salida = trazado[0];
+      if (salida?.es_origen_restaurante && !salidas.some(item => mismaPosicion(item, salida))) salidas.push(salida);
+      const linea = L.polyline(this.posiciones(trazado), {
         color: this.color(indice), weight: 6, opacity: .87,
       }).addTo(capas);
       const nombre = document.createElement('span');
@@ -139,6 +158,28 @@ export class DeliveryRouteMap implements AfterViewInit, OnChanges, OnDestroy {
       linea.bindTooltip(nombre, { permanent: true, direction: 'center' });
       linea.on('click', () => this.enfocar(ubicacion));
     });
+    const restaurante = this.origen();
+    if (!salidas.length && restaurante) salidas.push(restaurante);
+    salidas.forEach(salida => this.marcarSalida(salida, capas));
+  }
+
+  private trazado(ubicacion: UbicacionDelivery): PuntoRecorridoDelivery[] {
+    const { origen, paradas } = separarOrigen(ubicacion.recorrido?.puntos ?? [], this.origen());
+    return trazarRecorrido(paradas, origen);
+  }
+
+  private marcarSalida(origen: PuntoRecorridoDelivery, capas: L.LayerGroup): void {
+    L.marker([origen.latitud, origen.longitud], {
+      icon: L.divIcon({
+        className: '',
+        html: '<span class="delivery-route-origin">Restaurante</span>',
+        iconSize: [90, 32],
+        iconAnchor: [45, 32],
+      }),
+      title: 'Salida del restaurante',
+      alt: 'Salida del restaurante',
+      zIndexOffset: 500,
+    }).addTo(capas);
   }
 
   private encuadrar(puntos: PuntoRecorridoDelivery[]): void {

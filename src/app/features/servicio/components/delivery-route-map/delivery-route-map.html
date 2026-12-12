@@ -1,12 +1,15 @@
 @if (puntos(); as vertices) {
-  <p class="mapa-instruccion">Toca el mapa para unir puntos. Arrastra un punto para ajustar el camino.</p>
+  <p class="mapa-instruccion">{{ origen() ? 'Toca el mapa para trazar el recorrido desde el restaurante.' : 'Toca el mapa para unir puntos.' }} Arrastra un punto para ajustar el camino.</p>
   <div class="mapa-opciones">
+    @if (origen()) {
+      <button type="button" (click)="centrarSalida()">Ir a la salida</button>
+    }
     <button type="button" (click)="centrarMiUbicacion()">Mi ubicación</button>
-    <button type="button" (click)="agregarAlCentro()" [disabled]="vertices.length >= maxPuntos">Añadir en el centro</button>
+    <button type="button" (click)="agregarAlCentro()" [disabled]="vertices.length >= maxParadas()">Añadir en el centro</button>
     <button type="button" (click)="deshacer()" [disabled]="!vertices.length">Deshacer</button>
   </div>
   @if (avisoUbicacion()) { <p class="mapa-instruccion" role="status">{{ avisoUbicacion() }}</p> }
-  @if (vertices.length >= maxPuntos) { <p class="mapa-instruccion" role="status">Llegaste al máximo de {{ maxPuntos }} puntos.</p> }
+  @if (vertices.length >= maxParadas()) { <p class="mapa-instruccion" role="status">Llegaste al máximo de {{ maxParadas() }} paradas.</p> }
 } @else {
   <div class="mapa-opciones leyenda" aria-label="Recorridos del tablero">
     @if (enfocada() !== null) {
