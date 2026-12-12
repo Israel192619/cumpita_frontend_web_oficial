@@ -498,6 +498,7 @@ export class DeliveryBoard {
     if (this.seleccionando()) {
       this.alternarSeleccion([tarjeta], !this.seleccionadas().has(tarjeta.id));
     } else {
+      this.comentarioAbierto.set(null);
       this.tarjetaAbierta.update(id => id === tarjeta.id ? null : tarjeta.id);
     }
   }
@@ -715,6 +716,7 @@ export class DeliveryBoard {
 
   async alternarComentario(id: number): Promise<void> {
     if (this.comentarioAbierto() === id) { this.comentarioAbierto.set(null); return; }
+    this.tarjetaAbierta.set(id);
     this.comentarioAbierto.set(id);
     this.borrador.set('');
     try {
