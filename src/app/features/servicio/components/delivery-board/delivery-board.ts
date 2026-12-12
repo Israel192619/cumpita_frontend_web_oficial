@@ -14,7 +14,7 @@ import { Modal } from '../../../../shared/components/modal/modal';
 import { CheckoutModalComponent, PaymentMethodType, SplitPaymentInput } from '../../../pos/components/checkout-modal/checkout-modal';
 import type { CartItem } from '../../../pos/services/pos-service';
 import { DeliveryLocal, EstadoDeliveryLocal, proyectarDelivery, siguienteOperacion } from '../../services/delivery-local';
-import { CambioDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
+import { CambioDelivery, CobroOfflineDelivery, DetalleCobroDelivery, OperacionDelivery, ProductosDelivery, ServicioService, ServicioSesion, TableroDelivery, TarjetaDelivery, UbicacionDelivery } from '../../services/servicio-service';
 
 import { DeliveryDragControl } from './delivery-drag-control';
 
@@ -104,6 +104,26 @@ export class DeliveryBoard {
   readonly procesandoPago = signal(false);
   readonly errorPago = signal('');
   readonly cobro = signal<{ tarjeta: TarjetaDelivery; detalle: DetalleCobroDelivery; items: CartItem[] } | null>(null);
+  readonly cobrosPendientes = computed(() => this.tablero()?.cobros_pendientes ?? []);
+  readonly cobrosPorOrden = computed(() => new Map(this.cobrosPendientes().map(cobro => [cobro.orden_id, cobro])));
+  readonly estadosCobro = {
+    pendiente_sync: 'Guardado en el celular',
+    por_revisar: 'Por revisar con caja',
+    registrado: 'Registrado',
+  } as const;
+  readonly cobroOffline = signal<TarjetaDelivery | null>(null);
+  readonly metodoOffline = signal<CobroOfflineDelivery['metodo_pago']>('efectivo');
+  readonly montoOffline = signal('');
+  readonly referenciaOffline = signal('');
+  readonly montoOfflineValido = computed(() => {
+    const tarjeta = this.cobroOffline();
+    const monto = Number(this.montoOffline());
+    return !!tarjeta && /^\d+(\.\d{1,2})?$/.test(this.montoOffline())
+      && monto > 0 && monto <= 99_999_999.99
+      && (this.metodoOffline() === 'efectivo' || monto <= tarjeta.saldo);
+  });
+  readonly cambioOffline = computed(() => this.metodoOffline() === 'efectivo'
+    ? Math.max(0, Math.round((Number(this.montoOffline()) - (this.cobroOffline()?.saldo ?? 0)) * 100) / 100) : 0);
   readonly moneda = formatCurrency;
   readonly etiquetasPago = { pagado: 'Pagado', pendiente: 'Sin pagar', parcial: 'Parcial' } as const;
 
@@ -581,14 +601,19 @@ export class DeliveryBoard {
             return !(sustituida && 'ubicacion_id' in item && item.ubicacion_id === op.ubicacion_id && item.bloqueado);
           });
         }
+        if (op.tipo === 'cobro_offline' && (
+          datos.pendientes.some(item => item.tipo === 'cobro_offline' && item.orden_id === op.orden_id)
+          || datos.tableros[fecha]?.datos.cobros_pendientes?.some(item => item.orden_id === op.orden_id)
+        )) throw new Error('Ya hay un cobro pendiente para este pedido.');
         datos.pendientes.push(op);
         if (op.tipo === 'comentario' && datos.borradores[op.orden_id]?.trim() === op.texto) delete datos.borradores[op.orden_id];
       });
       this.presentar(estado, fecha);
       this.cargar();
       return true;
-    } catch {
-      this.error.set('El celular no pudo guardar el cambio. Intenta nuevamente.');
+    } catch (error) {
+      this.error.set(error instanceof Error && error.message === 'Ya hay un cobro pendiente para este pedido.'
+        ? error.message : 'El celular no pudo guardar el cambio. Intenta nuevamente.');
       return false;
     } finally {
       this.ocupado.set(false);
@@ -596,10 +621,14 @@ export class DeliveryBoard {
   }
 
   abrirCobro(tarjeta: TarjetaDelivery): void {
-    if (this.ocupado() || this.procesandoPago() || this.sinConexion() || !navigator.onLine) return;
+    if (this.ocupado() || this.procesandoPago() || this.cobrosPorOrden().has(tarjeta.id)) return;
+    if (this.sinConexion() || !navigator.onLine) {
+      this.prepararCobroOffline(tarjeta);
+      return;
+    }
     this.iniciarCambio();
     this.servicio.detalleCobroDelivery(tarjeta.id, this.sesion().token)
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      .pipe(timeout(12_000), takeUntilDestroyed(this.destroyRef)).subscribe({
         next: detalle => {
           this.ocupado.set(false);
           if (detalle.saldo <= 0) {
@@ -617,7 +646,15 @@ export class DeliveryBoard {
           this.errorPago.set('');
           this.cobro.set({ tarjeta, detalle, items });
         },
-        error: error => this.fallarCambio(error, 'No se pudo abrir el cobro.'),
+        error: error => {
+          if (connectivityFailure(error) || (error instanceof Error && error.name === 'TimeoutError')) {
+            this.ocupado.set(false);
+            this.sinConexion.set(true);
+            this.prepararCobroOffline(tarjeta);
+          } else {
+            this.fallarCambio(error, 'No se pudo abrir el cobro.');
+          }
+        },
       });
   }
 
@@ -625,7 +662,12 @@ export class DeliveryBoard {
     const cobro = this.cobro();
     if (!cobro || this.procesandoPago()) return;
     if (this.sinConexion() || !navigator.onLine) {
-      this.errorPago.set('Necesitas conexión para verificar y registrar el pago.');
+      if (datos.pagosDivididos) {
+        this.errorPago.set('El pago dividido requiere conexión. Puedes cerrar y anotar un cobro individual.');
+      } else {
+        this.cobro.set(null);
+        this.prepararCobroOffline({ ...cobro.tarjeta, saldo: cobro.detalle.saldo }, datos.metodoPago, datos.montoRecibido);
+      }
       return;
     }
     const monto = Math.round(Number(datos.montoRecibido) * 100) / 100;
@@ -663,6 +705,28 @@ export class DeliveryBoard {
         }
       },
     });
+  }
+
+  private prepararCobroOffline(tarjeta: TarjetaDelivery, metodo: CobroOfflineDelivery['metodo_pago'] = 'efectivo',
+    monto = tarjeta.saldo): void {
+    this.error.set('');
+    this.metodoOffline.set(metodo);
+    this.montoOffline.set(String(monto));
+    this.referenciaOffline.set('');
+    this.cobroOffline.set(tarjeta);
+  }
+
+  async anotarCobroOffline(): Promise<void> {
+    const tarjeta = this.cobroOffline();
+    if (!tarjeta || !this.montoOfflineValido() || this.ocupado()) return;
+    const metodo = this.metodoOffline();
+    if (await this.encolar({
+      tipo: 'cobro_offline', orden_id: tarjeta.id, numero_orden: tarjeta.numero_orden, metodo_pago: metodo,
+      saldo_esperado: tarjeta.saldo, monto_recibido: Number(this.montoOffline()),
+      referencia: metodo === 'qr' ? this.referenciaOffline().trim() : undefined,
+    })) {
+      this.cobroOffline.set(null);
+    }
   }
 
   private cambiarTarjeta(id: number, cambio: Partial<TarjetaDelivery>): void {

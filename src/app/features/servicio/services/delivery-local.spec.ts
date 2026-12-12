@@ -87,6 +87,25 @@ describe('Cola local de delivery', () => {
     expect(proyectarDelivery(datos, fecha)?.pedidos.map(item => [item.id, item.ubicacion_id])).toEqual([[1, null]]);
   });
 
+  it('conserva el QR local y aplica el nuevo saldo cuando el servidor acepta el cobro', () => {
+    const cobro: OperacionDelivery = {
+      id: 'cobro-demo', tipo: 'cobro_offline', orden_id: 1, numero_orden: 1, metodo_pago: 'qr',
+      saldo_esperado: 80, monto_recibido: 80, referencia: 'Q-12',
+    };
+    const datos = estado([cobro]);
+    datos.tableros[fecha].datos.pedidos[0].saldo = 80;
+    datos.tableros[fecha].datos.pedidos[0].pago = 'pendiente';
+    const anotado = proyectarDelivery(datos, fecha)?.cobros_pendientes?.[0];
+    expect(anotado?.estado).toBe('pendiente_sync');
+    expect(proyectarDelivery(datos, fecha)?.pedidos[0].saldo).toBe(80);
+    confirmarDelivery(datos, cobro, {
+      cobro: { ...anotado!, estado: 'registrado' }, saldo_pendiente: 0,
+    });
+    expect(datos.pendientes).toEqual([]);
+    expect(proyectarDelivery(datos, fecha)?.cobros_pendientes).toEqual([]);
+    expect(proyectarDelivery(datos, fecha)?.pedidos[0].pago).toBe('pagado');
+  });
+
   it('conserva los cambios rechazados y permite enviar los de otros pedidos', () => {
     const rechazado: OperacionDelivery = { id: 'a', tipo: 'platos', orden_id: 1, platos_devueltos: true, bloqueado: 'Ficha reasignada' };
     const posterior: OperacionDelivery = { id: 'b', tipo: 'platos', orden_id: 1, platos_devueltos: false };

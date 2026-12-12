@@ -107,3 +107,18 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
   display: block; align-self: center; border-radius: .4rem; padding: .2rem .35rem;
   background: var(--color-primary); color: var(--color-on-primary, #fff); font-size: .76rem; white-space: nowrap;
 }
+
+.pending-payments { margin: 0 0 .65rem; border: 1px solid var(--color-border); border-radius: .6rem; font-size: .86rem; }
+.pending-payments summary { padding: .6rem .75rem; font-weight: 680; cursor: pointer; }
+.pending-payments ul { margin: 0; padding: 0 .75rem; list-style: none; }
+.pending-payments li { display: flex; gap: .45rem; justify-content: space-between; flex-wrap: wrap; padding: .6rem 0; border-top: 1px solid var(--color-border); }
+.pending-payments li span, .pending-payments li small { display: block; margin-top: .2rem; }
+.pending-payments small, .offline-payment-form small { color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.pending-payment-actions, .offline-payment-methods { display: flex; flex-wrap: wrap; gap: .4rem; }
+.payment-pending { font-size: .76rem; font-weight: 700; color: var(--color-primary); }
+.offline-payment-form { display: grid; gap: .65rem; }
+.offline-payment-form p { margin: 0; }
+.offline-payment-form label { display: grid; gap: .3rem; }
+.offline-payment-form input { min-width: 0; padding: .55rem; }
+.offline-payment-form input[type=number] { font: inherit; color: inherit; border: 1px solid var(--color-border); border-radius: .55rem; background: var(--color-surface); }
+.offline-payment-methods button[aria-pressed=true] { border-color: var(--color-primary); color: var(--color-primary); }
