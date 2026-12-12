@@ -31,7 +31,11 @@ export interface UbicacionDelivery {
 export interface UltimaUbicacionDelivery {
   id: number; nombre: string; posicion: number | null; archivada: boolean;
 }
-export interface UbicacionesAplicadasDelivery { ubicacion_id: number; ordenes: number[]; }
+export interface UbicacionesAplicadasDelivery {
+  ubicacion_id: number;
+  ordenes: number[];
+  orden_columna?: number[];
+}
 export interface ComentarioDelivery { id: string; texto: string; }
 export interface DatosAnotacionDelivery {
   monto_centavos: number; saldo_centavos: number;

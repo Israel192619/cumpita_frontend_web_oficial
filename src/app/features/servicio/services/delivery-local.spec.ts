@@ -244,4 +244,26 @@ describe('Cola local de delivery', () => {
     expect(resultado).toEqual({ total: 25, porCobrar: 17, anotadas: 1 });
   });
 
+  it('recupera el orden de llegadas automáticas sucesivas y deja fija la ficha situada a mano', () => {
+    const datos = estado([]);
+    const tablero = datos.tableros[fecha].datos;
+    const ficha = tablero.pedidos[0];
+    const memoria = { id: 9, nombre: 'Centro', archivada: false };
+    tablero.ubicaciones = [{ id: 9, nombre: 'Centro' }];
+    tablero.pedidos = [
+      { ...ficha, ubicacion_id: 9, ubicacion_manual: true },
+      { ...ficha, id: 2, ultima_ubicacion: { ...memoria, posicion: 4 } },
+      { ...ficha, id: 3, ultima_ubicacion: { ...memoria, posicion: 0 } },
+    ];
+    const primera: OperacionDelivery = { id: 'primera', tipo: 'ultima_vez', ordenes: [2], fecha };
+    const segunda: OperacionDelivery = { ...primera, id: 'segunda', ordenes: [3] };
+
+    datos.pendientes.push(primera, segunda);
+    const orden = () => proyectarDelivery(datos, fecha)?.pedidos.filter(item => item.ubicacion_id === 9).map(item => item.id);
+    expect(orden()).toEqual([1, 3, 2]);
+    confirmarDelivery(datos, primera, { ubicaciones_aplicadas: [{ ubicacion_id: 9, ordenes: [2], orden_columna: [1, 2] }] });
+    confirmarDelivery(datos, segunda, { ubicaciones_aplicadas: [{ ubicacion_id: 9, ordenes: [3], orden_columna: [1, 3, 2] }] });
+    expect(orden()).toEqual([1, 3, 2]);
+  });
+
 });

@@ -321,7 +321,7 @@
                       <span class="payment-pending">{{ estadosCobro[pendiente.estado] }}</span>
                     } @else if (tarjeta.saldo > 0) {
                       <button type="button" class="charge" deliveryDragControl (click)="abrirCobro(tarjeta)" [disabled]="ocupado() || procesandoPago()">
-                        {{ (nota ? 'Registrar cobro ' : sinConexion() || sinRed() ? 'Anotar cobro ' : 'Cobrar ') + moneda(tarjeta.saldo) }}
+                        {{ (nota ? 'Registrar cobro ' : sinConexion() || sinRed() ? 'Anotar cobro ' : 'Cobrar ') + moneda(nota ? nota.monto_centavos / 100 : tarjeta.saldo) }}
                       </button>
                     }
                   </div>

@@ -32,12 +32,21 @@ export function destinosUltimaVez(tablero: TableroDelivery, ordenes?: Set<number
     grupo.push(pedido);
     grupos.set(id, grupo);
   }
-  return Array.from(grupos, ([ubicacion_id, pedidos]) => ({
-    ubicacion_id,
-    ordenes: pedidos.sort((a, b) =>
-      (a.ultima_ubicacion?.posicion ?? Infinity) - (b.ultima_ubicacion?.posicion ?? Infinity) || a.id - b.id
-    ).map(pedido => pedido.id),
-  }));
+  return Array.from(grupos, ([ubicacion_id, nuevas]) => {
+    const actuales = tablero.pedidos.filter(item => item.ubicacion_id === ubicacion_id);
+    const posicion = (item: TarjetaDelivery) =>
+      item.ultima_ubicacion?.id === ubicacion_id ? item.ultima_ubicacion.posicion ?? Infinity : Infinity;
+    const automaticas = [...actuales.filter(item => item.ubicacion_manual === false), ...nuevas]
+      .sort((a, b) => posicion(a) - posicion(b) || a.id - b.id);
+    let indice = 0;
+    return {
+      ubicacion_id,
+      ordenes: nuevas.map(pedido => pedido.id),
+      orden_columna: [...actuales, ...nuevas].map(pedido =>
+        pedido.ubicacion_id === ubicacion_id && pedido.ubicacion_manual !== false
+          ? pedido.id : automaticas[indice++].id),
+    };
+  });
 }
 
 function aplicar(tablero: TableroDelivery, fecha: string, op: OperacionDelivery, recibo?: ReciboDelivery): TableroDelivery {
@@ -114,15 +123,23 @@ function aplicar(tablero: TableroDelivery, fecha: string, op: OperacionDelivery,
   if (op.tipo === 'ultima_vez') {
     if (op.bloqueado || tablero.ultima_vez_activa === false) return tablero;
     const destinos = recibo?.ubicaciones_aplicadas ?? destinosUltimaVez(tablero, new Set(op.ordenes));
-    const porId = new Map(tablero.pedidos.map(item => [item.id, item]));
-    const movidas = new Set(destinos.flatMap(destino => destino.ordenes));
-    const pedidos = tablero.pedidos.filter(item => !movidas.has(item.id));
-    for (const destino of destinos) {
-      for (const id of destino.ordenes) {
+    const columnas = destinos.map(destino => {
+      const movidas = new Set(destino.ordenes);
+      const elegibles = tablero.pedidos.filter(item => item.ubicacion_id === destino.ubicacion_id
+        || (movidas.has(item.id) && !item.ubicacion_manual));
+      const porId = new Map(elegibles.map(item => [item.id, item]));
+      const orden = new Set(destino.orden_columna ?? [...elegibles
+        .filter(item => item.ubicacion_id === destino.ubicacion_id).map(item => item.id), ...destino.ordenes]);
+      for (const item of elegibles) orden.add(item.id);
+      return Array.from(orden).flatMap(id => {
         const item = porId.get(id);
-        if (item) pedidos.push({ ...item, ubicacion_id: destino.ubicacion_id, ubicacion_manual: false });
-      }
-    }
+        if (!item) return [];
+        return [movidas.has(id) && !item.ubicacion_manual
+          ? { ...item, ubicacion_id: destino.ubicacion_id, ubicacion_manual: false } : item];
+      });
+    });
+    const agrupadas = new Set(columnas.flatMap(columna => columna.map(item => item.id)));
+    const pedidos = [...tablero.pedidos.filter(item => !agrupadas.has(item.id)), ...columnas.flat()];
     return { ...tablero, pedidos };
   }
   if (op.tipo === 'ordenar' || op.tipo === 'ordenar_grupo') {
