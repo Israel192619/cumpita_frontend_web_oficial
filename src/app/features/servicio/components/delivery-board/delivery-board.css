@@ -39,26 +39,31 @@ button:disabled, select:disabled { opacity: .6; cursor: default; }
   border: 0; background: transparent; cursor: grab; text-align: start;
 }
 .card-summary:focus-visible { outline-offset: -2px; }
-.card-name { font-size: .86rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.card-name { min-width: 0; font-size: .86rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .order-number { color: var(--color-text-secondary); font-size: .75rem; font-weight: 650; white-space: nowrap; }
 .payment-label { padding: .18rem .36rem; border-radius: .3rem; font-size: .7rem; font-weight: 750; white-space: nowrap; }
 .payment-label[data-pago=pagado] { color: #0c4933; background: #b3edcb; }
 .payment-label[data-pago=pendiente] { color: #771d29; background: #ffd0d5; }
 .payment-label[data-pago=parcial] { color: #624500; background: #ffe49a; }
-.card-status { display: inline-flex; align-items: center; gap: .25rem; }
+.card-status { flex: none; display: inline-flex; align-items: center; gap: .25rem; }
 .card-payment-labels { display: flex; align-items: center; gap: .25rem; }
 .payment-dot { inline-size: .5rem; block-size: .5rem; border-radius: 50%; flex: none; }
 .payment-dot[data-pago=pendiente] { background: #f46170; }
 .payment-dot[data-pago=parcial] { background: #eabb47; }
 .payment-received { color: #154252; background: #c6edf7; }
 .card-collect-amount { display: block; color: var(--color-text-secondary); font-size: .73rem; margin-block-start: .18rem; }
+.card-comment-preview {
+  display: block; margin-block-start: .18rem;
+  color: var(--color-text-secondary); font-size: .73rem; font-weight: 500; line-height: 1.25;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .plate-status { width: 16px; height: 16px; fill: none; stroke: var(--color-primary); stroke-width: 1.5; flex: none; }
 .comment-toggle { flex: 0 0 32px; padding: .2rem; border: 0; border-inline-start: 1px solid var(--color-border); border-radius: 0; background: transparent; color: var(--color-text-secondary); }
 .comment-toggle.has-comment, .comment-toggle[aria-expanded=true] { color: var(--color-primary); }
 .comentario-delivery { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem; align-items: center; }
-.comentario-delivery label, .comentario-delivery ul { grid-column: 1 / -1; font-size: .8rem; }
-.comentario-delivery ul { margin: 0; padding: 0; list-style: none; display: grid; gap: .3rem; }
-.comentario-delivery li { padding: .35rem .45rem; background: var(--color-hover); border-radius: .3rem; overflow-wrap: anywhere; }
+.comentario-delivery label { grid-column: 1 / -1; font-size: .8rem; }
+.card-comments { margin: .3rem 0; padding: 0; list-style: none; display: grid; gap: .3rem; font-size: .8rem; }
+.card-comments li { padding: .35rem .45rem; background: var(--color-hover); border-radius: .3rem; overflow-wrap: anywhere; }
 .comentario-delivery input { -webkit-touch-callout: default; user-select: text; min-width: 0; padding: .52rem .4rem; }
 .comentario-delivery button { font-size: .78rem; padding: .3rem .45rem; }
 .card-detail { padding: .48rem .55rem .55rem; border-top: 1px solid var(--color-border); }
