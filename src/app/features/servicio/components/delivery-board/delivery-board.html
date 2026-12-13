@@ -194,6 +194,7 @@
             @let nota = tarjeta.anotacion_cobro;
             @let saldoCobro = porCobrar(tarjeta);
             @let desplegada = tarjetaAbierta() === tarjeta.id;
+            @let comentarioBreve = desplegada ? null : tarjeta.comentarios?.at(-1);
             <article class="delivery-card" [attr.data-orden]="tarjeta.id"
               [class.unplaced-card]="tarjeta.ubicacion_id === null && (!tarjeta.ultima_ubicacion || tarjeta.ultima_ubicacion.archivada)"
               [class.insertar-antes]="destino?.dentro && destino?.antesDe === tarjeta.id"
@@ -215,13 +216,16 @@
                 }
                 <button type="button" class="card-summary" (click)="pulsarTarjeta(tarjeta)"
                   [attr.aria-label]="'Detalles del pedido ' + tarjeta.numero_orden + ' · ' + (tarjeta.cliente || 'Cliente sin nombre')"
-                  [attr.aria-describedby]="'estado-delivery-' + tarjeta.id"
+                  [attr.aria-describedby]="'estado-delivery-' + tarjeta.id + (comentarioBreve ? ' resumen-comentario-' + tarjeta.id : '')"
                   [attr.aria-expanded]="seleccionando() ? null : desplegada"
                   [attr.aria-pressed]="seleccionando() ? seleccionadas().has(tarjeta.id) : null"
                   [attr.aria-controls]="desplegada ? 'delivery-detalle-' + tarjeta.id : null">
                   <span class="card-name">{{ tarjeta.cliente || 'Cliente sin nombre' }}
                     @if (saldoCobro > 0) {
                       <small class="card-collect-amount">Por cobrar {{ moneda(saldoCobro) }}</small>
+                    }
+                    @if (comentarioBreve) {
+                      <small class="card-comment-preview" [id]="'resumen-comentario-' + tarjeta.id">{{ comentarioBreve.texto }}</small>
                     }
                   </span>
                   <span class="card-status" [id]="'estado-delivery-' + tarjeta.id">
@@ -260,6 +264,11 @@
                       <p class="card-address"><app-icon name="map-pin" [size]="14" />{{ tarjeta.direccion }}</p>
                     }
                   </div>
+                  @if (tarjeta.comentarios?.length) {
+                    <ul class="card-comments" aria-label="Comentarios del pedido">
+                      @for (comentario of tarjeta.comentarios; track comentario.id) { <li>{{ comentario.texto }}</li> }
+                    </ul>
+                  }
                   @if (tarjeta.ubicacion_id === null && tarjeta.ultima_ubicacion?.archivada) {
                     <p class="previous-location">Antes en {{ tarjeta.ultima_ubicacion?.nombre }}</p>
                   }
@@ -291,11 +300,6 @@
                   }
                   @if (comentarioAbierto() === tarjeta.id) {
                     <form class="comentario-delivery" deliveryDragControl (submit)="guardarComentario($event, tarjeta.id)">
-                      @if (tarjeta.comentarios?.length) {
-                        <ul>
-                          @for (nota of tarjeta.comentarios; track nota.id) { <li>{{ nota.texto }}</li> }
-                        </ul>
-                      }
                       <label [for]="'comentario-delivery-' + tarjeta.id">Comentario</label>
                       <input type="text" [id]="'comentario-delivery-' + tarjeta.id" maxlength="500" [value]="borrador()"
                         (input)="escribirComentario(tarjeta.id, $any($event.target).value)">
