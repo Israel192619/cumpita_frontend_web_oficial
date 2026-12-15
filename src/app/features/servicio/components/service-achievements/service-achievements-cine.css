@@ -118,6 +118,20 @@
  animation: cine-smoke 1.65s ease-out both;
 }
 
+.cine-reveal[data-efecto='tars'] img { animation: cine-tars .7s ease-out both; }
+
+.cine-reveal[data-efecto='varita'] .cine-reveal__effect {
+ background: radial-gradient(ellipse at 67% 29%, #fff 0%, #e9eeffb0 18%, transparent 66%);
+ mix-blend-mode: screen;
+ animation: cine-light .85s ease-out both;
+}
+
+@keyframes cine-tars {
+ from { opacity: 0; transform: translateY(8%) rotate(-23deg) scale(.86); }
+ 74% { opacity: 1; transform: rotate(4deg); }
+ to { opacity: 1; transform: rotate(0); }
+}
+
 @keyframes cine-appear {
  from { opacity: 0; transform: scale(.92); }
  to { opacity: 1; transform: scale(1); }

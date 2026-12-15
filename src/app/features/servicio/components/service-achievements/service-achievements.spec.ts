@@ -181,22 +181,34 @@ describe('Insignias personales de Servicio',()=>{
   expect(panel.querySelector('[role=status]')).toBeNull();
  });
 
- it('usa los objetos y fondos de la nueva edición en la ficha y la celebración', () => {
-  vi.setSystemTime(new Date('2026-12-10T16:00:00Z'));
-  const cinema = [
+ it.each([
+  ['2026-12-10', [
    ['El látigo de Indiana Jones', 'latigo-indiana', 'suave'],
    ['El paraguas volador de Mary Poppins', 'paraguas-poppins', 'vuelo'],
    ['El Sombrero Seleccionador', 'sombrero-seleccionador', 'velo'],
    ['La kryptonita de Superman', 'kryptonita-superman', 'energia'],
    ['La Máscara', 'mascara-stanley', 'destello'],
-  ];
+  ]],
+  ['2026-12-17', [
+   ['Los guantes de Rocky', 'guantes-rocky', 'suave'],
+   ['El ámbar del dinosaurio', 'ambar-dinosaurio', 'energia'],
+   ['El escudo del Capitán América', 'escudo-capitan-america', 'vuelo'],
+   ['El tridente de Aquaman', 'tridente-aquaman', 'velo'],
+   ['El anillo de portales', 'anillo-portales', 'energia'],
+   ['La Daga del Tiempo', 'daga-tiempo', 'tiempo'],
+   ['La Estrella de la Muerte', 'estrella-muerte', 'vuelo'],
+   ['TARS', 'tars', 'tars'],
+   ['La Varita de Saúco', 'varita-sauco', 'varita'],
+  ]],
+ ] as const)('usa los objetos y fondos del %s en la ficha y la celebración', (fecha, cinema) => {
+  vi.setSystemTime(new Date(fecha + 'T16:00:00Z'));
   const metas = cinema.map(([nombre], index) => ({ nombre, cantidad: (index + 1) * 5 }));
   const fixture = TestBed.createComponent(ServiceAchievements);
   const panel: HTMLElement = fixture.nativeElement;
 
   for (const [index, [name, file, effect]] of cinema.entries()) {
    fixture.componentRef.setInput('summary', {
-    usuario_id: 1, fecha: '2026-12-10', es_historial: false,
+    usuario_id: 1, fecha, es_historial: false,
     fichas_cerradas: (index + 1) * 5, metas,
    });
    fixture.detectChanges();
