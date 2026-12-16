@@ -190,6 +190,12 @@ export class ServicioHome implements OnInit, OnDestroy {
   readonly tableroDeliveryHabilitado = signal(false);
   readonly viendoTableroDelivery = signal(false);
   readonly menuServicioMovilAbierto = signal(false);
+  private readonly tableroDeliveryMovil = viewChild<DeliveryBoard>('tableroDeliveryMovil');
+  protected readonly seccionServicioPorEnfocar = signal<'delivery' | 'fichas' | null>(null);
+  readonly navegacionServicioMovilBloqueada = computed(() => {
+    const delivery = this.tableroDeliveryMovil();
+    return !!(delivery?.cobro() || delivery?.procesandoPago() || delivery?.cobroOffline());
+  });
   readonly vistaMovilActiva = computed<VistaServicioMovil>(() => {
     if (this.viendoTableroDelivery() && this.tableroDeliveryHabilitado() && this.sesionSeleccionada()) return 'delivery';
     if (this.viendoAyuda()) return 'ayuda';
@@ -385,6 +391,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   });
 
   navegarServicioMovil(vista: VistaServicioMovil): void {
+    if (this.navegacionServicioMovilBloqueada()) return;
     if ((vista === 'ayuda' || vista === 'delivery') && !this.sesionSeleccionada()) return;
     if (vista === 'delivery' && !this.tableroDeliveryHabilitado()) return;
 
@@ -394,7 +401,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     if (vista === 'delivery') {
       // Conserva el estado de las fichas al entrar y deja el cobro al tablero existente.
       this.viendoTableroDelivery.set(true);
-      this.enfocarSeccionServicioMovil('servicio-tablero-delivery');
+      this.seccionServicioPorEnfocar.set('delivery');
       return;
     }
 
@@ -413,16 +420,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     if (volverAlBotonMas) {
       this.elementRef.nativeElement.querySelector<HTMLButtonElement>('.service-mobile-nav-trigger')?.focus({ preventScroll: true });
     }
-    this.enfocarSeccionServicioMovil('servicio-mis-fichas');
-  }
-
-  private enfocarSeccionServicioMovil(id: string): void {
-    requestAnimationFrame(() => {
-      const selector = id === 'servicio-tablero-delivery'
-        ? '#servicio-tablero-delivery, #servicio-cargando-delivery'
-        : '#servicio-mis-fichas';
-      this.elementRef.nativeElement.querySelector<HTMLElement>(selector)?.scrollIntoView({ block: 'start' });
-    });
+    this.seccionServicioPorEnfocar.set('fichas');
   }
 
   abrirAyuda(): void {
@@ -688,6 +686,22 @@ export class ServicioHome implements OnInit, OnDestroy {
       if (clave === this.ultimaDemanda) return;
       this.ultimaDemanda = clave;
       untracked(() => this.encolarReserva(demanda));
+    });
+    afterRenderEffect({
+      write: () => {
+        const seccion = this.seccionServicioPorEnfocar();
+        if (!seccion) return;
+        if (seccion === 'delivery') {
+          const delivery = this.tableroDeliveryMovil();
+          if (!delivery || !(delivery.tablero() || delivery.falloCarga() || delivery.sinConexion())) return;
+        }
+
+        const selector = seccion === 'delivery' ? '#servicio-tablero-delivery' : '#servicio-mis-fichas';
+        const destino = this.elementRef.nativeElement.querySelector<HTMLElement>(selector);
+        if (!destino) return;
+        this.seccionServicioPorEnfocar.set(null);
+        destino.scrollIntoView({ block: 'start' });
+      },
     });
     afterRenderEffect({
       earlyRead: () => this.guiaEntregaFueraDeVista(),

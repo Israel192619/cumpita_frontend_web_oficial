@@ -585,7 +585,8 @@ describe('Navegación móvil de Servicio', () => {
       viendoTodas: signal(false),
       viendoEntregadas: signal(false),
       paginaHistorial: signal(3),
-      enfocarSeccionServicioMovil: vi.fn(),
+      seccionServicioPorEnfocar: signal(null),
+      navegacionServicioMovilBloqueada: signal(false),
       cargar: vi.fn(),
       elementRef: { nativeElement: { querySelector: () => null } }
     }
@@ -602,6 +603,18 @@ describe('Navegación móvil de Servicio', () => {
     expect(vista.viendoTableroDelivery()).toBe(false);
     expect(vista.viendoTodas()).toBe(false);
     expect(vista.viendoAyuda()).toBe(false);
+    expect(vista.viendoEntregadas()).toBe(false);
+  });
+
+  it('mantiene Delivery abierto mientras se procesa el cobro', () => {
+    const vista = preparar();
+    vista.navegarServicioMovil('delivery');
+    Object.assign(vista, { navegacionServicioMovilBloqueada: signal(true) });
+
+    vista.navegarServicioMovil('mis-fichas');
+    vista.navegarServicioMovil('entregadas');
+
+    expect(vista.viendoTableroDelivery()).toBe(true);
     expect(vista.viendoEntregadas()).toBe(false);
   });
 

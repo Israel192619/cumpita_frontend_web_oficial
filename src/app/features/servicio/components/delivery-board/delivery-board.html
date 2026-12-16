@@ -443,7 +443,8 @@
 }
 
 @if (cobro(); as pago) {
-  <app-checkout-modal [titulo]="'Cobrar pedido #' + pago.tarjeta.numero_orden"
+  <app-checkout-modal cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+    [titulo]="'Cobrar pedido #' + pago.tarjeta.numero_orden"
     [items]="pago.items" [total]="pago.detalle.total" [remainingAmount]="pago.detalle.saldo"
     [efectivoHabilitado]="pago.detalle.efectivo_habilitado" [errorPago]="errorPago()"
     [isOpen]="true" [isProcessing]="procesandoPago()" orderType="delivery" [anotacionDelivery]="pagoAnotado()"

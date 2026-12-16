@@ -82,9 +82,9 @@
     @if (viendoTableroDelivery()) {
       @for (sesion of [sesionDelivery]; track sesion.session_id) {
         @defer (when viendoTableroDelivery()) {
-          <app-delivery-board id="servicio-tablero-delivery" [sesion]="sesion" [fecha]="fechaTablero()" [fechaHoy]="fechaHoy" (cerrar)="viendoTableroDelivery.set(false)" (cobrado)="cargar(false)" />
+          <app-delivery-board #tableroDeliveryMovil id="servicio-tablero-delivery" [sesion]="sesion" [fecha]="fechaTablero()" [fechaHoy]="fechaHoy" (cerrar)="seccionServicioPorEnfocar.set(null); viendoTableroDelivery.set(false)" (cobrado)="cargar(false)" />
         } @loading {
-          <p id="servicio-cargando-delivery" role="status">Cargando tablero…</p>
+          <p role="status">Cargando tablero…</p>
         }
       }
     } @else {
@@ -756,7 +756,7 @@
   }
 
   @if (esMesero()) {
-    <nav class="service-mobile-nav" aria-label="Navegación de Servicio">
+    <nav class="service-mobile-nav" aria-label="Navegación de Servicio" [attr.inert]="navegacionServicioMovilBloqueada() ? '' : null">
       <button type="button" class="service-mobile-nav-item"
         [attr.aria-current]="vistaMovilActiva() === 'mis-fichas' ? 'true' : null"
         (click)="navegarServicioMovil('mis-fichas')">
