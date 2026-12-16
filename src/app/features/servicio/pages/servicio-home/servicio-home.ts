@@ -711,7 +711,10 @@ export class ServicioHome implements OnInit, OnDestroy {
           fichas: '#servicio-mis-fichas',
           perfil: '#servicio-perfil-movil',
         }[seccion];
-        const destino = this.elementRef.nativeElement.querySelector<HTMLElement>(selector);
+        const encabezado = seccion !== 'perfil' && matchMedia('(max-width: 767px)').matches
+          ? this.elementRef.nativeElement.querySelector<HTMLElement>('#servicio-encabezado-mesero')
+          : null;
+        const destino = encabezado ?? this.elementRef.nativeElement.querySelector<HTMLElement>(selector);
         if (!destino) return;
         this.seccionServicioPorEnfocar.set(null);
         destino.scrollIntoView({ block: 'start' });

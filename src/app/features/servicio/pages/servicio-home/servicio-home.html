@@ -24,8 +24,10 @@
     </section>
   } @else {
   @if (esMesero()) {
-    <header class="service-header service-header--waiter" [class.has-fortress-frame]="nivelLogros()>0">
-      @if(nivelLogros()>0){<app-service-fortress-frame [level]="nivelLogros()" />}
+    <header id="servicio-encabezado-mesero" class="service-header service-header--waiter"
+      [class.service-header--secondary]="vistaMovilActiva() !== 'mis-fichas'"
+      [class.has-fortress-frame]="vistaMovilActiva() === 'mis-fichas' && nivelLogros()>0">
+      @if(vistaMovilActiva() === 'mis-fichas' && nivelLogros()>0){<app-service-fortress-frame [level]="nivelLogros()" />}
       <div class="waiter-header-top">
         <div class="brand"><span>MESERO</span><h1>Servicio<span class="service-title-dot" aria-hidden="true">.</span></h1></div>
         <div class="service-user-menu">
@@ -67,7 +69,7 @@
         <button type="button" class="waiter-header-icon" (click)="themeService.toggle()" [attr.aria-label]="themeService.theme() === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'" [title]="themeService.theme() === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'">
           <app-icon [name]="themeService.theme() === 'dark' ? 'sun' : 'moon'" [size]="20" />
         </button>
-        <button type="button" class="waiter-header-icon" (click)="alternarPantallaCompleta()" [attr.aria-pressed]="pantallaCompleta()" [attr.aria-label]="pantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa'" [title]="pantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa'">
+        <button type="button" class="waiter-header-icon waiter-fullscreen" (click)="alternarPantallaCompleta()" [attr.aria-pressed]="pantallaCompleta()" [attr.aria-label]="pantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa'" [title]="pantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa'">
           <app-icon [name]="pantallaCompleta() ? 'minimize' : 'maximize'" [size]="20" />
         </button>
       </div>
@@ -115,7 +117,7 @@
   }
 
   @if (!viendoTableroDelivery() || !sesionSeleccionada()) {
-  @if (esMesero() && configuracion.modoLogrosHabilitado() && sesionSeleccionada() && logros()?.usuario_id === sesionSeleccionada()?.user?.id) { <app-service-achievements [summary]="logros()" /> }
+  @if (esMesero() && vistaMovilActiva() === 'mis-fichas' && configuracion.modoLogrosHabilitado() && sesionSeleccionada() && logros()?.usuario_id === sesionSeleccionada()?.user?.id) { <app-service-achievements [summary]="logros()" /> }
 
   <app-service-station-queue [queues]="colasEstaciones()" [userId]="sesionSeleccionada()?.user?.id || null" [selected]="estacionColaSeleccionada()" [focusedKey]="fichaColaSeleccionada()" (select)="abrirColaEstacion($event)" (close)="cerrarColaEstacion()" />
 

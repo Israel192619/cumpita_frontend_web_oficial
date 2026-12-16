@@ -70,6 +70,45 @@
     display: none;
   }
 
+  .service-page .service-header.service-header--waiter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    scroll-margin-top: 8px;
+  }
+
+  .service-header--waiter .waiter-header-top { grid-column: 1; }
+  .service-header--waiter .brand > span { display: none; }
+  .service-header--waiter .brand h1 { margin: 0; font-size: 1.3rem; }
+
+  .service-page .service-header--waiter .waiter-availability {
+    grid-column: 2;
+    width: auto;
+    min-height: 44px;
+    gap: 7px;
+    padding: 5px 8px;
+  }
+
+  .service-header--waiter .waiter-availability:not(.is-occupied) small,
+  .service-header--waiter .availability-change { display: none; }
+
+  .service-page .service-header--waiter :is(.waiter-header-controls, .waiter-header-actions) {
+    grid-column: 1 / -1;
+    width: 100%;
+    gap: 4px;
+  }
+
+  .service-page .service-header--waiter .waiter-header-controls { min-height: 44px; padding: 1px 3px; }
+  .service-page .service-header--waiter .waiter-date-filter { padding-inline: 3px; }
+  .service-page .service-header--waiter .waiter-primary-action { min-height: 44px; padding: 5px 8px; gap: 5px; }
+  .service-header--waiter :is(.header-action-copy small, .header-search-arrow) { display: none; }
+
+  .service-page .service-header--secondary :is(.waiter-header-top, .waiter-availability, .waiter-header-actions, .waiter-fullscreen) {
+    display: none;
+  }
+
   .service-page--mobile-nav #servicio-mis-fichas,
   .service-page--mobile-nav #servicio-tablero-delivery {
     scroll-margin-top: 12px;
