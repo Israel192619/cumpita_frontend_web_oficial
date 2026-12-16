@@ -769,35 +769,20 @@
         <span class="service-mobile-nav-icon"><app-icon name="users" [size]="22" /></span>
         <span>Ayudar</span>
       </button>
-      @if (tableroDeliveryHabilitado() && sesionSeleccionada()) {
+      <button type="button" class="service-mobile-nav-item" [disabled]="!sesionSeleccionada()"
+        aria-label="POS · Tomar pedido" (click)="tomarPedidoLlamada()">
+        <span class="service-mobile-nav-icon"><app-icon name="shopping-cart" [size]="22" /></span>
+        <span>POS</span>
+      </button>
+      <div class="service-mobile-nav-menu" data-menu-servicio="perfil">
         <button type="button" class="service-mobile-nav-item"
-          [attr.aria-current]="vistaMovilActiva() === 'delivery' ? 'true' : null"
-          (click)="navegarServicioMovil('delivery')">
-          <span class="service-mobile-nav-icon"><app-icon name="map-pin" [size]="22" /></span>
-          <span>Delivery</span>
-        </button>
-      }
-      <button type="button" class="service-mobile-nav-item"
-        [attr.aria-current]="vistaMovilActiva() === 'entregadas' ? 'true' : null"
-        (click)="navegarServicioMovil('entregadas')">
-        <span class="service-mobile-nav-icon"><app-icon name="package" [size]="22" /></span>
-        <span>Entregadas</span>
-      </button>
-      <button type="button" class="service-mobile-nav-item"
-        [attr.aria-current]="vistaMovilActiva() === 'todas' ? 'true' : null"
-        (click)="navegarServicioMovil('todas')">
-        <span class="service-mobile-nav-icon"><app-icon name="dashboard" [size]="22" /></span>
-        <span>Todas</span>
-      </button>
-      <div class="service-mobile-nav-profile">
-        <button type="button" class="service-mobile-nav-item service-mobile-profile-trigger"
-          [attr.aria-expanded]="menuPerfilMovilAbierto()" aria-controls="servicio-perfil-movil"
-          (click)="menuPerfilMovilAbierto.update(abierto => !abierto)">
+          [attr.aria-expanded]="menuServicioMovil() === 'perfil'" aria-controls="servicio-perfil-movil"
+          (click)="menuServicioMovil.update(menu => menu === 'perfil' ? null : 'perfil')">
           <span class="service-mobile-nav-icon"><app-icon name="user" [size]="22" /></span>
-          <span>Mi perfil</span>
+          <span>Yo</span>
         </button>
-        <div id="servicio-perfil-movil" class="service-mobile-nav-panel" [hidden]="!menuPerfilMovilAbierto()">
-          <a routerLink="/perfil" (click)="menuPerfilMovilAbierto.set(false)">
+        <div id="servicio-perfil-movil" class="service-mobile-nav-panel" [hidden]="menuServicioMovil() !== 'perfil'">
+          <a routerLink="/perfil" (click)="menuServicioMovil.set(null)">
             <app-icon name="edit" [size]="19" />
             <span>Editar mi perfil</span>
           </a>
@@ -806,6 +791,37 @@
             <app-icon name="log-out" [size]="19" />
             <span>Cerrar sesión y liberar fichas</span>
           </button>
+        </div>
+      </div>
+      <div class="service-mobile-nav-menu" data-menu-servicio="mas">
+        <button type="button" class="service-mobile-nav-item"
+          [attr.aria-current]="vistaMovilActiva() !== 'mis-fichas' && vistaMovilActiva() !== 'ayuda' ? 'true' : null"
+          [attr.aria-expanded]="menuServicioMovil() === 'mas'" aria-controls="servicio-mas-movil"
+          (click)="menuServicioMovil.update(menu => menu === 'mas' ? null : 'mas')">
+          <span class="service-mobile-nav-icon"><app-icon name="dots" [size]="22" /></span>
+          <span>Más</span>
+        </button>
+        <div id="servicio-mas-movil" class="service-mobile-nav-panel" [hidden]="menuServicioMovil() !== 'mas'">
+          <button type="button" [attr.aria-current]="vistaMovilActiva() === 'entregadas' ? 'true' : null"
+            (click)="navegarServicioMovil('entregadas')">
+            <app-icon name="package" [size]="19" /><span>Entregadas</span>
+          </button>
+          <button type="button" [attr.aria-current]="vistaMovilActiva() === 'todas' ? 'true' : null"
+            (click)="navegarServicioMovil('todas')">
+            <app-icon name="dashboard" [size]="19" /><span>Todas las fichas</span>
+          </button>
+          @if (tableroDeliveryHabilitado() && sesionSeleccionada()) {
+            <button type="button" [attr.aria-current]="vistaMovilActiva() === 'delivery' ? 'true' : null"
+              (click)="navegarServicioMovil('delivery')">
+              <app-icon name="map-pin" [size]="19" /><span>Delivery</span>
+            </button>
+          }
+          @if (sesionSeleccionada()) {
+            <button type="button" [disabled]="cambiandoDisponibilidad()" (click)="cambiarDisponibilidad()">
+              <app-icon name="clock" [size]="19" />
+              <span>{{ meseroDisponible() ? 'Pausar pedidos' : 'Recibir pedidos' }}</span>
+            </button>
+          }
         </div>
       </div>
     </nav>

@@ -189,7 +189,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   private readonly deliveryLocal = inject(DeliveryLocal);
   readonly tableroDeliveryHabilitado = signal(false);
   readonly viendoTableroDelivery = signal(false);
-  readonly menuPerfilMovilAbierto = signal(false);
+  readonly menuServicioMovil = signal<'perfil' | 'mas' | null>(null);
   private readonly tableroDeliveryMovil = viewChild<DeliveryBoard>('tableroDeliveryMovil');
   protected readonly seccionServicioPorEnfocar = signal<'delivery' | 'fichas' | null>(null);
   readonly navegacionServicioMovilBloqueada = computed(() => {
@@ -211,9 +211,10 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   @HostListener('document:click', ['$event'])
   cerrarMenuUsuarioFuera(event: MouseEvent): void {
-    if (this.menuPerfilMovilAbierto()) {
-      const opciones = this.elementRef.nativeElement.querySelector('.service-mobile-nav-profile');
-      if (!opciones?.contains(event.target as Node)) this.menuPerfilMovilAbierto.set(false);
+    const menuMovil = this.menuServicioMovil();
+    if (menuMovil) {
+      const opciones = this.elementRef.nativeElement.querySelector(`[data-menu-servicio="${menuMovil}"]`);
+      if (!opciones?.contains(event.target as Node)) this.menuServicioMovil.set(null);
     }
     const menu = this.elementRef.nativeElement.querySelector('.service-user-menu');
     if (this.menuUsuarioAbierto() && menu && !menu.contains(event.target as Node)) {
@@ -223,10 +224,11 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   cerrarMenuUsuarioEscape(): void {
-    if (this.menuPerfilMovilAbierto()) {
-      this.menuPerfilMovilAbierto.set(false);
+    const menuMovil = this.menuServicioMovil();
+    if (menuMovil) {
+      this.menuServicioMovil.set(null);
       if (!this.navegacionServicioMovilBloqueada()) {
-        this.elementRef.nativeElement.querySelector<HTMLButtonElement>('.service-mobile-profile-trigger')?.focus();
+        this.elementRef.nativeElement.querySelector<HTMLButtonElement>(`[data-menu-servicio="${menuMovil}"] > button`)?.focus();
       }
       return;
     }
@@ -398,7 +400,10 @@ export class ServicioHome implements OnInit, OnDestroy {
     if ((vista === 'ayuda' || vista === 'delivery') && !this.sesionSeleccionada()) return;
     if (vista === 'delivery' && !this.tableroDeliveryHabilitado()) return;
 
-    this.menuPerfilMovilAbierto.set(false);
+    if (this.menuServicioMovil() === 'mas') {
+      this.elementRef.nativeElement.querySelector<HTMLButtonElement>('[data-menu-servicio="mas"] > button')?.focus({ preventScroll: true });
+    }
+    this.menuServicioMovil.set(null);
 
     if (vista === 'delivery') {
       // Conserva el estado de las fichas al entrar y deja el cobro al tablero existente.
@@ -979,6 +984,7 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   tomarPedidoLlamada(): void {
     this.accionesRapidasAbiertas.set(false);
+    this.menuServicioMovil.set(null);
     this.router.navigate(['/preordenes/nueva'], { queryParams: { origen: 'llamada' } });
   }
 
@@ -996,7 +1002,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   cerrarSesionAplicacion(): void {
-    this.menuPerfilMovilAbierto.set(false);
+    this.menuServicioMovil.set(null);
     this.menuUsuarioAbierto.set(false);
     if (this.esMesero()) {
       this.cerrarMiSesion();
