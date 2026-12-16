@@ -206,7 +206,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   });
   readonly modifierColorStyle = modifierColorStyle;
   menuUsuarioAbierto = signal(false);
-  avatarFallido = signal(false);
+  avatarFallido = signal<string | null>(null);
   usuarioCabecera = computed(() => this.auth.usuarioActual());
 
   @HostListener('document:click', ['$event'])

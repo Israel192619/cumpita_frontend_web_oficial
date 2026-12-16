@@ -1,3 +1,12 @@
+<ng-template #avatarServicio>
+  @let url = usuarioCabecera()?.perfil_usuarios?.avatar_url;
+  @if (url && avatarFallido() !== url) {
+    <img [src]="url" alt="" (error)="avatarFallido.set(url)">
+  } @else {
+    <app-icon name="user" [size]="22" />
+  }
+</ng-template>
+
 <main class="service-page" [attr.data-text-size]="tamanoTexto()" [class.text-enlarged]="tamanoTexto() !== 'normal'" [class.service-lightweight]="modoLigero()" [class.service-page--mobile-nav]="esMesero()">
   @if (esMesero()) {
     <header class="service-header service-header--waiter" [class.has-fortress-frame]="nivelLogros()>0">
@@ -6,11 +15,7 @@
         <div class="brand"><span>MESERO</span><h1>Servicio<span class="service-title-dot" aria-hidden="true">.</span></h1></div>
         <div class="service-user-menu">
           <button type="button" class="service-user-trigger" [attr.aria-expanded]="menuUsuarioAbierto()" aria-controls="service-user-dropdown" (click)="menuUsuarioAbierto.update(abierto => !abierto)">
-            <span class="service-user-avatar">
-              @if (usuarioCabecera()?.perfil_usuarios?.avatar_url && !avatarFallido()) {
-                <img [src]="usuarioCabecera()!.perfil_usuarios!.avatar_url" alt="" (error)="avatarFallido.set(true)">
-              } @else { <app-icon name="user" [size]="23" /> }
-            </span>
+            <span class="service-user-avatar"><ng-container *ngTemplateOutlet="avatarServicio" /></span>
             <span class="service-user-copy"><b>{{ usuarioCabecera()?.name || sesionSeleccionada()?.user?.name }}</b><small>Mesero</small></span>
             <app-icon [name]="menuUsuarioAbierto() ? 'chevron-up' : 'chevron-down'" [size]="16" />
           </button>
@@ -778,7 +783,7 @@
         <button type="button" class="service-mobile-nav-item"
           [attr.aria-expanded]="menuServicioMovil() === 'perfil'" aria-controls="servicio-perfil-movil"
           (click)="menuServicioMovil.update(menu => menu === 'perfil' ? null : 'perfil')">
-          <span class="service-mobile-nav-icon"><app-icon name="user" [size]="22" /></span>
+          <span class="service-mobile-nav-icon service-mobile-avatar"><ng-container *ngTemplateOutlet="avatarServicio" /></span>
           <span>Yo</span>
         </button>
         <div id="servicio-perfil-movil" class="service-mobile-nav-panel" [hidden]="menuServicioMovil() !== 'perfil'">

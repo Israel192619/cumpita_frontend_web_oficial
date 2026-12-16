@@ -13,6 +13,10 @@
     display: none;
   }
 
+  .service-page--mobile-nav .waiter-header-top .service-user-avatar {
+    display: none;
+  }
+
   .service-page--mobile-nav #servicio-mis-fichas,
   .service-page--mobile-nav #servicio-tablero-delivery {
     scroll-margin-top: 12px;
@@ -76,6 +80,14 @@
     min-height: 29px;
     place-items: center;
     border-radius: 15px;
+  }
+
+  .service-mobile-avatar img {
+    display: block;
+    width: 27px;
+    height: 27px;
+    border-radius: 50%;
+    object-fit: cover;
   }
 
   .service-mobile-nav-item[aria-current='true'],
