@@ -189,12 +189,13 @@ export class ServicioHome implements OnInit, OnDestroy {
   private readonly deliveryLocal = inject(DeliveryLocal);
   readonly tableroDeliveryHabilitado = signal(false);
   readonly viendoTableroDelivery = signal(false);
-  readonly menuServicioMovilAbierto = signal(false);
+  readonly menuPerfilMovilAbierto = signal(false);
   private readonly tableroDeliveryMovil = viewChild<DeliveryBoard>('tableroDeliveryMovil');
   protected readonly seccionServicioPorEnfocar = signal<'delivery' | 'fichas' | null>(null);
   readonly navegacionServicioMovilBloqueada = computed(() => {
     const delivery = this.tableroDeliveryMovil();
-    return !!(delivery?.cobro() || delivery?.procesandoPago() || delivery?.cobroOffline());
+    return this.confirmarCierre() || this.procesando() === 'cerrar'
+      || !!(delivery?.cobro() || delivery?.procesandoPago() || delivery?.cobroOffline());
   });
   readonly vistaMovilActiva = computed<VistaServicioMovil>(() => {
     if (this.viendoTableroDelivery() && this.tableroDeliveryHabilitado() && this.sesionSeleccionada()) return 'delivery';
@@ -210,9 +211,9 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   @HostListener('document:click', ['$event'])
   cerrarMenuUsuarioFuera(event: MouseEvent): void {
-    if (this.menuServicioMovilAbierto()) {
-      const opciones = this.elementRef.nativeElement.querySelector('.service-mobile-nav-more');
-      if (!opciones?.contains(event.target as Node)) this.menuServicioMovilAbierto.set(false);
+    if (this.menuPerfilMovilAbierto()) {
+      const opciones = this.elementRef.nativeElement.querySelector('.service-mobile-nav-profile');
+      if (!opciones?.contains(event.target as Node)) this.menuPerfilMovilAbierto.set(false);
     }
     const menu = this.elementRef.nativeElement.querySelector('.service-user-menu');
     if (this.menuUsuarioAbierto() && menu && !menu.contains(event.target as Node)) {
@@ -222,9 +223,11 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   cerrarMenuUsuarioEscape(): void {
-    if (this.menuServicioMovilAbierto()) {
-      this.menuServicioMovilAbierto.set(false);
-      this.elementRef.nativeElement.querySelector<HTMLButtonElement>('.service-mobile-nav-trigger')?.focus();
+    if (this.menuPerfilMovilAbierto()) {
+      this.menuPerfilMovilAbierto.set(false);
+      if (!this.navegacionServicioMovilBloqueada()) {
+        this.elementRef.nativeElement.querySelector<HTMLButtonElement>('.service-mobile-profile-trigger')?.focus();
+      }
       return;
     }
     if (!this.menuUsuarioAbierto()) return;
@@ -395,8 +398,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     if ((vista === 'ayuda' || vista === 'delivery') && !this.sesionSeleccionada()) return;
     if (vista === 'delivery' && !this.tableroDeliveryHabilitado()) return;
 
-    const volverAlBotonMas = vista === 'todas' && this.menuServicioMovilAbierto();
-    this.menuServicioMovilAbierto.set(false);
+    this.menuPerfilMovilAbierto.set(false);
 
     if (vista === 'delivery') {
       // Conserva el estado de las fichas al entrar y deja el cobro al tablero existente.
@@ -416,9 +418,6 @@ export class ServicioHome implements OnInit, OnDestroy {
       this.viendoAyuda.set(false);
       this.viendoTodas.set(false);
       this.viendoEntregadas.set(false);
-    }
-    if (volverAlBotonMas) {
-      this.elementRef.nativeElement.querySelector<HTMLButtonElement>('.service-mobile-nav-trigger')?.focus({ preventScroll: true });
     }
     this.seccionServicioPorEnfocar.set('fichas');
   }
@@ -997,6 +996,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   cerrarSesionAplicacion(): void {
+    this.menuPerfilMovilAbierto.set(false);
     this.menuUsuarioAbierto.set(false);
     if (this.esMesero()) {
       this.cerrarMiSesion();

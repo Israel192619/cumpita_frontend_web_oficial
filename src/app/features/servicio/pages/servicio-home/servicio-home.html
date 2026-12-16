@@ -783,19 +783,28 @@
         <span class="service-mobile-nav-icon"><app-icon name="package" [size]="22" /></span>
         <span>Entregadas</span>
       </button>
-      <div class="service-mobile-nav-more">
-        <button type="button" class="service-mobile-nav-item service-mobile-nav-trigger"
-          [attr.aria-current]="vistaMovilActiva() === 'todas' ? 'true' : null"
-          [attr.aria-expanded]="menuServicioMovilAbierto()" aria-controls="servicio-menu-movil"
-          (click)="menuServicioMovilAbierto.update(abierto => !abierto)">
-          <span class="service-mobile-nav-icon"><app-icon name="dots" [size]="22" /></span>
-          <span>Más</span>
+      <button type="button" class="service-mobile-nav-item"
+        [attr.aria-current]="vistaMovilActiva() === 'todas' ? 'true' : null"
+        (click)="navegarServicioMovil('todas')">
+        <span class="service-mobile-nav-icon"><app-icon name="dashboard" [size]="22" /></span>
+        <span>Todas</span>
+      </button>
+      <div class="service-mobile-nav-profile">
+        <button type="button" class="service-mobile-nav-item service-mobile-profile-trigger"
+          [attr.aria-expanded]="menuPerfilMovilAbierto()" aria-controls="servicio-perfil-movil"
+          (click)="menuPerfilMovilAbierto.update(abierto => !abierto)">
+          <span class="service-mobile-nav-icon"><app-icon name="user" [size]="22" /></span>
+          <span>Mi perfil</span>
         </button>
-        <div id="servicio-menu-movil" class="service-mobile-nav-panel" [hidden]="!menuServicioMovilAbierto()">
-          <button type="button" [attr.aria-current]="vistaMovilActiva() === 'todas' ? 'true' : null"
-            (click)="navegarServicioMovil('todas')">
-            <app-icon name="clipboard" [size]="20" />
-            <span>Todas las fichas</span>
+        <div id="servicio-perfil-movil" class="service-mobile-nav-panel" [hidden]="!menuPerfilMovilAbierto()">
+          <a routerLink="/perfil" (click)="menuPerfilMovilAbierto.set(false)">
+            <app-icon name="edit" [size]="19" />
+            <span>Editar mi perfil</span>
+          </a>
+          <button type="button" class="service-mobile-profile-logout" [disabled]="!!procesando()"
+            (click)="cerrarSesionAplicacion()">
+            <app-icon name="log-out" [size]="19" />
+            <span>Cerrar sesión y liberar fichas</span>
           </button>
         </div>
       </div>
