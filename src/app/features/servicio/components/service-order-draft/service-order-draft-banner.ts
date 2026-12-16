@@ -10,13 +10,13 @@ import { ServiceOrderDraft } from '../../services/service-order-draft';
         <span><strong>Pedido en borrador</strong>
           @if (productos() > 0) { <small>{{ productos() }} {{ productos() === 1 ? 'producto' : 'productos' }}</small> }
         </span>
-        @if (!enPos()) { <button type="button" [disabled]="bloqueado()" (click)="retomar.emit()">Retomar</button> }
+        <button type="button" [disabled]="bloqueado()" (click)="retomar.emit()">Retomar</button>
         <button type="button" class="discard" [disabled]="bloqueado()" (click)="confirmarDescarte(pedido.savedAt)">Descartar</button>
       </div>
     }
   `,
   styles: `
-    :host { display: block; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 700; }
+    :host { display: block; position: sticky; top: max(var(--app-notices-height, 0px), env(safe-area-inset-top, 0px)); z-index: 700; }
     .draft-banner { display: flex; align-items: center; gap: .25rem; padding: .25rem .5rem;
       border: 1px solid var(--color-border); border-radius: .6rem; background: var(--color-surface);
       color: var(--color-text); font-size: .8125rem; }
@@ -31,9 +31,7 @@ import { ServiceOrderDraft } from '../../services/service-order-draft';
 export class ServiceOrderDraftBanner {
   readonly userId = input.required<number>();
   readonly bloqueado = input(false);
-  readonly enPos = input(false);
   readonly retomar = output<void>();
-  readonly descartado = output<void>();
   private readonly drafts = inject(ServiceOrderDraft);
   private readonly confirm = inject(ConfirmDialogService);
   readonly draft = computed(() => this.drafts.read(this.userId()));
@@ -49,7 +47,6 @@ export class ServiceOrderDraftBanner {
     }).subscribe(confirmado => {
       if (!confirmado || this.drafts.read(userId)?.savedAt !== savedAt) return;
       this.drafts.write(userId, null);
-      this.descartado.emit();
     });
   }
 }

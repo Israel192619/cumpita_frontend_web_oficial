@@ -1,0 +1,20 @@
+:host { padding-top: var(--app-notices-height, 0px); }
+
+.app-notices {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 950;
+  display: grid;
+  justify-items: end;
+  pointer-events: none;
+}
+
+.app-notices > * { pointer-events: auto; }
+
+.app-notices:has(.update-notice, .update-pill, .connection-notice) {
+  padding: max(.35rem, env(safe-area-inset-top, 0px)) .65rem .35rem;
+}
+
+@media (max-width: 767px) {
+  .app-notices { justify-items: stretch; }
+}
