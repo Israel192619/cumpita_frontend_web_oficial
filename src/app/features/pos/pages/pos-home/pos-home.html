@@ -58,7 +58,7 @@
   </section>
 
   <ng-template #arrivalRibbon>@if(operationMode==='pos'){<app-preorder-arrival-ribbon [orders]="preorders()" [busy]="preorderArrivalProcessingId()" [fresh]="!orderListsLoadError()" (arrive)="onActivatePreorder($event)" (refresh)="refreshPreorderArrivals()" />}</ng-template>
-  <div class="pos-layout" [attr.inert]="operationMode === 'pos' && (isProductSelectorOpen() || isCheckoutModalOpen()) ? '' : null">
+  <div class="pos-layout" [class.pos-layout--profile]="mobileProfileOpen()" [attr.inert]="operationMode === 'pos' && (isProductSelectorOpen() || isCheckoutModalOpen()) ? '' : null">
 
  
     <div class="pos-left-column">
@@ -117,6 +117,7 @@
       </div>
     </div>
 
+    @if (operationMode !== 'pos' || !isCajero()) {
     <div class="mobile-pos-actions">
       <button type="button" class="mobile-pos-back" (click)="onBackRequested()" [attr.aria-label]="isCajero() ? 'Cerrar sesión' : 'Volver'" [title]="isCajero() ? 'Cerrar sesión' : 'Volver'">
         @if (isCajero()) { <app-icon name="log-out" [size]="18" /><span>Cerrar sesión</span> } @else { <app-icon name="arrow-left" [size]="20" /> }
@@ -126,6 +127,8 @@
         <ng-container [ngTemplateOutlet]="mobilePosActions" />
       }
     </div>
+
+    }
 
     <div class="mobile-product-tools">
       <div class="mobile-product-search">
@@ -221,8 +224,33 @@
       </div>
   </ng-template>
 
+  <ng-template #accountAvatar>
+      @if (cajaUsuario()?.perfil_usuarios?.avatar_url; as url) {
+        @if (mobileAvatarFailed() !== url) {
+          <img [src]="url" alt="" (error)="mobileAvatarFailed.set(url)">
+        } @else { <app-icon name="user" [size]="22" /> }
+      } @else { <app-icon name="user" [size]="22" /> }
+  </ng-template>
+  @if (operationMode === 'pos' && isCajero()) {
+    @if (mobileProfileOpen()) {
+      <section #mobileProfile class="pos-mobile-profile" id="pos-mobile-profile" tabindex="-1" aria-labelledby="pos-mobile-profile-name">
+        <div class="pos-mobile-profile__content">
+          <span class="pos-mobile-profile__avatar"><ng-container [ngTemplateOutlet]="accountAvatar" /></span>
+          <div class="pos-mobile-profile__identity">
+            <h1 id="pos-mobile-profile-name">{{ cajaUsuario()?.name || 'Mi perfil' }}</h1>
+            <span>Caja</span>
+          </div>
+          <div class="pos-mobile-profile__actions">
+            <a routerLink="/perfil"><app-icon name="edit" [size]="20" /> Editar mi perfil</a>
+            <button type="button" class="pos-mobile-profile__logout" [disabled]="mobileNavBlocked()"
+              (click)="onBackRequested(true)"><app-icon name="log-out" [size]="20" /> Cerrar sesión</button>
+          </div>
+        </div>
+      </section>
+    }
+  }
   @if (operationMode === 'pos') {
-    <nav class="pos-mobile-nav" aria-label="Caja móvil"
+    <nav class="pos-mobile-nav" [class.pos-mobile-nav--with-profile]="isCajero()" aria-label="Caja móvil"
       [attr.inert]="mobileNavBlocked() ? '' : null">
       <button #mobileProductsNav type="button" class="pos-mobile-nav__item" aria-haspopup="dialog"
         (click)="openProductSelector()">
@@ -230,7 +258,7 @@
         <span>Productos</span>
       </button>
       <button type="button" class="pos-mobile-nav__item"
-        [attr.aria-current]="isMobileActionsOpen() ? null : 'page'"
+        [attr.aria-current]="isMobileActionsOpen() || mobileProfileOpen() ? null : 'page'"
         [attr.aria-label]="'Carrito, ' + mobileCartCount() + (mobileCartCount() === 1 ? ' unidad' : ' unidades')"
         (click)="focusMobileCart()">
         <span class="pos-mobile-nav__icon">
@@ -241,6 +269,15 @@
         </span>
         <span>Carrito</span>
       </button>
+      @if (isCajero()) {
+        <button type="button" class="pos-mobile-nav__item" [attr.aria-current]="mobileProfileOpen() ? 'page' : null"
+          [attr.aria-controls]="mobileProfileOpen() ? 'pos-mobile-profile' : null" (click)="openMobileProfile()">
+          <span class="pos-mobile-nav__icon"><span class="pos-mobile-nav__avatar">
+            <ng-container [ngTemplateOutlet]="accountAvatar" />
+          </span></span>
+          <span>Yo</span>
+        </button>
+      }
       <div class="pos-mobile-nav__actions">
         <button #mobileActionsNav type="button" class="pos-mobile-nav__item mobile-pos-more"
           [attr.aria-expanded]="isMobileActionsOpen()"
