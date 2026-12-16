@@ -97,8 +97,9 @@
   }
 
   :host-context([data-theme='dark']) .service-mobile-nav {
-    --service-mobile-active: #ffb196;
-    --service-mobile-highlight: color-mix(in srgb, #ff6a32 21%, var(--color-surface));
+    --service-mobile-active: #67e8ff;
+    --service-mobile-highlight: color-mix(in srgb, var(--service-mobile-active) 17%, var(--color-surface));
+    --service-mobile-glow: 0 0 9px #67e8ff38;
   }
 
   .service-mobile-nav-item,
@@ -151,6 +152,7 @@
 
   .service-mobile-nav-item:is([aria-current='true'], [aria-expanded='true']) .service-mobile-nav-icon {
     background: var(--service-mobile-highlight);
+    box-shadow: var(--service-mobile-glow, none);
   }
 
   .service-mobile-nav-item:disabled {
