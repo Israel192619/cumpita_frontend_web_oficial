@@ -773,10 +773,23 @@
 
   }
 
-  <app-modal [open]="confirmarCierre()" title="Cerrar mi sesión" size="small" (closed)="confirmarCierre.set(false)">
-    <h3>¿Liberar tus fichas y preórdenes?</h3><p>Al cerrar se liberarán las fichas activas y preórdenes programadas que tengas. Se podrán repartir a otros meseros con sesión activa. Los estados y el historial se conservarán.</p>
-    <p>¿Solo quieres cambiar de usuario aquí? Sal de este dispositivo para conservar las fichas y las otras sesiones.</p>
-    <div modal-actions><app-button text="Salir solo de este dispositivo" color="secondary" [disabled]="!!procesando()" (buttonClick)="salirSoloDeEsteDispositivo()" /><app-button text="Seguir atendiendo" color="secondary" (buttonClick)="confirmarCierre.set(false)" /><app-button text="Liberar y cerrar" color="danger" (buttonClick)="cerrarYLiberar()" /></div>
+  <app-modal [open]="confirmarCierre()" title="Cerrar sesión" size="small" [busy]="procesando() === 'cerrar'"
+    (closed)="confirmarCierre.set(false)">
+    <div class="service-logout-options">
+      @if (esAccesoPrincipal()) {
+        <button type="button" [disabled]="!!procesando()" (click)="salirSoloDeEsteDispositivo()">
+          <app-icon name="log-out" [size]="20" aria-hidden="true" />
+          <span><strong>Salir de este dispositivo</strong><small>Conservas tus fichas.</small></span>
+        </button>
+      }
+      <button type="button" class="service-logout-release" [disabled]="!!procesando()" (click)="cerrarYLiberar()">
+        <app-icon name="clipboard" [size]="20" aria-hidden="true" />
+        <span>
+          <strong>{{ procesando() === 'cerrar' ? 'Cerrando sesión…' : 'Liberar y cerrar' }}</strong>
+          <small>Tus fichas y preórdenes quedan disponibles.</small>
+        </span>
+      </button>
+    </div>
   </app-modal>
 
   @if (esMesero()) {

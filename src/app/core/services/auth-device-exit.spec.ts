@@ -30,4 +30,31 @@ describe('Salida solo de este dispositivo', () => {
     TestBed.inject(HttpTestingController).verify();
     for (const key of ['tonito-order-draft-v2:pos', 'tonito_service_text_size_v1']) localStorage.removeItem(key);
   });
+
+  it('borra la sesión antes de recibir respuesta y revoca la credencial que se estaba usando', () => {
+    const navegar = vi.fn().mockResolvedValue(true);
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), {
+      provide: Router, useValue: { navigateByUrl: navegar },
+    }] });
+    localStorage.setItem('auth_token', 'sam-token');
+    sessionStorage.setItem('auth_user', JSON.stringify({ id: 7, name: 'Sam' }));
+    const auth = TestBed.inject(AuthService);
+    const http = TestBed.inject(HttpTestingController);
+    auth.me().subscribe();
+    const perfilPendiente = http.expectOne(request => request.url.endsWith('/me'));
+    auth.logout().subscribe({ error: () => undefined });
+    const revocacion = http.expectOne(request => request.url.endsWith('/logout'));
+
+    expect(revocacion.request.headers.get('Authorization')).toBe('Bearer sam-token');
+    expect(localStorage.getItem('auth_token')).toBeNull();
+    expect(navegar).toHaveBeenCalledWith('/login', { replaceUrl: true });
+
+    perfilPendiente.flush({ id: 7, name: 'Sam' });
+    revocacion.error(new ProgressEvent('error'));
+
+    expect(auth.usuarioActual()).toBeNull();
+    expect(sessionStorage.getItem('auth_user')).toBeNull();
+    expect(auth.getToken()).toBeNull();
+    http.verify();
+  });
 });

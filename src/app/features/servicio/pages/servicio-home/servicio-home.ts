@@ -1004,6 +1004,11 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   salirSoloDeEsteDispositivo(): void {
     if (this.procesando()) return;
+    this.finalizarSalidaDelDispositivo();
+    this.auth.salirSoloDeEsteDispositivo();
+  }
+
+  private finalizarSalidaDelDispositivo(): void {
     this.salidaSoloDispositivo = true;
     this.cerrandoSesion = true;
     this.detenerActividadAutomatica();
@@ -1012,7 +1017,6 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.sesiones.set([]);
     this.sesionSeleccionada.set(null);
     this.limpiarTablero();
-    this.auth.salirSoloDeEsteDispositivo();
   }
 
   cerrarSesionAplicacion(): void {
@@ -1575,10 +1579,8 @@ export class ServicioHome implements OnInit, OnDestroy {
           this.quitarSesionLocal(sesion.session_id);
           this.toastr.warning('La sesión de Servicio expiró. Ingresa nuevamente.');
           if (sesion.principal) {
-            this.detenerActividadAutomatica();
-            this.limpiarTablero();
-            this.auth.marcarCierreServicioCelular();
-            this.router.navigateByUrl('/login', { replaceUrl: true });
+            this.finalizarSalidaDelDispositivo();
+            this.auth.salirSoloDeEsteDispositivo();
           } else {
             this.cargar(false);
           }
@@ -2363,9 +2365,9 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   cerrarMiSesion(): void {
-    const sesion = this.sesionSeleccionada();
-    if (!sesion || this.procesando() === 'cerrar') return;
-    if (this.viendoPerfilMovil() || this.misFichas().length > 0) {
+    const sesion = this.sesionSeleccionada() ?? this.sesionPrincipal;
+    if (!sesion || this.procesando()) return;
+    if (this.viendoPerfilMovil() || this.misFichas().length > 0 || this.preordenesAsignadas().length > 0) {
       this.confirmarCierre.set(true);
       return;
     }
@@ -2373,7 +2375,6 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   cerrarYLiberar(): void {
-    this.confirmarCierre.set(false);
     this.ejecutarCierre(true);
   }
 
@@ -2456,14 +2457,20 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   private ejecutarCierre(liberarFichas: boolean): void {
-    const sesion = this.sesionSeleccionada();
-    if (!sesion) return;
+    const sesion = this.sesionSeleccionada() ?? this.sesionPrincipal;
+    if (!sesion || this.procesando()) return;
     this.cerrandoSesion = true;
     this.detenerActividadAutomatica();
     this.procesando.set('cerrar');
     this.servicio.cerrarSesion(sesion.token, liberarFichas).subscribe({
-      next: () => this.finalizarCierre(sesion.session_id),
+      next: () => this.finalizarCierre(sesion),
       error: error => {
+        if (error.status === 401 && sesion.principal) {
+          this.toastr.warning('Tu sesión expiró. Vuelve a ingresar para revisar tus fichas.');
+          this.finalizarSalidaDelDispositivo();
+          this.auth.salirSoloDeEsteDispositivo();
+          return;
+        }
         this.cerrandoSesion = false;
         this.activarTiempoReal();
         this.procesando.set(null);
@@ -2479,18 +2486,14 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   cerrarIngreso(): void { this.mostrarIngreso.set(false); this.pin.reset(); }
 
-  private finalizarCierre(sessionId: string): void {
-    if (this.sesionSeleccionada()?.principal) {
-      this.sesiones.set([]);
-      this.sesionSeleccionada.set(null);
-      this.limpiarTablero();
-      this.cerrandoSesion = false;
-      this.procesando.set(null);
-      this.auth.marcarCierreServicioCelular();
-      this.router.navigateByUrl('/login', { replaceUrl: true });
+  private finalizarCierre(sesion: ServicioSesion): void {
+    if (sesion.principal) {
+      this.finalizarSalidaDelDispositivo();
+      this.auth.logout().subscribe({ error: () => undefined });
       return;
     }
-    this.quitarSesionLocal(sessionId);
+    this.confirmarCierre.set(false);
+    this.quitarSesionLocal(sesion.session_id);
     this.cerrandoSesion = false;
     this.procesando.set(null);
     this.activarTiempoReal();

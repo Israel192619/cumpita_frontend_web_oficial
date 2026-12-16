@@ -25,7 +25,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
 
-      if (errorManejadoLocalmente || connectivityFailure(err)) return throwError(() => err);
+      if (errorManejadoLocalmente || connectivityFailure(err) || req.url.endsWith('/logout')) return throwError(() => err);
 
       switch (err.status) {
 

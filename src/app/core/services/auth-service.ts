@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
-import { catchError, finalize, from, Observable, shareReplay, tap } from 'rxjs';
+import { catchError, defer, finalize, from, Observable, of, shareReplay, tap } from 'rxjs';
 import { Router } from '@angular/router';
 import { User } from '../models';
 import { TvSessionService } from './tv-session-service';
@@ -41,22 +41,22 @@ export class AuthService {
   }
 
   logout() {
-    return (this.tvSession.remembered ? this.tvSession.logout() : this.http.post(`${this.apiUrl}/logout`, {})).pipe(
-      finalize(() => {
-        localStorage.removeItem('auth_token');
-        sessionStorage.removeItem(this.usuarioCacheKey);
-        sessionStorage.removeItem('tonito-read-cache-v1');
-        this.usuarioActual.set(null);
-        this.meRequest = undefined;
-        this.limpiarCierreServicioCelular();
-        this.router.navigate(['/login']);
-      })
-    );
+    return defer(() => {
+      if (this.tvSession.remembered) {
+        return this.tvSession.logout().pipe(finalize(() => this.salirSoloDeEsteDispositivo()));
+      }
+      const token = this.getToken();
+      this.salirSoloDeEsteDispositivo();
+      return token ? this.http.post(`${this.apiUrl}/logout`, {}, {
+        headers: { Authorization: `Bearer ${token}` },
+        keepalive: true,
+      }) : of(null);
+    });
   }
 
   salirSoloDeEsteDispositivo(): void {
     // No llamar a logout ni a Servicio: las fichas y otras sesiones se conservan.
-    for (const key of ['auth_token', 'servicio_sesiones']) localStorage.removeItem(key);
+    for (const key of ['auth_token', 'servicio_sesiones', 'tonito-perfil-servicio']) localStorage.removeItem(key);
     for (const key of [this.usuarioCacheKey, 'tonito-read-cache-v1', 'servicio_edicion_token', 'servicio_edicion_orden_id', this.servicioCerradoKey]) sessionStorage.removeItem(key);
     this.usuarioActual.set(null);
     this.meRequest = undefined;
@@ -69,8 +69,10 @@ export class AuthService {
 
   me(): Observable<User> {
     if (!this.meRequest) {
+      const token = this.getToken();
       this.meRequest = this.http.get<User>(`${this.apiUrl}/me`).pipe(
         tap(user => {
+          if (this.getToken() !== token) return;
           sessionStorage.setItem(this.usuarioCacheKey, JSON.stringify(user));
           this.usuarioActual.set(user);
         }),
@@ -122,8 +124,10 @@ export class AuthService {
   }
 
   actualizarPerfil(data: FormData): Observable<User> {
+    const token = this.getToken();
     return this.http.post<User>(`${this.apiUrl}/me/profile`, data).pipe(
       tap(user => {
+        if (this.getToken() !== token) return;
         sessionStorage.setItem(this.usuarioCacheKey, JSON.stringify(user));
         this.usuarioActual.set(user);
         this.meRequest = undefined;
@@ -151,10 +155,6 @@ export class AuthService {
   }
   listarMeserosAccesoRapido(): Observable<{ meseros: { id: number; name: string }[] }> {
     return this.http.get<{ meseros: { id: number; name: string }[] }>(`${this.apiUrl}/acceso-rapido/meseros`);
-  }
-
-  marcarCierreServicioCelular(): void {
-    sessionStorage.setItem(this.servicioCerradoKey, '1');
   }
 
   servicioCelularCerrado(): boolean {
