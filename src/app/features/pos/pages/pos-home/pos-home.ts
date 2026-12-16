@@ -6,7 +6,7 @@ import { CambioProducto, sincronizarProductoCarrito } from '../../services/cart-
 import { formatOrderElapsed } from '../../services/order-wait-time';
 import { MesasModalComponent } from '../../components/mesas-modal/mesas-modal';
 import { availableProductUnits } from '../../components/product-grid/product-availability';
-import { Component, signal, computed, effect, OnInit, OnDestroy, ViewChild, HostListener, inject } from '@angular/core';
+import { Component, signal, computed, effect, OnInit, OnDestroy, ViewChild, HostListener, inject, afterNextRender, Injector, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, Observable, shareReplay, Subscription } from 'rxjs';
@@ -65,11 +65,16 @@ export function posErrorMessage(error: any, fallback: string): string {
     MesasModalComponent,
   ],
   templateUrl: './pos-home.html',
-  styleUrls: ['./pos-home.css', './pos-home-modals.css', './pos-home-refined.css'],
+  styleUrls: ['./pos-home.css', './pos-home-modals.css', './pos-home-refined.css', './pos-mobile-nav.css'],
 })
 export class PosHome implements OnInit, OnDestroy {
   searchFocusTarget = signal<'product' | 'client'>('product');
   @ViewChild(CartPanelComponent) private cartPanel?: CartPanelComponent;
+  @ViewChild('mobileCart') private mobileCart?: ElementRef<HTMLElement>;
+  @ViewChild('mobileProductsNav') private mobileProductsNav?: ElementRef<HTMLButtonElement>;
+  @ViewChild('mobileActionsNav') private mobileActionsNav?: ElementRef<HTMLButtonElement>;
+  @ViewChild('mobileCatalogSearch') private mobileCatalogSearch?: ElementRef<HTMLInputElement>;
+  private readonly renderInjector = inject(Injector);
   readonly operationMode: 'pos' | 'preorden';
   readonly isPhoneOrderMode: boolean;
   readonly isServiceEditMode: boolean;
@@ -308,6 +313,13 @@ export class PosHome implements OnInit, OnDestroy {
   isCorrectingPayment = signal(false);
   isProductSelectorOpen = signal<boolean>(false);
   isMobileActionsOpen = signal<boolean>(false);
+  readonly mobileNavBlocked = computed(() =>
+    this.isProductSelectorOpen() || this.isCheckoutModalOpen() || this.isProcessingCheckout() ||
+    this.isCajaModalOpen() || this.isPendingOrdersModalOpen() || this.isDeliveryCashModalOpen() ||
+    this.isTodayOrdersModalOpen() || this.isGastoModalOpen() || this.isMovimientoModalOpen() ||
+    this.isPreordersModalOpen() || this.isHistoryModalOpen()
+  );
+  readonly mobileCartCount = computed(() => this.carrito().reduce((count, item) => count + item.cantidad, 0));
   isCajero = signal(false);
 
   pendingOrdersCount = computed(() => this.pendingOrders().length);
@@ -2934,10 +2946,26 @@ export class PosHome implements OnInit, OnDestroy {
     if (!producto.activo || (producto.maneja_stock && (producto.stock ?? 0) <= 0)) return;
     this.onProductAdded(producto);
     this.productSearchQuery.set('');
+    if (this.operationMode === 'pos' && this.isProductSelectorOpen()) this.closeProductSelector();
   }
 
   openProductSelector(): void {
+    if (this.isProcessingCheckout() || this.isCheckoutModalOpen()) return;
+    this.isMobileActionsOpen.set(false);
     this.isProductSelectorOpen.set(true);
+    if (this.operationMode !== 'pos') return;
+    afterNextRender(() => {
+      if (this.isProductSelectorOpen()) {
+        // Focus the dialog's close button so opening the catalog on touch does not summon the keyboard.
+        this.mobileCatalogSearch?.nativeElement.closest('[role="dialog"]')
+          ?.querySelector<HTMLButtonElement>('.modal-close')?.focus({ preventScroll: true });
+      }
+    }, { injector: this.renderInjector });
+  }
+
+  focusMobileCart(): void {
+    this.isMobileActionsOpen.set(false);
+    this.mobileCart?.nativeElement.focus({ preventScroll: true });
   }
 
   toggleMobileActions(): void {
@@ -2953,7 +2981,9 @@ export class PosHome implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   closeMobileActionsOnEscape(): void {
+    if (!this.isMobileActionsOpen()) return;
     this.isMobileActionsOpen.set(false);
+    this.mobileActionsNav?.nativeElement.focus({ preventScroll: true });
   }
 
   openMobilePendingOrders(): void {
@@ -2986,12 +3016,19 @@ export class PosHome implements OnInit, OnDestroy {
     }
   }
 
-  closeProductSelector(): void {
+  closeProductSelector(restoreFocus = false): void {
     this.isProductSelectorOpen.set(false);
+    if (this.operationMode !== 'pos') return;
+    if (this.productSearchTimer) clearTimeout(this.productSearchTimer);
+    if (restoreFocus) {
+      afterNextRender(() => this.mobileProductsNav?.nativeElement.focus({ preventScroll: true }),
+        { injector: this.renderInjector });
+    }
   }
 
   onMobileProductAdded(product: Producto): void {
     this.onProductAdded(product);
+    if (this.operationMode === 'pos') this.productSearchQuery.set('');
     this.closeProductSelector();
   }
 
@@ -3231,7 +3268,10 @@ export class PosHome implements OnInit, OnDestroy {
   }
 
   readonly arrivalRibbonMobile=signal(window.innerWidth<=700);
-  @HostListener('window:resize') updateArrivalRibbonViewport():void {this.arrivalRibbonMobile.set(window.innerWidth<=700);}
+  @HostListener('window:resize') updateArrivalRibbonViewport():void {
+    this.arrivalRibbonMobile.set(window.innerWidth <= 700);
+    if (window.innerWidth > 700) this.isMobileActionsOpen.set(false);
+  }
   refreshPreorderArrivals(): void {this.refreshOrderLists();}
   preorderArrivalProcessingId = signal<number | null>(null);
   onActivatePreorder(order: Order): void {
