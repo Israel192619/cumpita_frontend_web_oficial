@@ -1,4 +1,4 @@
-<main class="service-page" [attr.data-text-size]="tamanoTexto()" [class.text-enlarged]="tamanoTexto() !== 'normal'" [class.service-lightweight]="modoLigero()">
+<main class="service-page" [attr.data-text-size]="tamanoTexto()" [class.text-enlarged]="tamanoTexto() !== 'normal'" [class.service-lightweight]="modoLigero()" [class.service-page--mobile-nav]="esMesero()">
   @if (esMesero()) {
     <header class="service-header service-header--waiter" [class.has-fortress-frame]="nivelLogros()>0">
       @if(nivelLogros()>0){<app-service-fortress-frame [level]="nivelLogros()" />}
@@ -82,9 +82,9 @@
     @if (viendoTableroDelivery()) {
       @for (sesion of [sesionDelivery]; track sesion.session_id) {
         @defer (when viendoTableroDelivery()) {
-          <app-delivery-board [sesion]="sesion" [fecha]="fechaTablero()" [fechaHoy]="fechaHoy" (cerrar)="viendoTableroDelivery.set(false)" (cobrado)="cargar(false)" />
+          <app-delivery-board id="servicio-tablero-delivery" [sesion]="sesion" [fecha]="fechaTablero()" [fechaHoy]="fechaHoy" (cerrar)="viendoTableroDelivery.set(false)" (cobrado)="cargar(false)" />
         } @loading {
-          <p role="status">Cargando tablero…</p>
+          <p id="servicio-cargando-delivery" role="status">Cargando tablero…</p>
         }
       }
     } @else {
@@ -267,7 +267,7 @@
           </article>
   </ng-template>
 
-  <section class="board-section my-tickets" #inicioFichas>
+  <section class="board-section my-tickets" id="servicio-mis-fichas" #inicioFichas>
     <div class="section-heading service-view-heading"><div><h2>{{ viendoAyuda() ? 'Ayudar a un compañero' : viendoTodas() ? 'Todas las fichas' : viendoEntregadas() ? 'Mis entregadas' : 'Mis fichas' }}</h2></div><div class="service-view-switch"><button type="button" [class.active]="!viendoAyuda() && !viendoTodas() && !viendoEntregadas()" (click)="viendoAyuda.set(false); viendoTodas.set(false); viendoEntregadas.set(false)">Mis fichas <b>{{ misFichas().length }}</b></button><button type="button" [class.active]="!viendoAyuda() && !viendoTodas() && viendoEntregadas()" (click)="abrirEntregadas()">Entregadas <b>{{ misEntregadas().length }}</b></button><button type="button" [class.active]="viendoAyuda()" [disabled]="!sesionSeleccionada()" (click)="abrirAyuda()">Ayudar <b>{{fichasParaAyudar().length}}</b></button><button type="button" [class.active]="viendoTodas()" (click)="abrirTodas()">Todas</button></div></div>
     <ng-template #paginadorHistorial>
       @let pagina = historialVisible();
@@ -753,6 +753,53 @@
         <app-icon class="quick-settings-gear" name="settings" [size]="28" aria-hidden="true" />
       </button>
     </div>
+  }
+
+  @if (esMesero()) {
+    <nav class="service-mobile-nav" aria-label="Navegación de Servicio">
+      <button type="button" class="service-mobile-nav-item"
+        [attr.aria-current]="vistaMovilActiva() === 'mis-fichas' ? 'true' : null"
+        (click)="navegarServicioMovil('mis-fichas')">
+        <span class="service-mobile-nav-icon"><app-icon name="clipboard" [size]="22" /></span>
+        <span>Mis fichas</span>
+      </button>
+      <button type="button" class="service-mobile-nav-item" [disabled]="!sesionSeleccionada()"
+        [attr.aria-current]="vistaMovilActiva() === 'ayuda' ? 'true' : null"
+        (click)="navegarServicioMovil('ayuda')">
+        <span class="service-mobile-nav-icon"><app-icon name="users" [size]="22" /></span>
+        <span>Ayudar</span>
+      </button>
+      @if (tableroDeliveryHabilitado() && sesionSeleccionada()) {
+        <button type="button" class="service-mobile-nav-item"
+          [attr.aria-current]="vistaMovilActiva() === 'delivery' ? 'true' : null"
+          (click)="navegarServicioMovil('delivery')">
+          <span class="service-mobile-nav-icon"><app-icon name="map-pin" [size]="22" /></span>
+          <span>Delivery</span>
+        </button>
+      }
+      <button type="button" class="service-mobile-nav-item"
+        [attr.aria-current]="vistaMovilActiva() === 'entregadas' ? 'true' : null"
+        (click)="navegarServicioMovil('entregadas')">
+        <span class="service-mobile-nav-icon"><app-icon name="package" [size]="22" /></span>
+        <span>Entregadas</span>
+      </button>
+      <div class="service-mobile-nav-more">
+        <button type="button" class="service-mobile-nav-item service-mobile-nav-trigger"
+          [attr.aria-current]="vistaMovilActiva() === 'todas' ? 'true' : null"
+          [attr.aria-expanded]="menuServicioMovilAbierto()" aria-controls="servicio-menu-movil"
+          (click)="menuServicioMovilAbierto.update(abierto => !abierto)">
+          <span class="service-mobile-nav-icon"><app-icon name="dots" [size]="22" /></span>
+          <span>Más</span>
+        </button>
+        <div id="servicio-menu-movil" class="service-mobile-nav-panel" [hidden]="!menuServicioMovilAbierto()">
+          <button type="button" [attr.aria-current]="vistaMovilActiva() === 'todas' ? 'true' : null"
+            (click)="navegarServicioMovil('todas')">
+            <app-icon name="clipboard" [size]="20" />
+            <span>Todas las fichas</span>
+          </button>
+        </div>
+      </div>
+    </nav>
   }
 </main>
 
