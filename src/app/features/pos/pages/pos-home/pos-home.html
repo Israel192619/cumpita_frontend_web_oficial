@@ -1,4 +1,15 @@
-<div class="pos-container" [posSearchFocus]="searchFocusTarget()">
+<div class="pos-container" [posSearchFocus]="searchFocusTarget()" [class.pos-servicio-movil]="!!usuarioServicioPos()">
+  @if (usuarioServicioPos(); as usuario) {
+    <app-service-order-draft-banner [userId]="usuario.id" [enPos]="isPhoneOrderMode"
+      [bloqueado]="navegacionPosServicioBloqueada()" (retomar)="retomarBorradorServicio()" (descartado)="descartarBorradorAbierto()" />
+    <app-service-mobile-nav activa="pos" [bloqueada]="navegacionPosServicioBloqueada()"
+      [deliveryHabilitado]="deliveryServicioHabilitado" (destino)="navegarDesdePosServicio($event)">
+      <span avatar-servicio>
+        @if (usuario.perfil_usuarios?.avatar_url; as avatar) { <img [src]="avatar" alt=""> }
+        @else { <app-icon name="user" [size]="22" /> }
+      </span>
+    </app-service-mobile-nav>
+  }
   <div *ngIf="offlinePendingCount() > 0 || !offlineConnected()" class="offline-sales-banner" [class.offline-sales-banner--attention]="offlineNeedsAttention() > 0">
     <div>
       <strong>{{ offlinePendingCount() > 0 ? offlinePendingCount() + (offlinePendingCount() === 1 ? ' venta guardada' : ' ventas guardadas') : 'Sin conexión' }}</strong>
@@ -12,8 +23,8 @@
   <div *ngIf="isEditingOrder()" class="edit-mode-banner">
     <div class="edit-mode-content">
       <span class="edit-mode-icon">✎</span>
-      <span class="edit-mode-text">Editando Orden #{{ editingOrder()?.numero_orden || editingOrderId() }}</span>
-      <button type="button" class="edit-mode-cancel" (click)="onCancelEditMode()">Cancelar</button>
+      <span class="edit-mode-text">{{ isServiceEditMode ? 'Editar ficha' : 'Editando Orden' }} {{ fichaServicioEditada || ('#' + (editingOrder()?.numero_orden || editingOrderId())) }}</span>
+      <button type="button" class="edit-mode-cancel" [disabled]="isProcessingCheckout()" (click)="onCancelEditMode()">Cancelar</button>
     </div>
   </div>
 
@@ -54,7 +65,7 @@
       <div class="pos-header-section">
         <app-pos-toolbar
           [mode]="operationMode"
-          [titleOverride]="isServiceEditMode ? 'Editar pedido' : isPhoneOrderMode ? 'Pedido por llamada' : ''"
+          [titleOverride]="isServiceEditMode ? 'Editar ficha' : usuarioServicioPos() && isPhoneOrderMode ? 'Nuevo pedido' : isPhoneOrderMode ? 'Pedido por llamada' : ''"
           [showUserMenu]="isCajero()"
           [backLabel]="isCajero() ? 'Cerrar sesión' : 'Volver'"
           [theme]="themeService.theme()"

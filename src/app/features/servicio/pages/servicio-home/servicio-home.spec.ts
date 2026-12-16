@@ -651,3 +651,57 @@ describe('Navegación móvil de Servicio', () => {
     expect(sinSesion.cargar).not.toHaveBeenCalled();
   });
 });
+
+describe('Cierre de sesión de Servicio', () => {
+  const preparar = (principal: boolean) => {
+    const sesion = { session_id: principal ? 'principal-7' : 'pin-7', token: principal ? undefined : 'pin', principal };
+    const respuesta = new Subject();
+    const componente = Object.assign(Object.create(ServicioHome.prototype), {
+      sesionSeleccionada: signal(sesion), sesiones: signal([sesion]), confirmarCierre: signal(true),
+      procesando: signal(null), menuUsuarioAbierto: signal(false),
+      servicio: { cerrarSesion: vi.fn(() => respuesta) },
+      auth: { logout: vi.fn(() => of(null)), salirSoloDeEsteDispositivo: vi.fn() },
+      toastr: { error: vi.fn() },
+      detenerActividadAutomatica: vi.fn(), limpiarTablero: vi.fn(),
+      activarTiempoReal: vi.fn(), quitarSesionLocal: vi.fn(), cargar: vi.fn(),
+    });
+    return { componente, respuesta };
+  };
+
+  it('confirma la liberación antes de cerrar la cuenta y bloquea acciones repetidas', () => {
+    const { componente, respuesta } = preparar(true);
+    componente.cerrarYLiberar();
+    componente.cerrarYLiberar();
+    componente.salirSoloDeEsteDispositivo();
+
+    expect(componente.servicio.cerrarSesion).toHaveBeenCalledExactlyOnceWith(undefined, true);
+    expect(componente.confirmarCierre()).toBe(true);
+    expect(componente.auth.logout).not.toHaveBeenCalled();
+    expect(componente.auth.salirSoloDeEsteDispositivo).not.toHaveBeenCalled();
+
+    respuesta.next({});
+    expect(componente.auth.logout).toHaveBeenCalledOnce();
+    expect(componente.sesionSeleccionada()).toBeNull();
+  });
+
+  it('conserva la sesión y permite reintentar si el servidor no confirma la liberación', () => {
+    const { componente, respuesta } = preparar(true);
+    componente.cerrarYLiberar();
+    respuesta.error({ status: 0 });
+
+    expect(componente.auth.logout).not.toHaveBeenCalled();
+    expect(componente.sesionSeleccionada()).not.toBeNull();
+    expect(componente.confirmarCierre()).toBe(true);
+    expect(componente.procesando()).toBeNull();
+  });
+
+  it('conserva la cuenta de despacho al cerrar una sesión de mesero por PIN', () => {
+    const { componente, respuesta } = preparar(false);
+    componente.cerrarYLiberar();
+    respuesta.next({});
+
+    expect(componente.servicio.cerrarSesion).toHaveBeenCalledExactlyOnceWith('pin', true);
+    expect(componente.quitarSesionLocal).toHaveBeenCalledWith('pin-7');
+    expect(componente.auth.logout).not.toHaveBeenCalled();
+  });
+});

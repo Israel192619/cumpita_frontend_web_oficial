@@ -1,9 +1,12 @@
+import { ServiceMobileNav, PestanaServicioMovil, VistaServicioMovil, vistaServicioMovil } from '../../../servicio/components/service-mobile-nav/service-mobile-nav';
+import { ServiceOrderDraftBanner } from '../../../servicio/components/service-order-draft/service-order-draft-banner';
+import { ServiceOrderDraft } from '../../../servicio/services/service-order-draft';
 import { PreorderArrivalRibbon } from '../../components/preorder-arrival-ribbon/preorder-arrival-ribbon';
 import { CambioProducto, sincronizarProductoCarrito } from '../../services/cart-catalog';
 import { formatOrderElapsed } from '../../services/order-wait-time';
 import { MesasModalComponent } from '../../components/mesas-modal/mesas-modal';
 import { availableProductUnits } from '../../components/product-grid/product-availability';
-import { Component, signal, computed, effect, OnInit, OnDestroy, ViewChild, HostListener } from '@angular/core';
+import { Component, signal, computed, effect, OnInit, OnDestroy, ViewChild, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, Observable, shareReplay, Subscription } from 'rxjs';
@@ -48,7 +51,7 @@ export function posErrorMessage(error: any, fallback: string): string {
 @Component({
   selector: 'app-pos-home',
   standalone: true,
-  imports: [PreorderArrivalRibbon,  
+  imports: [PreorderArrivalRibbon, ServiceMobileNav, ServiceOrderDraftBanner,
     PosSearchFocus,
     CommonModule,
     CategoryBarComponent,
@@ -70,6 +73,16 @@ export class PosHome implements OnInit, OnDestroy {
   readonly operationMode: 'pos' | 'preorden';
   readonly isPhoneOrderMode: boolean;
   readonly isServiceEditMode: boolean;
+  private readonly borradoresServicio = inject(ServiceOrderDraft);
+  readonly usuarioServicioPos = computed(() => {
+    if (!this.isPhoneOrderMode && !this.isServiceEditMode) return null;
+    const usuario = this.auth.usuarioActual();
+    return normalizeAccessName(usuario?.role?.nombre ?? '') === 'mesero' ? usuario : null;
+  });
+  readonly deliveryServicioHabilitado = history.state?.deliveryHabilitado === true;
+  readonly fichaServicioEditada: string | null;
+  readonly navegacionPosServicioBloqueada = computed(() =>
+    this.isProcessingCheckout() || this.isCheckoutModalOpen() || this.phoneOrderDecisionOpen());
   phoneOrderDecisionOpen = signal(false);
   phoneSchedulingSelected = signal(false);
   private routeSubscription?: Subscription;
@@ -525,6 +538,7 @@ export class PosHome implements OnInit, OnDestroy {
     private offlineSales: OfflineSalesService,
     readonly themeService: ThemeService
   ) {
+    this.fichaServicioEditada = this.route.snapshot.queryParamMap.get('numeroFicha');
     this.operationMode = this.route.snapshot.data['mode'] === 'preorden' ? 'preorden' : 'pos';
     this.isPhoneOrderMode = this.operationMode === 'preorden' && this.route.snapshot.queryParamMap.get('origen') === 'llamada';
     this.isServiceEditMode = this.operationMode === 'preorden' && this.route.snapshot.queryParamMap.get('origen') === 'servicio';
@@ -537,7 +551,7 @@ export class PosHome implements OnInit, OnDestroy {
       this.reservationHadDemand = hasDemand;
     });
     effect(() => {
-      if (!this.draftPersistenceReady() || this.isEditingOrder()) return;
+      if (!this.draftPersistenceReady() || this.isServiceEditMode || this.isEditingOrder()) return;
       this.persistCurrentDraft();
     });
   }
@@ -558,6 +572,8 @@ export class PosHome implements OnInit, OnDestroy {
     this.themeService.initialize();
     window.addEventListener('beforeunload', this.beforeUnloadHandler);
     this.initializeReservationTabIdentity();
+    const usuario = this.usuarioServicioPos();
+    if (this.isPhoneOrderMode && usuario) this.borradoresServicio.migrate(usuario.id);
     this.restoreSavedDraft();
     this.draftPersistenceReady.set(true);
     if (this.operationMode === 'pos') {
@@ -646,6 +662,7 @@ export class PosHome implements OnInit, OnDestroy {
     if (this.esperaOrdenesTimer) clearInterval(this.esperaOrdenesTimer);
     window.removeEventListener('beforeunload', this.beforeUnloadHandler);
     this.routeSubscription?.unsubscribe();
+    if (this.isServiceEditMode) this.limpiarSesionEdicionServicio();
     this.orderUpdatesSubscription?.unsubscribe();
     this.preorderUpdatesSubscription?.unsubscribe();
     this.catalogUpdatesSubscription?.unsubscribe();
@@ -864,15 +881,55 @@ export class PosHome implements OnInit, OnDestroy {
     this.navigateBack();
   }
 
+  navegarDesdePosServicio(destino: PestanaServicioMovil): void {
+    if (this.navegacionPosServicioBloqueada()) return;
+    if (destino === 'pos') {
+      if (this.isServiceEditMode) this.retomarBorradorServicio();
+      return;
+    }
+    void this.router.navigate(['/servicio'], { queryParams: this.parametrosVueltaServicio(destino) });
+  }
+
+  retomarBorradorServicio(): void {
+    if (this.navegacionPosServicioBloqueada() || this.isPhoneOrderMode) return;
+    void this.router.navigate(['/preordenes/nueva'], {
+      queryParams: { origen: 'llamada' },
+      state: { deliveryHabilitado: this.deliveryServicioHabilitado },
+    });
+  }
+
+  descartarBorradorAbierto(): void {
+    if (this.isPhoneOrderMode && !this.navegacionPosServicioBloqueada()) this.finalizarVenta(false);
+  }
+
+  private parametrosVueltaServicio(destino?: VistaServicioMovil) {
+    const params = this.route.snapshot.queryParamMap;
+    const vista = destino ?? vistaServicioMovil(params.get('volver'));
+    return {
+      vista: vista === 'mis-fichas' ? null : vista,
+      fecha: params.get('fecha'),
+      fichaEditada: this.isServiceEditMode && (!destino || vista === vistaServicioMovil(params.get('volver'))) ? params.get('ficha') : null,
+    };
+  }
+
   confirmLeave() {
     if (this.leaveAlreadyConfirmed) return true;
-    if (!this.hasUnsavedChanges()) return true;
+    if (this.isServiceEditMode || (this.isPhoneOrderMode && this.usuarioServicioPos())) {
+      if (this.navegacionPosServicioBloqueada()) return false;
+      if (this.isPhoneOrderMode) {
+        this.persistCurrentDraft();
+        return true;
+      }
+      if (!this.isEditingOrder() || !this.hasOrderEditsForUpdate()) return true;
+    } else if (!this.hasUnsavedChanges()) return true;
 
     if (this.leaveConfirmation$) return this.leaveConfirmation$;
     this.leaveConfirmation$ = this.confirmDialog.confirm({
-      title: '¿Abandonar pedido?',
-      message: 'Tienes un pedido en proceso. Si sales ahora, se perderán todos los productos y cambios sin guardar.',
-      confirmText: 'Abandonar pedido',
+      title: this.isServiceEditMode ? '¿Descartar cambios en la ficha?' : '¿Abandonar pedido?',
+      message: this.isServiceEditMode ? 'Se descartan los cambios de esta edición.'
+        : 'Tienes un pedido en proceso. Si sales ahora, se perderán todos los productos y cambios sin guardar.',
+      confirmText: this.isServiceEditMode ? 'Descartar cambios' : 'Abandonar pedido',
+      cancelText: this.isServiceEditMode ? 'Seguir editando' : undefined,
       confirmColor: 'danger',
     }).pipe(
       finalize(() => { this.leaveConfirmation$ = undefined; }),
@@ -887,7 +944,8 @@ export class PosHome implements OnInit, OnDestroy {
     this.leaveAlreadyConfirmed = true;
     this.liberarReservas();
     if (this.isServiceEditMode) this.limpiarSesionEdicionServicio();
-    this.router.navigate([this.operationMode === 'preorden' ? '/servicio' : '/app/pedidos'])
+    this.router.navigate([this.operationMode === 'preorden' ? '/servicio' : '/app/pedidos'],
+      { queryParams: this.isServiceEditMode ? this.parametrosVueltaServicio() : undefined })
       .then(navigated => {
         if (!navigated) this.leaveAlreadyConfirmed = false;
       });
@@ -949,7 +1007,7 @@ export class PosHome implements OnInit, OnDestroy {
           this.leaveAlreadyConfirmed = true;
           this.finalizarVenta(false);
           this.limpiarSesionEdicionServicio();
-          this.router.navigate(['/servicio'])
+          this.router.navigate(['/servicio'], { queryParams: this.parametrosVueltaServicio() })
             .then(navigated => {
               if (!navigated) this.leaveAlreadyConfirmed = false;
             });
@@ -2546,6 +2604,11 @@ export class PosHome implements OnInit, OnDestroy {
     };
 
     try {
+      const usuario = this.isPhoneOrderMode ? this.usuarioServicioPos() : null;
+      if (usuario) {
+        this.borradoresServicio.write(usuario.id, draft);
+        return;
+      }
       localStorage.setItem(storageKey, JSON.stringify(draft));
       this.legacyDraftStorageKeys().forEach(key => localStorage.removeItem(key));
     } catch {
@@ -2557,12 +2620,13 @@ export class PosHome implements OnInit, OnDestroy {
     // Una orden existente siempre se reconstruye desde el servidor.
     if (this.route.snapshot.queryParamMap?.get('orderId')) return;
 
-    const storageKeys = [this.draftStorageKey(), ...this.legacyDraftStorageKeys()];
     try {
-      const storageKey = storageKeys.find(key => localStorage.getItem(key) !== null);
-      const stored = storageKey ? localStorage.getItem(storageKey) : null;
-      if (!stored) return;
-      const draft = JSON.parse(stored) as Partial<SavedPosDraft>;
+      const usuario = this.isPhoneOrderMode ? this.usuarioServicioPos() : null;
+      const storageKey = usuario ? null : [this.draftStorageKey(), ...this.legacyDraftStorageKeys()]
+        .find(key => localStorage.getItem(key) !== null);
+      const draft = usuario ? this.borradoresServicio.read<SavedPosDraft>(usuario.id)
+        : storageKey ? JSON.parse(localStorage.getItem(storageKey) ?? 'null') as Partial<SavedPosDraft> : null;
+      if (!draft) return;
       if (draft.version !== 1 || !draft.savedAt || Date.now() - draft.savedAt > this.draftMaxAgeMs || !Array.isArray(draft.cart)) {
         this.discardSavedDraft();
         return;
@@ -2575,14 +2639,22 @@ export class PosHome implements OnInit, OnDestroy {
       this.orderDate.set(this.normalizeOrderDate(draft.orderDate ?? null));
       this.preorderDate.set(this.normalizeOrderDate(draft.preorderDate ?? null));
       this.orderComment.set(draft.comment ?? '');
-      this.legacyDraftStorageKeys().forEach(key => localStorage.removeItem(key));
-      this.toastr.info('Se recuperó el pedido que estaba en proceso.');
+      if (!usuario) {
+        this.legacyDraftStorageKeys().forEach(key => localStorage.removeItem(key));
+        this.toastr.info('Se recuperó el pedido que estaba en proceso.');
+      }
     } catch {
       this.discardSavedDraft();
     }
   }
 
   private discardSavedDraft(): void {
+    if (this.isServiceEditMode) return;
+    const usuario = this.isPhoneOrderMode ? this.usuarioServicioPos() : null;
+    if (usuario) {
+      this.borradoresServicio.write(usuario.id, null);
+      return;
+    }
     try {
       [this.draftStorageKey(), ...this.legacyDraftStorageKeys()]
         .forEach(key => localStorage.removeItem(key));
@@ -2752,11 +2824,16 @@ export class PosHome implements OnInit, OnDestroy {
   }
 
   onCancelEditMode(): void {
+    if (this.isServiceEditMode) {
+      if (!this.navegacionPosServicioBloqueada()) {
+        void this.router.navigate(['/servicio'], { queryParams: this.parametrosVueltaServicio() });
+      }
+      return;
+    }
     const source = this.editingOrderSource();
     this.resetOrderSelection();
     if (source === 'url') {
-      if (this.isServiceEditMode) this.limpiarSesionEdicionServicio();
-      this.router.navigate([this.isServiceEditMode ? '/servicio' : '/app/pedidos']);
+      this.router.navigate(['/app/pedidos']);
     }
   }
 
