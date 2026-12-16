@@ -46,6 +46,41 @@ describe('Mensajes al guardar una venta', () => {
   });
 });
 
+describe('Navegación móvil de Caja', () => {
+  it('actualiza el contador con las unidades reales del carrito', () => {
+    const component = crearComponente();
+    expect(component.mobileCartCount()).toBe(0);
+    component.carrito.set([{ cantidad: 2 }, { cantidad: 1 }] as any);
+    expect(component.mobileCartCount()).toBe(3);
+    component.carrito.set([{ cantidad: 1 }] as any);
+    expect(component.mobileCartCount()).toBe(1);
+  });
+
+  it('cierra Acciones al abrir Productos y no permite abrirlo durante el cobro', () => {
+    const component = crearComponente();
+    component.isMobileActionsOpen.set(true);
+    component.isCheckoutModalOpen.set(true);
+    component.openProductSelector();
+    expect(component.isProductSelectorOpen()).toBe(false);
+    expect(component.mobileNavBlocked()).toBe(true);
+    component.isCheckoutModalOpen.set(false);
+    component.openProductSelector();
+    expect(component.isMobileActionsOpen()).toBe(false);
+    expect(component.isProductSelectorOpen()).toBe(true);
+    component.closeProductSelector();
+    expect(component.mobileNavBlocked()).toBe(false);
+  });
+
+  it('mantiene el carrito al cerrar el menú de acciones', () => {
+    const component = crearComponente();
+    component.carrito.set([{ cantidad: 2 }] as any);
+    component.isMobileActionsOpen.set(true);
+    component.focusMobileCart();
+    expect(component.isMobileActionsOpen()).toBe(false);
+    expect(component.mobileCartCount()).toBe(2);
+  });
+});
+
 describe('Descuentos al editar una venta', () => {
   it('mantiene los importes vendidos y aplica las reglas vigentes a las líneas nuevas y a los cambios explícitos', () => {
     const component = crearComponente();
