@@ -572,3 +572,68 @@ describe('Respaldo de sincronización de Servicio', () => {
     expect(c.cargar).not.toHaveBeenCalled();
   });
 });
+
+describe('Navegación móvil de Servicio', () => {
+  const preparar = (tieneSesion = true, deliveryHabilitado = true) => Object.assign(
+    Object.create(ServicioHome.prototype),
+    {
+      menuServicioMovilAbierto: signal(false),
+      viendoTableroDelivery: signal(false),
+      tableroDeliveryHabilitado: signal(deliveryHabilitado),
+      sesionSeleccionada: signal(tieneSesion ? { session_id: 1 } : null),
+      viendoAyuda: signal(false),
+      viendoTodas: signal(false),
+      viendoEntregadas: signal(false),
+      paginaHistorial: signal(3),
+      enfocarSeccionServicioMovil: vi.fn(),
+      cargar: vi.fn(),
+      elementRef: { nativeElement: { querySelector: () => null } }
+    }
+  ) as ServicioHome;
+
+  it('al salir de Delivery vuelve a Mis fichas, sin conservar los filtros de otra vista', () => {
+    const vista = preparar();
+    vista.viendoTodas.set(true);
+    vista.navegarServicioMovil('delivery');
+    expect(vista.viendoTableroDelivery()).toBe(true);
+    expect(vista.viendoTodas()).toBe(true);
+
+    vista.navegarServicioMovil('mis-fichas');
+    expect(vista.viendoTableroDelivery()).toBe(false);
+    expect(vista.viendoTodas()).toBe(false);
+    expect(vista.viendoAyuda()).toBe(false);
+    expect(vista.viendoEntregadas()).toBe(false);
+  });
+
+  it('usa las acciones existentes de Ayudar y Entregadas', () => {
+    const vista = preparar();
+    vista.navegarServicioMovil('ayuda');
+    expect(vista.viendoAyuda()).toBe(true);
+    expect(vista.cargar).toHaveBeenCalledWith(false);
+
+    vista.navegarServicioMovil('entregadas');
+    expect(vista.viendoEntregadas()).toBe(true);
+    expect(vista.viendoAyuda()).toBe(false);
+  });
+
+  it('abre Todas desde Más y cierra el menú', () => {
+    const vista = preparar();
+    vista.menuServicioMovilAbierto.set(true);
+    vista.navegarServicioMovil('todas');
+    expect(vista.viendoTodas()).toBe(true);
+    expect(vista.menuServicioMovilAbierto()).toBe(false);
+  });
+
+  it('no abre Delivery si no está habilitado ni permite Ayudar sin sesión', () => {
+    const sinDelivery = preparar(true, false);
+    sinDelivery.navegarServicioMovil('delivery');
+    expect(sinDelivery.viendoTableroDelivery()).toBe(false);
+
+    const sinSesion = preparar(false);
+    sinSesion.navegarServicioMovil('delivery');
+    sinSesion.navegarServicioMovil('ayuda');
+    expect(sinSesion.viendoTableroDelivery()).toBe(false);
+    expect(sinSesion.viendoAyuda()).toBe(false);
+    expect(sinSesion.cargar).not.toHaveBeenCalled();
+  });
+});
