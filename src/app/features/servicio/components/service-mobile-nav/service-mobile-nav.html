@@ -1,0 +1,51 @@
+<nav class="service-mobile-nav" aria-label="Navegación de Servicio" [attr.inert]="bloqueada() ? '' : null">
+  <button type="button" class="service-mobile-nav-item"
+    [attr.aria-current]="activa() === 'mis-fichas' ? 'true' : null"
+    (click)="seleccionar('mis-fichas')">
+    <span class="service-mobile-nav-icon"><app-icon name="clipboard" [size]="22" /></span>
+    <span>Mis fichas</span>
+  </button>
+  <button type="button" class="service-mobile-nav-item" [disabled]="!sesionActiva()"
+    [attr.aria-current]="activa() === 'ayuda' ? 'true' : null"
+    (click)="seleccionar('ayuda')">
+    <span class="service-mobile-nav-icon"><app-icon name="users" [size]="22" /></span>
+    <span>Ayudar</span>
+  </button>
+  <button type="button" class="service-mobile-nav-item" [disabled]="!sesionActiva()"
+    aria-label="POS · Tomar pedido" [attr.aria-current]="activa() === 'pos' ? 'true' : null" (click)="seleccionar('pos')">
+    <span class="service-mobile-nav-icon"><app-icon name="shopping-cart" [size]="22" /></span>
+    <span>POS</span>
+  </button>
+  <button type="button" class="service-mobile-nav-item" [disabled]="!sesionActiva()"
+    [attr.aria-current]="activa() === 'perfil' ? 'true' : null"
+    (click)="seleccionar('perfil')">
+    <span class="service-mobile-nav-icon service-mobile-avatar"><ng-content select="[avatar-servicio]" /></span>
+    <span>Yo</span>
+  </button>
+  <div class="service-mobile-nav-menu" data-menu-servicio="mas">
+    <button type="button" class="service-mobile-nav-item"
+      [attr.aria-current]="['entregadas', 'todas', 'delivery'].includes(activa()) ? 'true' : null"
+      [attr.aria-expanded]="menuAbierto()" aria-controls="servicio-mas-movil"
+      (click)="menuAbierto.update(abierto => !abierto)">
+      <span class="service-mobile-nav-icon"><app-icon name="dots" [size]="22" /></span>
+      <span>Más</span>
+    </button>
+    <div id="servicio-mas-movil" class="service-mobile-nav-panel" [hidden]="!menuAbierto()">
+      <button type="button" [attr.aria-current]="activa() === 'entregadas' ? 'true' : null"
+        (click)="seleccionar('entregadas')">
+        <app-icon name="package" [size]="19" /><span>Entregadas</span>
+      </button>
+      <button type="button" [attr.aria-current]="activa() === 'todas' ? 'true' : null"
+        (click)="seleccionar('todas')">
+        <app-icon name="dashboard" [size]="19" /><span>Todas las fichas</span>
+      </button>
+      @if (deliveryHabilitado() && sesionActiva()) {
+        <button type="button" [attr.aria-current]="activa() === 'delivery' ? 'true' : null"
+          (click)="seleccionar('delivery')">
+          <app-icon name="map-pin" [size]="19" /><span>Delivery</span>
+        </button>
+      }
+      <ng-content select="[accion-servicio]" />
+    </div>
+  </div>
+</nav>

@@ -8,6 +8,9 @@
 </ng-template>
 
 <main class="service-page" [attr.data-text-size]="tamanoTexto()" [class.text-enlarged]="tamanoTexto() !== 'normal'" [class.service-lightweight]="modoLigero()" [class.service-page--mobile-nav]="esMesero()">
+  @if (esMesero() && sesionSeleccionada(); as sesion) {
+    <app-service-order-draft-banner [userId]="sesion.user.id" [bloqueado]="navegacionServicioMovilBloqueada()" (retomar)="tomarPedidoLlamada()" />
+  }
   @if (viendoPerfilMovil()) {
     <section class="service-profile-view" id="servicio-perfil-movil" tabindex="-1" aria-labelledby="servicio-perfil-nombre">
       <button type="button" class="service-profile-back" (click)="navegarServicioMovil('mis-fichas')">
@@ -793,62 +796,17 @@
   </app-modal>
 
   @if (esMesero()) {
-    <nav class="service-mobile-nav" aria-label="Navegación de Servicio" [attr.inert]="navegacionServicioMovilBloqueada() ? '' : null">
-      <button type="button" class="service-mobile-nav-item"
-        [attr.aria-current]="vistaMovilActiva() === 'mis-fichas' ? 'true' : null"
-        (click)="navegarServicioMovil('mis-fichas')">
-        <span class="service-mobile-nav-icon"><app-icon name="clipboard" [size]="22" /></span>
-        <span>Mis fichas</span>
-      </button>
-      <button type="button" class="service-mobile-nav-item" [disabled]="!sesionSeleccionada()"
-        [attr.aria-current]="vistaMovilActiva() === 'ayuda' ? 'true' : null"
-        (click)="navegarServicioMovil('ayuda')">
-        <span class="service-mobile-nav-icon"><app-icon name="users" [size]="22" /></span>
-        <span>Ayudar</span>
-      </button>
-      <button type="button" class="service-mobile-nav-item" [disabled]="!sesionSeleccionada()"
-        aria-label="POS · Tomar pedido" (click)="tomarPedidoLlamada()">
-        <span class="service-mobile-nav-icon"><app-icon name="shopping-cart" [size]="22" /></span>
-        <span>POS</span>
-      </button>
-      <button type="button" class="service-mobile-nav-item" [disabled]="!sesionSeleccionada()"
-        [attr.aria-current]="vistaMovilActiva() === 'perfil' ? 'true' : null"
-        (click)="navegarServicioMovil('perfil')">
-        <span class="service-mobile-nav-icon service-mobile-avatar"><ng-container *ngTemplateOutlet="avatarServicio" /></span>
-        <span>Yo</span>
-      </button>
-      <div class="service-mobile-nav-menu" data-menu-servicio="mas">
-        <button type="button" class="service-mobile-nav-item"
-          [attr.aria-current]="['entregadas', 'todas', 'delivery'].includes(vistaMovilActiva()) ? 'true' : null"
-          [attr.aria-expanded]="menuMasServicioAbierto()" aria-controls="servicio-mas-movil"
-          (click)="menuMasServicioAbierto.update(abierto => !abierto)">
-          <span class="service-mobile-nav-icon"><app-icon name="dots" [size]="22" /></span>
-          <span>Más</span>
+    <app-service-mobile-nav [activa]="vistaMovilActiva()" [bloqueada]="navegacionServicioMovilBloqueada()"
+      [sesionActiva]="!!sesionSeleccionada()" [deliveryHabilitado]="tableroDeliveryHabilitado()"
+      [(menuAbierto)]="menuMasServicioAbierto" (destino)="seleccionarPestanaServicio($event)">
+      <span avatar-servicio><ng-container *ngTemplateOutlet="avatarServicio" /></span>
+      @if (sesionSeleccionada()) {
+        <button accion-servicio type="button" [disabled]="cambiandoDisponibilidad()" (click)="cambiarDisponibilidad()">
+          <app-icon name="clock" [size]="19" />
+          <span>{{ meseroDisponible() ? 'Pausar pedidos' : 'Recibir pedidos' }}</span>
         </button>
-        <div id="servicio-mas-movil" class="service-mobile-nav-panel" [hidden]="!menuMasServicioAbierto()">
-          <button type="button" [attr.aria-current]="vistaMovilActiva() === 'entregadas' ? 'true' : null"
-            (click)="navegarServicioMovil('entregadas')">
-            <app-icon name="package" [size]="19" /><span>Entregadas</span>
-          </button>
-          <button type="button" [attr.aria-current]="vistaMovilActiva() === 'todas' ? 'true' : null"
-            (click)="navegarServicioMovil('todas')">
-            <app-icon name="dashboard" [size]="19" /><span>Todas las fichas</span>
-          </button>
-          @if (tableroDeliveryHabilitado() && sesionSeleccionada()) {
-            <button type="button" [attr.aria-current]="vistaMovilActiva() === 'delivery' ? 'true' : null"
-              (click)="navegarServicioMovil('delivery')">
-              <app-icon name="map-pin" [size]="19" /><span>Delivery</span>
-            </button>
-          }
-          @if (sesionSeleccionada()) {
-            <button type="button" [disabled]="cambiandoDisponibilidad()" (click)="cambiarDisponibilidad()">
-              <app-icon name="clock" [size]="19" />
-              <span>{{ meseroDisponible() ? 'Pausar pedidos' : 'Recibir pedidos' }}</span>
-            </button>
-          }
-        </div>
-      </div>
-    </nav>
+      }
+    </app-service-mobile-nav>
   }
 </main>
 

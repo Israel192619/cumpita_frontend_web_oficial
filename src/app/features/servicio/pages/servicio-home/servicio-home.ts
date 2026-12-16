@@ -1,3 +1,6 @@
+import { PestanaServicioMovil, ServiceMobileNav, VistaServicioMovil, vistaServicioMovil } from '../../components/service-mobile-nav/service-mobile-nav';
+import { ServiceOrderDraftBanner } from '../../components/service-order-draft/service-order-draft-banner';
+import { ServiceOrderDraft } from '../../services/service-order-draft';
 import { EntregaSostenida } from './entrega-sostenida';
 import { DeliveryBoard } from '../../components/delivery-board/delivery-board';
 import { DeliveryLocal } from '../../services/delivery-local';
@@ -177,16 +180,16 @@ export function seleccionarOfertaAsistenteMesero(
   return tarea ? { ficha: tarea.ficha, tipo: 'asignacion' } : null;
 }
 
-type VistaServicioMovil = 'mis-fichas' | 'ayuda' | 'delivery' | 'entregadas' | 'todas' | 'perfil';
-
 @Component({
   selector: 'app-servicio-home',
-  imports: [EntregaSostenida, DeliveryBoard, ServiceTicketChanges, ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
+  imports: [ServiceMobileNav, ServiceOrderDraftBanner, EntregaSostenida, DeliveryBoard, ServiceTicketChanges, ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
   templateUrl: './servicio-home.html',
   styleUrls: ['./servicio-home.css', './servicio-theme.css', './servicio-assistant.css', './servicio-tickets-redesign.css', './servicio-minimal.css', './servicio-header-modern.css', './servicio-ticket-modern.css', './servicio-preordenes.css', './servicio-dark-palette.css', './servicio-actions-modern.css', './servicio-text-size.css', './servicio-product-images.css', './servicio-fortress.css', './servicio-station-queue.css', './servicio-performance.css', './servicio-ayudar.css', './servicio-preparacion.css', './servicio-panel-ficha.css', './servicio-mobile-nav.css']
 })
 export class ServicioHome implements OnInit, OnDestroy {
   private readonly deliveryLocal = inject(DeliveryLocal);
+  private readonly borradores = inject(ServiceOrderDraft);
+  private abrirDeliveryAlCargar = false;
   readonly tableroDeliveryHabilitado = signal(false);
   readonly viendoTableroDelivery = signal(false);
   readonly menuMasServicioAbierto = signal(false);
@@ -213,10 +216,6 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   @HostListener('document:click', ['$event'])
   cerrarMenuUsuarioFuera(event: MouseEvent): void {
-    if (this.menuMasServicioAbierto()) {
-      const opciones = this.elementRef.nativeElement.querySelector('[data-menu-servicio="mas"]');
-      if (!opciones?.contains(event.target as Node)) this.menuMasServicioAbierto.set(false);
-    }
     const menu = this.elementRef.nativeElement.querySelector('.service-user-menu');
     if (this.menuUsuarioAbierto() && menu && !menu.contains(event.target as Node)) {
       this.menuUsuarioAbierto.set(false);
@@ -225,13 +224,6 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   cerrarMenuUsuarioEscape(): void {
-    if (this.menuMasServicioAbierto()) {
-      this.menuMasServicioAbierto.set(false);
-      if (!this.navegacionServicioMovilBloqueada()) {
-        this.elementRef.nativeElement.querySelector<HTMLButtonElement>('[data-menu-servicio="mas"] > button')?.focus();
-      }
-      return;
-    }
     if (!this.menuUsuarioAbierto()) return;
     this.menuUsuarioAbierto.set(false);
     this.elementRef.nativeElement.querySelector<HTMLButtonElement>('.service-user-trigger')?.focus();
@@ -394,6 +386,11 @@ export class ServicioHome implements OnInit, OnDestroy {
     if (!usuarioId) return [];
     return this.todasFichas().filter(ficha => !!ficha.mesero_id && ficha.mesero_id !== usuarioId && ficha.estado !== 'entregado' && ficha.estado !== 'cancelado' && !ficha.bloqueada);
   });
+
+  seleccionarPestanaServicio(vista: PestanaServicioMovil): void {
+    if (vista === 'pos') this.tomarPedidoLlamada();
+    else this.navegarServicioMovil(vista);
+  }
 
   navegarServicioMovil(vista: VistaServicioMovil): void {
     if (this.navegacionServicioMovilBloqueada()) return;
@@ -774,8 +771,12 @@ export class ServicioHome implements OnInit, OnDestroy {
     window.addEventListener('tonito:reconnected', this.reconnectBoard);
     window.addEventListener('tonito:websocket-connected', this.recuperarWebsocket);
     this.conciliacionTimer = setInterval(() => this.sincronizarTableroRespaldo(), 15000);
-    const fichaNotificada = Number(this.route.snapshot.queryParamMap.get('ficha'));
-    this.fichaDesdeNotificacion = Number.isFinite(fichaNotificada) && fichaNotificada > 0 ? fichaNotificada : null;
+    const parametros = this.route.snapshot.queryParamMap;
+    const fichaNotificada = Number(parametros.get('ficha'));
+    const fichaEditada = parametros.get('fichaEditada');
+    const fecha = parametros.get('fecha');
+    if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) this.fechaTablero.set(fecha);
+    this.fichaDesdeNotificacion = fichaEditada || (Number.isFinite(fichaNotificada) && fichaNotificada > 0 ? fichaNotificada : null);
     this.ofertaTimer = setInterval(() => {
       const ahora = Date.now();
       this.relojOfertas.set(ahora);
@@ -818,6 +819,7 @@ export class ServicioHome implements OnInit, OnDestroy {
             user: { id: usuario.id, name: usuario.name },
             principal: true
           };
+          this.borradores.migrate(usuario.id);
           this.sesionPrincipal = principal;
           this.esAccesoPrincipal.set(true);
           this.sesiones.set([principal]);
@@ -829,7 +831,10 @@ export class ServicioHome implements OnInit, OnDestroy {
           this.sesionSeleccionada.set(rol === 'despacho' ? sesiones[0] ?? null : null);
         }
         this.activarTiempoReal();
-        this.cargar();
+        const destino = vistaServicioMovil(parametros.get('vista'));
+        this.abrirDeliveryAlCargar = rol === 'mesero' && destino === 'delivery';
+        if (rol === 'mesero' && destino !== 'mis-fichas' && destino !== 'delivery') this.navegarServicioMovil(destino);
+        if (!['ayuda', 'todas'].includes(destino) || rol !== 'mesero') this.cargar();
         this.cargarSolicitudes();
         this.sincronizarDeliveryEnSegundoPlano();
         if (this.esMesero() && this.route.snapshot.queryParamMap.get('solicitudes') === 'true') {
@@ -997,9 +1002,13 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   tomarPedidoLlamada(): void {
+    if (this.navegacionServicioMovilBloqueada()) return;
     this.accionesRapidasAbiertas.set(false);
     this.menuMasServicioAbierto.set(false);
-    this.router.navigate(['/preordenes/nueva'], { queryParams: { origen: 'llamada' } });
+    this.router.navigate(['/preordenes/nueva'], {
+      queryParams: { origen: 'llamada' },
+      state: { deliveryHabilitado: this.tableroDeliveryHabilitado() },
+    });
   }
 
   salirSoloDeEsteDispositivo(): void {
@@ -1319,7 +1328,11 @@ export class ServicioHome implements OnInit, OnDestroy {
     sessionStorage.setItem('servicio_edicion_token', tokenEdicion);
     sessionStorage.setItem('servicio_edicion_orden_id', String(ficha.id));
     this.router.navigate(['/servicio/editar-pedido'], {
-      queryParams: { edit: 'true', orderId: ficha.id, origen: 'servicio' },
+      queryParams: { edit: 'true', orderId: ficha.id, origen: 'servicio',
+        volver: this.vistaMovilActiva(), fecha: this.fechaTablero(), ficha: this.claveFicha(ficha),
+        numeroFicha: this.numeroVisualFicha(ficha),
+      },
+      state: { deliveryHabilitado: this.tableroDeliveryHabilitado() },
     }).then(navigated => {
       if (navigated) return;
       sessionStorage.removeItem('servicio_edicion_token');
@@ -1561,6 +1574,10 @@ export class ServicioHome implements OnInit, OnDestroy {
         this.misEntregadas.set(tablero.mis_entregadas ?? []);
         this.preordenesProgramadas.set((tablero.preordenes_programadas ?? []).filter(f => this.fechaLocal(new Date(f.fecha_programada || '')) === this.fechaHoy));
         this.preordenesAsignadas.set(tablero.mis_preordenes_programadas ?? (tablero.preordenes_programadas ?? []).filter(f => f.mesero_id === this.sesionSeleccionada()?.user.id));
+        if (this.abrirDeliveryAlCargar) {
+          this.abrirDeliveryAlCargar = false;
+          this.navegarServicioMovil('delivery');
+        }
         if (tablero.disponibilidad) this.aplicarDisponibilidad(tablero.disponibilidad);
         const fichaSalida = this.fichaSalidaInmediataActual();
         if (this.salidaInmediataFichaId() !== null && (!fichaSalida || !this.tieneSalidaInmediataServicio(fichaSalida))) {
@@ -1733,15 +1750,18 @@ export class ServicioHome implements OnInit, OnDestroy {
 
   private enfocarFichaDesdeNotificacion(): void {
     const fichaId = this.fichaDesdeNotificacion;
-    if (!fichaId || !this.misFichas().some(ficha => this.claveFicha(ficha) === String(fichaId) || ficha.id === fichaId)) return;
+    if (!fichaId) return;
+    const fichas = this.viendoTodas() ? this.todasFichas() : this.viendoEntregadas() ? this.misEntregadas()
+      : this.viendoAyuda() ? [...this.disponibles(), ...this.todasFichas()] : this.misFichas();
+    const ficha = fichas.find(item => this.claveFicha(item) === String(fichaId) || item.id === fichaId);
+    if (!ficha) return;
     this.fichaDesdeNotificacion = null;
     window.setTimeout(() => {
-      const ficha = this.misFichas().find(item => this.claveFicha(item) === String(fichaId) || item.id === fichaId);
-      const tarjeta = document.getElementById(`servicio-ficha-${ficha ? this.claveFicha(ficha) : fichaId}`);
+      const tarjeta = document.getElementById(`servicio-ficha-${this.claveFicha(ficha)}`);
       (tarjeta?.querySelector('.service-category-guide') ?? tarjeta)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       this.router.navigate([], {
         relativeTo: this.route,
-        queryParams: { ficha: null },
+        queryParams: { ficha: null, fichaEditada: null },
         queryParamsHandling: 'merge',
         replaceUrl: true,
       });

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { AuthService } from '@app/core/services/auth-service';
 import { ThemeService } from '@app/core/services/theme-service';
@@ -26,7 +26,7 @@ function crearComponente() {
         { provide: CategoriaService, useValue: {} },
         { provide: ProductoService, useValue: {} },
         { provide: ToastrService, useValue: { error: () => undefined, info: () => undefined } },
-        { provide: ActivatedRoute, useValue: { snapshot: { data: {} } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: {}, queryParamMap: convertToParamMap({}) } } },
         { provide: Router, useValue: {} },
         { provide: ConfirmDialogService, useValue: {} },
         { provide: ReverbService, useValue: {} },
