@@ -8,6 +8,21 @@
 </ng-template>
 
 <main class="service-page" [attr.data-text-size]="tamanoTexto()" [class.text-enlarged]="tamanoTexto() !== 'normal'" [class.service-lightweight]="modoLigero()" [class.service-page--mobile-nav]="esMesero()">
+  @if (viendoPerfilMovil()) {
+    <section class="service-profile-view" id="servicio-perfil-movil" tabindex="-1" aria-labelledby="servicio-perfil-nombre">
+      <button type="button" class="service-profile-back" (click)="navegarServicioMovil('mis-fichas')">
+        <app-icon name="arrow-left" [size]="19" /> Mis fichas
+      </button>
+      <span class="service-profile-avatar"><ng-container *ngTemplateOutlet="avatarServicio" /></span>
+      <h1 id="servicio-perfil-nombre">{{ usuarioCabecera()?.name || sesionSeleccionada()?.user?.name || 'Mi perfil' }}</h1>
+      <div class="service-profile-actions">
+        <a routerLink="/perfil"><app-icon name="edit" [size]="20" /> Editar mi perfil</a>
+        <button type="button" class="service-profile-logout" [disabled]="!!procesando()" (click)="cerrarSesionAplicacion()">
+          <app-icon name="log-out" [size]="20" /> Cerrar sesión
+        </button>
+      </div>
+    </section>
+  } @else {
   @if (esMesero()) {
     <header class="service-header service-header--waiter" [class.has-fortress-frame]="nivelLogros()>0">
       @if(nivelLogros()>0){<app-service-fortress-frame [level]="nivelLogros()" />}
@@ -553,12 +568,6 @@
     }
   </app-modal>
 
-  <app-modal [open]="confirmarCierre()" title="Cerrar mi sesión" size="small" (closed)="confirmarCierre.set(false)">
-    <h3>¿Liberar tus fichas y preórdenes?</h3><p>Al cerrar se liberarán tus fichas activas y preórdenes programadas. Se podrán repartir a otros meseros con sesión activa. Los estados y el historial se conservarán.</p>
-    <p>¿Solo quieres cambiar de usuario aquí? Sal de este dispositivo para conservar las fichas y las otras sesiones.</p>
-    <div modal-actions><app-button text="Salir solo de este dispositivo" color="secondary" [disabled]="!!procesando()" (buttonClick)="salirSoloDeEsteDispositivo()" /><app-button text="Seguir atendiendo" color="secondary" (buttonClick)="confirmarCierre.set(false)" /><app-button text="Liberar y cerrar" color="danger" (buttonClick)="cerrarYLiberar()" /></div>
-  </app-modal>
-
   <app-modal [open]="buscadorColaboracionAbierto()" title="Buscar pedido para ayudar" size="large" (closed)="cerrarBuscadorColaboracion()">
     @if (!fichaColaboracionActiva()) {
       <div class="collaboration-search-head">
@@ -760,6 +769,14 @@
     </div>
   }
 
+  }
+
+  <app-modal [open]="confirmarCierre()" title="Cerrar mi sesión" size="small" (closed)="confirmarCierre.set(false)">
+    <h3>¿Liberar tus fichas y preórdenes?</h3><p>Al cerrar se liberarán tus fichas activas y preórdenes programadas. Se podrán repartir a otros meseros con sesión activa. Los estados y el historial se conservarán.</p>
+    <p>¿Solo quieres cambiar de usuario aquí? Sal de este dispositivo para conservar las fichas y las otras sesiones.</p>
+    <div modal-actions><app-button text="Salir solo de este dispositivo" color="secondary" [disabled]="!!procesando()" (buttonClick)="salirSoloDeEsteDispositivo()" /><app-button text="Seguir atendiendo" color="secondary" (buttonClick)="confirmarCierre.set(false)" /><app-button text="Liberar y cerrar" color="danger" (buttonClick)="cerrarYLiberar()" /></div>
+  </app-modal>
+
   @if (esMesero()) {
     <nav class="service-mobile-nav" aria-label="Navegación de Servicio" [attr.inert]="navegacionServicioMovilBloqueada() ? '' : null">
       <button type="button" class="service-mobile-nav-item"
@@ -779,34 +796,21 @@
         <span class="service-mobile-nav-icon"><app-icon name="shopping-cart" [size]="22" /></span>
         <span>POS</span>
       </button>
-      <div class="service-mobile-nav-menu" data-menu-servicio="perfil">
-        <button type="button" class="service-mobile-nav-item"
-          [attr.aria-expanded]="menuServicioMovil() === 'perfil'" aria-controls="servicio-perfil-movil"
-          (click)="menuServicioMovil.update(menu => menu === 'perfil' ? null : 'perfil')">
-          <span class="service-mobile-nav-icon service-mobile-avatar"><ng-container *ngTemplateOutlet="avatarServicio" /></span>
-          <span>Yo</span>
-        </button>
-        <div id="servicio-perfil-movil" class="service-mobile-nav-panel" [hidden]="menuServicioMovil() !== 'perfil'">
-          <a routerLink="/perfil" (click)="menuServicioMovil.set(null)">
-            <app-icon name="edit" [size]="19" />
-            <span>Editar mi perfil</span>
-          </a>
-          <button type="button" class="service-mobile-profile-logout" [disabled]="!!procesando()"
-            (click)="cerrarSesionAplicacion()">
-            <app-icon name="log-out" [size]="19" />
-            <span>Cerrar sesión y liberar fichas</span>
-          </button>
-        </div>
-      </div>
+      <button type="button" class="service-mobile-nav-item" [disabled]="!sesionSeleccionada()"
+        [attr.aria-current]="vistaMovilActiva() === 'perfil' ? 'true' : null"
+        (click)="navegarServicioMovil('perfil')">
+        <span class="service-mobile-nav-icon service-mobile-avatar"><ng-container *ngTemplateOutlet="avatarServicio" /></span>
+        <span>Yo</span>
+      </button>
       <div class="service-mobile-nav-menu" data-menu-servicio="mas">
         <button type="button" class="service-mobile-nav-item"
-          [attr.aria-current]="vistaMovilActiva() !== 'mis-fichas' && vistaMovilActiva() !== 'ayuda' ? 'true' : null"
-          [attr.aria-expanded]="menuServicioMovil() === 'mas'" aria-controls="servicio-mas-movil"
-          (click)="menuServicioMovil.update(menu => menu === 'mas' ? null : 'mas')">
+          [attr.aria-current]="['entregadas', 'todas', 'delivery'].includes(vistaMovilActiva()) ? 'true' : null"
+          [attr.aria-expanded]="menuMasServicioAbierto()" aria-controls="servicio-mas-movil"
+          (click)="menuMasServicioAbierto.update(abierto => !abierto)">
           <span class="service-mobile-nav-icon"><app-icon name="dots" [size]="22" /></span>
           <span>Más</span>
         </button>
-        <div id="servicio-mas-movil" class="service-mobile-nav-panel" [hidden]="menuServicioMovil() !== 'mas'">
+        <div id="servicio-mas-movil" class="service-mobile-nav-panel" [hidden]="!menuMasServicioAbierto()">
           <button type="button" [attr.aria-current]="vistaMovilActiva() === 'entregadas' ? 'true' : null"
             (click)="navegarServicioMovil('entregadas')">
             <app-icon name="package" [size]="19" /><span>Entregadas</span>

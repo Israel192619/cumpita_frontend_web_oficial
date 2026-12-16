@@ -577,7 +577,8 @@ describe('Navegación móvil de Servicio', () => {
   const preparar = (tieneSesion = true, deliveryHabilitado = true) => Object.assign(
     Object.create(ServicioHome.prototype),
     {
-      menuServicioMovil: signal(null),
+      menuMasServicioAbierto: signal(false),
+      viendoPerfilMovil: signal(false),
       viendoTableroDelivery: signal(false),
       tableroDeliveryHabilitado: signal(deliveryHabilitado),
       sesionSeleccionada: signal(tieneSesion ? { session_id: 1 } : null),
@@ -631,10 +632,10 @@ describe('Navegación móvil de Servicio', () => {
 
   it('abre Todas desde Más y cierra el menú', () => {
     const vista = preparar();
-    vista.menuServicioMovil.set('mas');
+    vista.menuMasServicioAbierto.set(true);
     vista.navegarServicioMovil('todas');
     expect(vista.viendoTodas()).toBe(true);
-    expect(vista.menuServicioMovil()).toBeNull();
+    expect(vista.menuMasServicioAbierto()).toBe(false);
   });
 
   it('no abre Delivery si no está habilitado ni permite Ayudar sin sesión', () => {
