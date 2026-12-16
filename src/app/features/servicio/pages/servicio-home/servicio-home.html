@@ -1,16 +1,38 @@
+<ng-template #avatarServicio>
+  @let url = usuarioCabecera()?.perfil_usuarios?.avatar_url;
+  @if (url && avatarFallido() !== url) {
+    <img [src]="url" alt="" (error)="avatarFallido.set(url)">
+  } @else {
+    <app-icon name="user" [size]="22" />
+  }
+</ng-template>
+
 <main class="service-page" [attr.data-text-size]="tamanoTexto()" [class.text-enlarged]="tamanoTexto() !== 'normal'" [class.service-lightweight]="modoLigero()" [class.service-page--mobile-nav]="esMesero()">
+  @if (viendoPerfilMovil()) {
+    <section class="service-profile-view" id="servicio-perfil-movil" tabindex="-1" aria-labelledby="servicio-perfil-nombre">
+      <button type="button" class="service-profile-back" (click)="navegarServicioMovil('mis-fichas')">
+        <app-icon name="arrow-left" [size]="19" /> Mis fichas
+      </button>
+      <span class="service-profile-avatar"><ng-container *ngTemplateOutlet="avatarServicio" /></span>
+      <h1 id="servicio-perfil-nombre">{{ usuarioCabecera()?.name || sesionSeleccionada()?.user?.name || 'Mi perfil' }}</h1>
+      <div class="service-profile-actions">
+        <a routerLink="/perfil"><app-icon name="edit" [size]="20" /> Editar mi perfil</a>
+        <button type="button" class="service-profile-logout" [disabled]="!!procesando()" (click)="cerrarSesionAplicacion()">
+          <app-icon name="log-out" [size]="20" /> Cerrar sesión
+        </button>
+      </div>
+    </section>
+  } @else {
   @if (esMesero()) {
-    <header class="service-header service-header--waiter" [class.has-fortress-frame]="nivelLogros()>0">
-      @if(nivelLogros()>0){<app-service-fortress-frame [level]="nivelLogros()" />}
+    <header id="servicio-encabezado-mesero" class="service-header service-header--waiter"
+      [class.service-header--secondary]="vistaMovilActiva() !== 'mis-fichas'"
+      [class.has-fortress-frame]="vistaMovilActiva() === 'mis-fichas' && nivelLogros()>0">
+      @if(vistaMovilActiva() === 'mis-fichas' && nivelLogros()>0){<app-service-fortress-frame [level]="nivelLogros()" />}
       <div class="waiter-header-top">
         <div class="brand"><span>MESERO</span><h1>Servicio<span class="service-title-dot" aria-hidden="true">.</span></h1></div>
         <div class="service-user-menu">
           <button type="button" class="service-user-trigger" [attr.aria-expanded]="menuUsuarioAbierto()" aria-controls="service-user-dropdown" (click)="menuUsuarioAbierto.update(abierto => !abierto)">
-            <span class="service-user-avatar">
-              @if (usuarioCabecera()?.perfil_usuarios?.avatar_url && !avatarFallido()) {
-                <img [src]="usuarioCabecera()!.perfil_usuarios!.avatar_url" alt="" (error)="avatarFallido.set(true)">
-              } @else { <app-icon name="user" [size]="23" /> }
-            </span>
+            <span class="service-user-avatar"><ng-container *ngTemplateOutlet="avatarServicio" /></span>
             <span class="service-user-copy"><b>{{ usuarioCabecera()?.name || sesionSeleccionada()?.user?.name }}</b><small>Mesero</small></span>
             <app-icon [name]="menuUsuarioAbierto() ? 'chevron-up' : 'chevron-down'" [size]="16" />
           </button>
@@ -47,7 +69,7 @@
         <button type="button" class="waiter-header-icon" (click)="themeService.toggle()" [attr.aria-label]="themeService.theme() === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'" [title]="themeService.theme() === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'">
           <app-icon [name]="themeService.theme() === 'dark' ? 'sun' : 'moon'" [size]="20" />
         </button>
-        <button type="button" class="waiter-header-icon" (click)="alternarPantallaCompleta()" [attr.aria-pressed]="pantallaCompleta()" [attr.aria-label]="pantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa'" [title]="pantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa'">
+        <button type="button" class="waiter-header-icon waiter-fullscreen" (click)="alternarPantallaCompleta()" [attr.aria-pressed]="pantallaCompleta()" [attr.aria-label]="pantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa'" [title]="pantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa'">
           <app-icon [name]="pantallaCompleta() ? 'minimize' : 'maximize'" [size]="20" />
         </button>
       </div>
@@ -82,9 +104,9 @@
     @if (viendoTableroDelivery()) {
       @for (sesion of [sesionDelivery]; track sesion.session_id) {
         @defer (when viendoTableroDelivery()) {
-          <app-delivery-board id="servicio-tablero-delivery" [sesion]="sesion" [fecha]="fechaTablero()" [fechaHoy]="fechaHoy" (cerrar)="viendoTableroDelivery.set(false)" (cobrado)="cargar(false)" />
+          <app-delivery-board #tableroDeliveryMovil id="servicio-tablero-delivery" [sesion]="sesion" [fecha]="fechaTablero()" [fechaHoy]="fechaHoy" (cerrar)="seccionServicioPorEnfocar.set(null); viendoTableroDelivery.set(false)" (cobrado)="cargar(false)" />
         } @loading {
-          <p id="servicio-cargando-delivery" role="status">Cargando tablero…</p>
+          <p role="status">Cargando tablero…</p>
         }
       }
     } @else {
@@ -95,7 +117,7 @@
   }
 
   @if (!viendoTableroDelivery() || !sesionSeleccionada()) {
-  @if (esMesero() && configuracion.modoLogrosHabilitado() && sesionSeleccionada() && logros()?.usuario_id === sesionSeleccionada()?.user?.id) { <app-service-achievements [summary]="logros()" /> }
+  @if (esMesero() && vistaMovilActiva() === 'mis-fichas' && configuracion.modoLogrosHabilitado() && sesionSeleccionada() && logros()?.usuario_id === sesionSeleccionada()?.user?.id) { <app-service-achievements [summary]="logros()" /> }
 
   <app-service-station-queue [queues]="colasEstaciones()" [userId]="sesionSeleccionada()?.user?.id || null" [selected]="estacionColaSeleccionada()" [focusedKey]="fichaColaSeleccionada()" (select)="abrirColaEstacion($event)" (close)="cerrarColaEstacion()" />
 
@@ -548,12 +570,6 @@
     }
   </app-modal>
 
-  <app-modal [open]="confirmarCierre()" title="Cerrar mi sesión" size="small" (closed)="confirmarCierre.set(false)">
-    <h3>¿Liberar tus fichas y preórdenes?</h3><p>Al cerrar se liberarán tus fichas activas y preórdenes programadas. Se podrán repartir a otros meseros con sesión activa. Los estados y el historial se conservarán.</p>
-    <p>¿Solo quieres cambiar de usuario aquí? Sal de este dispositivo para conservar las fichas y las otras sesiones.</p>
-    <div modal-actions><app-button text="Salir solo de este dispositivo" color="secondary" [disabled]="!!procesando()" (buttonClick)="salirSoloDeEsteDispositivo()" /><app-button text="Seguir atendiendo" color="secondary" (buttonClick)="confirmarCierre.set(false)" /><app-button text="Liberar y cerrar" color="danger" (buttonClick)="cerrarYLiberar()" /></div>
-  </app-modal>
-
   <app-modal [open]="buscadorColaboracionAbierto()" title="Buscar pedido para ayudar" size="large" (closed)="cerrarBuscadorColaboracion()">
     @if (!fichaColaboracionActiva()) {
       <div class="collaboration-search-head">
@@ -755,8 +771,16 @@
     </div>
   }
 
+  }
+
+  <app-modal [open]="confirmarCierre()" title="Cerrar mi sesión" size="small" (closed)="confirmarCierre.set(false)">
+    <h3>¿Liberar tus fichas y preórdenes?</h3><p>Al cerrar se liberarán las fichas activas y preórdenes programadas que tengas. Se podrán repartir a otros meseros con sesión activa. Los estados y el historial se conservarán.</p>
+    <p>¿Solo quieres cambiar de usuario aquí? Sal de este dispositivo para conservar las fichas y las otras sesiones.</p>
+    <div modal-actions><app-button text="Salir solo de este dispositivo" color="secondary" [disabled]="!!procesando()" (buttonClick)="salirSoloDeEsteDispositivo()" /><app-button text="Seguir atendiendo" color="secondary" (buttonClick)="confirmarCierre.set(false)" /><app-button text="Liberar y cerrar" color="danger" (buttonClick)="cerrarYLiberar()" /></div>
+  </app-modal>
+
   @if (esMesero()) {
-    <nav class="service-mobile-nav" aria-label="Navegación de Servicio">
+    <nav class="service-mobile-nav" aria-label="Navegación de Servicio" [attr.inert]="navegacionServicioMovilBloqueada() ? '' : null">
       <button type="button" class="service-mobile-nav-item"
         [attr.aria-current]="vistaMovilActiva() === 'mis-fichas' ? 'true' : null"
         (click)="navegarServicioMovil('mis-fichas')">
@@ -769,34 +793,46 @@
         <span class="service-mobile-nav-icon"><app-icon name="users" [size]="22" /></span>
         <span>Ayudar</span>
       </button>
-      @if (tableroDeliveryHabilitado() && sesionSeleccionada()) {
-        <button type="button" class="service-mobile-nav-item"
-          [attr.aria-current]="vistaMovilActiva() === 'delivery' ? 'true' : null"
-          (click)="navegarServicioMovil('delivery')">
-          <span class="service-mobile-nav-icon"><app-icon name="map-pin" [size]="22" /></span>
-          <span>Delivery</span>
-        </button>
-      }
-      <button type="button" class="service-mobile-nav-item"
-        [attr.aria-current]="vistaMovilActiva() === 'entregadas' ? 'true' : null"
-        (click)="navegarServicioMovil('entregadas')">
-        <span class="service-mobile-nav-icon"><app-icon name="package" [size]="22" /></span>
-        <span>Entregadas</span>
+      <button type="button" class="service-mobile-nav-item" [disabled]="!sesionSeleccionada()"
+        aria-label="POS · Tomar pedido" (click)="tomarPedidoLlamada()">
+        <span class="service-mobile-nav-icon"><app-icon name="shopping-cart" [size]="22" /></span>
+        <span>POS</span>
       </button>
-      <div class="service-mobile-nav-more">
-        <button type="button" class="service-mobile-nav-item service-mobile-nav-trigger"
-          [attr.aria-current]="vistaMovilActiva() === 'todas' ? 'true' : null"
-          [attr.aria-expanded]="menuServicioMovilAbierto()" aria-controls="servicio-menu-movil"
-          (click)="menuServicioMovilAbierto.update(abierto => !abierto)">
+      <button type="button" class="service-mobile-nav-item" [disabled]="!sesionSeleccionada()"
+        [attr.aria-current]="vistaMovilActiva() === 'perfil' ? 'true' : null"
+        (click)="navegarServicioMovil('perfil')">
+        <span class="service-mobile-nav-icon service-mobile-avatar"><ng-container *ngTemplateOutlet="avatarServicio" /></span>
+        <span>Yo</span>
+      </button>
+      <div class="service-mobile-nav-menu" data-menu-servicio="mas">
+        <button type="button" class="service-mobile-nav-item"
+          [attr.aria-current]="['entregadas', 'todas', 'delivery'].includes(vistaMovilActiva()) ? 'true' : null"
+          [attr.aria-expanded]="menuMasServicioAbierto()" aria-controls="servicio-mas-movil"
+          (click)="menuMasServicioAbierto.update(abierto => !abierto)">
           <span class="service-mobile-nav-icon"><app-icon name="dots" [size]="22" /></span>
           <span>Más</span>
         </button>
-        <div id="servicio-menu-movil" class="service-mobile-nav-panel" [hidden]="!menuServicioMovilAbierto()">
+        <div id="servicio-mas-movil" class="service-mobile-nav-panel" [hidden]="!menuMasServicioAbierto()">
+          <button type="button" [attr.aria-current]="vistaMovilActiva() === 'entregadas' ? 'true' : null"
+            (click)="navegarServicioMovil('entregadas')">
+            <app-icon name="package" [size]="19" /><span>Entregadas</span>
+          </button>
           <button type="button" [attr.aria-current]="vistaMovilActiva() === 'todas' ? 'true' : null"
             (click)="navegarServicioMovil('todas')">
-            <app-icon name="clipboard" [size]="20" />
-            <span>Todas las fichas</span>
+            <app-icon name="dashboard" [size]="19" /><span>Todas las fichas</span>
           </button>
+          @if (tableroDeliveryHabilitado() && sesionSeleccionada()) {
+            <button type="button" [attr.aria-current]="vistaMovilActiva() === 'delivery' ? 'true' : null"
+              (click)="navegarServicioMovil('delivery')">
+              <app-icon name="map-pin" [size]="19" /><span>Delivery</span>
+            </button>
+          }
+          @if (sesionSeleccionada()) {
+            <button type="button" [disabled]="cambiandoDisponibilidad()" (click)="cambiarDisponibilidad()">
+              <app-icon name="clock" [size]="19" />
+              <span>{{ meseroDisponible() ? 'Pausar pedidos' : 'Recibir pedidos' }}</span>
+            </button>
+          }
         </div>
       </div>
     </nav>

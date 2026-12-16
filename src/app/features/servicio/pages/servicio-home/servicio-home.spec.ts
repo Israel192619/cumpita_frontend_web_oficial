@@ -577,7 +577,8 @@ describe('Navegación móvil de Servicio', () => {
   const preparar = (tieneSesion = true, deliveryHabilitado = true) => Object.assign(
     Object.create(ServicioHome.prototype),
     {
-      menuServicioMovilAbierto: signal(false),
+      menuMasServicioAbierto: signal(false),
+      viendoPerfilMovil: signal(false),
       viendoTableroDelivery: signal(false),
       tableroDeliveryHabilitado: signal(deliveryHabilitado),
       sesionSeleccionada: signal(tieneSesion ? { session_id: 1 } : null),
@@ -585,7 +586,8 @@ describe('Navegación móvil de Servicio', () => {
       viendoTodas: signal(false),
       viendoEntregadas: signal(false),
       paginaHistorial: signal(3),
-      enfocarSeccionServicioMovil: vi.fn(),
+      seccionServicioPorEnfocar: signal(null),
+      navegacionServicioMovilBloqueada: signal(false),
       cargar: vi.fn(),
       elementRef: { nativeElement: { querySelector: () => null } }
     }
@@ -605,6 +607,18 @@ describe('Navegación móvil de Servicio', () => {
     expect(vista.viendoEntregadas()).toBe(false);
   });
 
+  it('mantiene Delivery abierto mientras se procesa el cobro', () => {
+    const vista = preparar();
+    vista.navegarServicioMovil('delivery');
+    Object.assign(vista, { navegacionServicioMovilBloqueada: signal(true) });
+
+    vista.navegarServicioMovil('mis-fichas');
+    vista.navegarServicioMovil('entregadas');
+
+    expect(vista.viendoTableroDelivery()).toBe(true);
+    expect(vista.viendoEntregadas()).toBe(false);
+  });
+
   it('usa las acciones existentes de Ayudar y Entregadas', () => {
     const vista = preparar();
     vista.navegarServicioMovil('ayuda');
@@ -618,10 +632,10 @@ describe('Navegación móvil de Servicio', () => {
 
   it('abre Todas desde Más y cierra el menú', () => {
     const vista = preparar();
-    vista.menuServicioMovilAbierto.set(true);
+    vista.menuMasServicioAbierto.set(true);
     vista.navegarServicioMovil('todas');
     expect(vista.viendoTodas()).toBe(true);
-    expect(vista.menuServicioMovilAbierto()).toBe(false);
+    expect(vista.menuMasServicioAbierto()).toBe(false);
   });
 
   it('no abre Delivery si no está habilitado ni permite Ayudar sin sesión', () => {
