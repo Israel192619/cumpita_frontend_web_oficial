@@ -2362,7 +2362,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   cerrarMiSesion(): void {
     const sesion = this.sesionSeleccionada();
     if (!sesion || this.procesando() === 'cerrar') return;
-    if (this.misFichas().length > 0) {
+    if (this.viendoPerfilMovil() || this.misFichas().length > 0) {
       this.confirmarCierre.set(true);
       return;
     }
