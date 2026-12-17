@@ -212,8 +212,7 @@ export class CartPanelComponent {
     .observe('(max-width: 700px), (max-width: 1366px) and (pointer: coarse)')
     .pipe(map(result => result.matches)), { initialValue: false });
   readonly cartActionPositions: ConnectedPosition[] = [
-    { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -8 },
-    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 8 },
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'bottom' },
   ];
   readonly secondaryCartActions = computed<CartAction[]>(() => {
     const actions: CartAction[] = [];
@@ -237,6 +236,16 @@ export class CartPanelComponent {
         icon: 'arrow-left', color: 'light', size: 'small', disabled: busy, run: () => this.onUndoChanges() });
     }
     return actions;
+  });
+
+  readonly cartActionNodes = computed(() => {
+    const actions = this.secondaryCartActions();
+    const arc = [{ x: 16, y: 65 }, { x: 36, y: 43 }, { x: 60, y: 27 }, { x: 84, y: 15 }];
+    const slots = actions.length === 1 ? arc.slice(-1)
+      : actions.length === 2 ? [arc[0], arc[3]]
+      : actions.length === 3 ? [arc[0], arc[2], arc[3]]
+      : arc;
+    return actions.map((action, index) => ({ action, ...slots[index] }));
   });
 
   itemNotes = signal<Map<number, string>>(new Map());
@@ -1356,6 +1365,11 @@ export class CartPanelComponent {
     this.modifierCopyTargetId.set(null);
     this.modifierCopyPointerId = null;
     this.modifierCopyCaptureElement = null;
+  }
+
+  openCartActions(trigger: HTMLButtonElement): void {
+    trigger.focus({ preventScroll: true });
+    this.showMobileActions.set(true);
   }
 
   closeCartActions(trigger: HTMLButtonElement): void {

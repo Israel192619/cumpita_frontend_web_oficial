@@ -315,4 +315,9 @@ app-data-table .empty-state button { margin-top: 12px; border: 0; color: var(--t
   line-height: 1.2;
 }
 
-.cart-actions-backdrop { background: rgb(6 12 24 / .55); backdrop-filter: blur(2px); }
+.cdk-overlay-pane.cart-actions-overlay { pointer-events: none; }
+.cart-actions-backdrop {
+  background: rgb(5 12 24 / .34);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}

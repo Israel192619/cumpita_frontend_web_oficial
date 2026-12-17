@@ -583,31 +583,36 @@
       @if (useCartActionFan() && secondaryCartActions().length) {
         <button type="button" #cartActionsTrigger cdkOverlayOrigin #cartActionsOrigin="cdkOverlayOrigin" class="cart-actions-trigger"
           [disabled]="isProcessing()" [attr.aria-expanded]="showMobileActions()" aria-haspopup="dialog"
-          (click)="showMobileActions.update(open => !open)">
+          (click)="openCartActions(cartActionsTrigger)">
           <app-icon name="dots" [size]="19" aria-hidden="true" /><span>Más acciones</span>
         </button>
         <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="cartActionsOrigin"
           [cdkConnectedOverlayOpen]="showMobileActions() && !isProcessing()" [cdkConnectedOverlayHasBackdrop]="true"
           [cdkConnectedOverlayPositions]="cartActionPositions" [cdkConnectedOverlayViewportMargin]="10"
-          [cdkConnectedOverlayPush]="true" cdkConnectedOverlayBackdropClass="cart-actions-backdrop"
+          [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayDisableClose]="true"
+          cdkConnectedOverlayBackdropClass="cart-actions-backdrop" cdkConnectedOverlayPanelClass="cart-actions-overlay"
           (backdropClick)="closeCartActions(cartActionsTrigger)" (detach)="showMobileActions.set(false)"
           (overlayKeydown)="$event.key === 'Escape' && closeCartActions(cartActionsTrigger)">
           <section class="cart-action-fan" [attr.data-cart-theme]="cartTheme()" role="dialog" aria-label="Acciones del carrito"
             aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-            <svg class="cart-action-rays" viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M270 150 42 60M270 150 148 30M270 150 258 60M42 60Q148 -5 258 60"/>
-            </svg>
-            <button type="button" class="cart-action-close" aria-label="Cerrar acciones" (click)="closeCartActions(cartActionsTrigger)">×</button>
-            <div class="cart-action-options">
-              @for (action of secondaryCartActions(); track action.label) {
-                <button type="button" class="cart-action-node" [class.is-danger]="action.color === 'danger'"
-                  [disabled]="action.disabled" [attr.aria-label]="action.ariaLabel || action.label"
-                  (click)="runCartAction(action, cartActionsTrigger)">
-                  <span class="cart-action-icon"><app-icon [name]="action.icon" [size]="21" aria-hidden="true" /></span>
-                  <span>{{ action.label }}</span>
-                </button>
+            <svg class="cart-action-rays" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              @for (node of cartActionNodes(); track node.action.label) {
+                <line x2="81" y2="93" [attr.x1]="node.x" [attr.y1]="node.y" />
               }
-            </div>
+            </svg>
+            <button type="button" class="cart-actions-trigger cart-action-close" aria-label="Cerrar acciones"
+              cdkFocusInitial (click)="closeCartActions(cartActionsTrigger)">
+              <span class="cart-action-close-icon" aria-hidden="true">×</span><span>Más acciones</span>
+            </button>
+            @for (node of cartActionNodes(); track node.action.label) {
+              @let action = node.action;
+              <button type="button" class="cart-action-node" [style.left.%]="node.x" [style.top.%]="node.y"
+                [class.is-danger]="action.color === 'danger'" [disabled]="action.disabled"
+                [attr.aria-label]="action.ariaLabel || action.label" (click)="runCartAction(action, cartActionsTrigger)">
+                <span class="cart-action-icon"><app-icon [name]="action.icon" [size]="23" aria-hidden="true" /></span>
+                <span class="cart-action-label">{{ action.label }}</span>
+              </button>
+            }
           </section>
         </ng-template>
       }
