@@ -1,3 +1,6 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
+import { ThemeService } from '@app/core/services/theme-service';
 import { PreorderClock } from '../preorder-clock/preorder-clock';
 import { normalizePreorderTime, preorderDateLabel, preorderLocalTime } from '../preorder-clock/preorder-time';
 import { AnimatedCount } from '@app/shared/directives/animated-count';
@@ -6,8 +9,8 @@ import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/c
 import { agruparCarrito } from '../../services/cart-groups';
 import { Component, computed, untracked, DestroyRef, effect, ElementRef, inject, input, output, signal } from '@angular/core';
 import { ConfiguracionService } from '@app/core/services/configuracion-service';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, timer, exhaustMap, catchError, finalize, Subscription } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { EMPTY, timer, exhaustMap, catchError, finalize, map, Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { CartItem, CartItemModificador, ClienteSearch, Mesa, Order, PosService } from '@app/features/pos/services/pos-service';
 import { MesasModalComponent } from '../mesas-modal/mesas-modal';
@@ -15,18 +18,29 @@ import { ConfirmDialogService } from '@app/shared/services/confirm-dialog-servic
 import { ModificadorEstructurado, ModificadorOpcion, Producto, ProductoCombinacion, ProductoOpcion } from '@app/core/models/producto';
 import { createDateTimeString, getCurrentTimeString, getTodayDateString, normalizeDateTimeValue, normalizeOrderDateValue } from './date-time-utils';
 import { DatePicker } from '@app/shared/components/date-picker/date-picker';
-import { Button } from '@app/shared/components/button/button';
+import { Button, ButtonColor, ButtonSize } from '@app/shared/components/button/button';
 import { formatCurrency } from '@app/core/config/currency.config';
 import { Modal } from '@app/shared/components/modal/modal';
 import { ToastrService } from 'ngx-toastr';
-import { Icon } from '@app/shared/components/icon/icon';
+import { Icon, IconName } from '@app/shared/components/icon/icon';
 import { ProductoService } from '@app/features/productos/services/producto-service';
 import { modifierColorStyle } from '@app/core/utils/modifier-color';
+
+interface CartAction {
+  label: string;
+  ariaLabel?: string;
+  icon: IconName;
+  color: ButtonColor;
+  size: ButtonSize;
+  disabled: boolean;
+  run: () => void;
+}
+
 
 @Component({
   selector: 'app-cart-panel',
   standalone: true,
-  imports: [PreorderClock, CommonModule, MesasModalComponent, DatePicker, Button, Modal, Icon, AnimatedCount, CdkTrapFocus, CdkDrag, CdkDragHandle, CdkDropList],
+  imports: [CdkConnectedOverlay, CdkOverlayOrigin, PreorderClock, CommonModule, MesasModalComponent, DatePicker, Button, Modal, Icon, AnimatedCount, CdkTrapFocus, CdkDrag, CdkDragHandle, CdkDropList],
   templateUrl: './cart-panel.html',
   styleUrls: ['./cart-panel.css', './cart-panel-items.css', './cart-panel-modifiers.css', './cart-panel-actions.css', './cart-panel-preorder-summary.css'],
 })
@@ -192,6 +206,42 @@ export class CartPanelComponent {
   reservationEditorOpen = signal(false);
   showMobileDetails = signal<boolean>(false);
   showMobileActions = signal<boolean>(false);
+  readonly cartTheme = inject(ThemeService).theme;
+  readonly useCartActionFan = toSignal(inject(BreakpointObserver)
+    .observe('(max-width: 700px), (max-width: 1366px) and (pointer: coarse)')
+    .pipe(map(result => result.matches)), { initialValue: false });
+  readonly cartActionPositions: ConnectedPosition[] = [
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'bottom' },
+  ];
+  readonly secondaryCartActions = computed<CartAction[]>(() => {
+    const actions: CartAction[] = [];
+    const busy = this.isProcessing();
+    if (this.shouldShowPayLater()) {
+      actions.push({ label: 'Pagar después', ariaLabel: 'Crear orden como adeudado sin pago',
+        icon: 'clock', color: 'secondary', size: 'medium', disabled: !this.items().length || busy, run: () => this.onPayLater() });
+    }
+    if (this.showExtraHistoryButton()) {
+      actions.push({ label: 'Ver historial', icon: 'report', color: 'light', size: 'medium', disabled: busy, run: () => this.onViewHistory() });
+    }
+    if (!this.isEditing()) {
+      actions.push({ label: 'Cancelar', ariaLabel: 'Limpiar carrito y empezar de nuevo',
+        icon: 'trash', color: 'danger', size: 'small', disabled: busy, run: () => this.onCancelOrder() });
+    } else if (this.hasChanges()) {
+      actions.push({ label: 'Deshacer cambios', ariaLabel: 'Deshacer todos los cambios realizados en esta orden',
+        icon: 'arrow-left', color: 'light', size: 'small', disabled: busy, run: () => this.onUndoChanges() });
+    }
+    return actions;
+  });
+
+  readonly cartActionNodes = computed(() => {
+    const actions = this.secondaryCartActions();
+    const arc = [{ x: 16, y: 65 }, { x: 36, y: 43 }, { x: 60, y: 27 }, { x: 84, y: 15 }];
+    const slots = actions.length === 2 ? [arc[0], arc[3]]
+      : actions.length === 3 ? [arc[0], arc[2], arc[3]]
+      : arc;
+    return actions.map((action, index) => ({ action, ...slots[index] }));
+  });
+
   itemNotes = signal<Map<number, string>>(new Map());
   openItemNotes = signal<Set<number>>(new Set());
   recentlyAddedItemId = signal<number | null>(null);
@@ -765,15 +815,8 @@ export class CartPanelComponent {
     return this.isEditing();
   }
 
-  shouldShowEditOrderButton(): boolean {
+  showSeparateSaveAction(): boolean {
     return this.isEditing() && this.hasEdits() && this.getPrimaryActionType() !== 'edit';
-  }
-
-  getEditOrderButtonLabel(): string {
-    if (!this.isEditing()) {
-      return 'Solo editar orden';
-    }
-    return 'Guardar cambios';
   }
 
   private hasMeaningfulOrderEdits(): boolean {
@@ -1311,8 +1354,20 @@ export class CartPanelComponent {
     this.modifierCopyCaptureElement = null;
   }
 
-  toggleMobileActions(): void {
-    this.showMobileActions.update(value => !value);
+  openCartActions(trigger: HTMLButtonElement): void {
+    trigger.focus({ preventScroll: true });
+    this.showMobileActions.set(true);
+  }
+
+  closeCartActions(trigger: HTMLButtonElement): void {
+    this.showMobileActions.set(false);
+    trigger.focus({ preventScroll: true });
+  }
+
+  runCartAction(action: CartAction, trigger?: HTMLButtonElement): void {
+    if (action.disabled || this.isProcessing()) return;
+    if (trigger) this.closeCartActions(trigger);
+    action.run();
   }
 
   getMobileOrderSummary(): string {

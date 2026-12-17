@@ -545,7 +545,8 @@
     </form>
   </app-modal>
 
-  <div class="cart-footer">
+  @let separateSave = showSeparateSaveAction();
+  <div class="cart-footer" [class.cart-footer--separate-save]="separateSave">
     <div class="totals-section">
       <div class="total-row" *ngIf="subtotal() !== total()">
         <span class="total-label">Subtotal</span>
@@ -569,79 +570,79 @@
       </div>
     </div>
 
-    <app-button
-      *ngIf="shouldShowPrimaryAction()"
-      [text]="getPrimaryActionLabel()"
-      color="primary"
-      size="medium"
-      [fullWidth]="true"
-      [loading]="isProcessing()"
-      [disabled]="(items().length === 0 && getPrimaryActionType() !== 'refund') || isProcessing() || (!isEditing() && hasPastReservation())"
-      (buttonClick)="onPrimaryAction()"
-    />
-
-    <button type="button" class="mobile-actions-toggle" (click)="toggleMobileActions()" [attr.aria-expanded]="showMobileActions()">
-      {{ showMobileActions() ? 'Ocultar acciones' : 'Más acciones' }}
-    </button>
-
-    <div class="cart-secondary-actions" [class.cart-secondary-actions--open]="showMobileActions()">
-      <div class="button-group">
-
+    <div class="cart-primary-actions">
+      @if (separateSave) {
+        <app-button class="cart-save-edits" text="Guardar cambios" color="primary" size="medium"
+          [fullWidth]="true" [loading]="isProcessing()" [disabled]="isProcessing()"
+          (buttonClick)="onEditAction()" />
+      }
       <app-button
-        *ngIf="shouldShowPayLater()"
-        text="Pagar después"
-        color="secondary"
-        size="medium"
-        [fullWidth]="true"
-        [disabled]="items().length === 0 || isProcessing()"
-        ariaLabel="Crear orden como adeudado sin pago"
-        (buttonClick)="onPayLater()"
-      />
-
-      <app-button
-        *ngIf="showExtraHistoryButton()"
-        text="Ver historial"
-        color="light"
-        size="medium"
-        [fullWidth]="true"
-        [disabled]="isProcessing()"
-        (buttonClick)="onViewHistory()"
-      />
-
-      <app-button
-        *ngIf="shouldShowEditOrderButton()"
-        [text]="getEditOrderButtonLabel()"
-        color="primary"
+        *ngIf="shouldShowPrimaryAction()"
+        [text]="getPrimaryActionLabel()"
+        [color]="separateSave ? 'light' : 'primary'"
         size="medium"
         [fullWidth]="true"
         [loading]="isProcessing()"
-        [disabled]="isProcessing()"
-        (buttonClick)="onEditAction()"
+        [disabled]="(items().length === 0 && getPrimaryActionType() !== 'refund') || isProcessing() || (!isEditing() && hasPastReservation())"
+        (buttonClick)="onPrimaryAction()"
       />
-
-      <app-button
-        *ngIf="!isEditing()"
-        text="Cancelar"
-        color="danger"
-        size="small"
-        [fullWidth]="true"
-        [disabled]="isProcessing()"
-        ariaLabel="Limpiar carrito y empezar de nuevo"
-        (buttonClick)="onCancelOrder()"
-      />
-
-      <app-button
-        *ngIf="isEditing() && hasChanges()"
-        text="Deshacer cambios"
-        color="light"
-        size="small"
-        [fullWidth]="true"
-        [disabled]="isProcessing()"
-        ariaLabel="Deshacer todos los cambios realizados en esta orden"
-        (buttonClick)="onUndoChanges()"
-      />
-      </div>
+      @let cartActions = secondaryCartActions();
+      @if (useCartActionFan() && cartActions.length === 1) {
+        @let action = cartActions[0];
+        <button type="button" class="cart-actions-trigger cart-action-direct"
+          [class.is-danger]="action.color === 'danger'" [disabled]="action.disabled"
+          [attr.aria-label]="action.ariaLabel || action.label" (click)="runCartAction(action)">
+          <app-icon [name]="action.icon" [size]="19" aria-hidden="true" /><span>{{ action.label }}</span>
+        </button>
+      } @else if (useCartActionFan() && cartActions.length > 1) {
+        <button type="button" #cartActionsTrigger cdkOverlayOrigin #cartActionsOrigin="cdkOverlayOrigin" class="cart-actions-trigger"
+          [disabled]="isProcessing()" [attr.aria-expanded]="showMobileActions()" aria-haspopup="dialog"
+          (click)="openCartActions(cartActionsTrigger)">
+          <app-icon name="dots" [size]="19" aria-hidden="true" /><span>Más acciones</span>
+        </button>
+        <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="cartActionsOrigin"
+          [cdkConnectedOverlayOpen]="showMobileActions() && !isProcessing()" [cdkConnectedOverlayHasBackdrop]="true"
+          [cdkConnectedOverlayPositions]="cartActionPositions" [cdkConnectedOverlayViewportMargin]="10"
+          [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayDisableClose]="true"
+          cdkConnectedOverlayBackdropClass="cart-actions-backdrop" cdkConnectedOverlayPanelClass="cart-actions-overlay"
+          (backdropClick)="closeCartActions(cartActionsTrigger)" (detach)="showMobileActions.set(false)"
+          (overlayKeydown)="$event.key === 'Escape' && closeCartActions(cartActionsTrigger)">
+          <section class="cart-action-fan" [attr.data-cart-theme]="cartTheme()" role="dialog" aria-label="Acciones del carrito"
+            aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+            <svg class="cart-action-rays" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              @for (node of cartActionNodes(); track node.action.label) {
+                <line x2="81" y2="93" [attr.x1]="node.x" [attr.y1]="node.y" />
+              }
+            </svg>
+            <button type="button" class="cart-actions-trigger cart-action-close" aria-label="Cerrar acciones"
+              cdkFocusInitial (click)="closeCartActions(cartActionsTrigger)">
+              <span class="cart-action-close-icon" aria-hidden="true">×</span><span>Más acciones</span>
+            </button>
+            @for (node of cartActionNodes(); track node.action.label) {
+              @let action = node.action;
+              <button type="button" class="cart-action-node" [style.left.%]="node.x" [style.top.%]="node.y"
+                [class.is-danger]="action.color === 'danger'" [disabled]="action.disabled"
+                [attr.aria-label]="action.ariaLabel || action.label" (click)="runCartAction(action, cartActionsTrigger)">
+                <span class="cart-action-icon"><app-icon [name]="action.icon" [size]="23" aria-hidden="true" /></span>
+                <span class="cart-action-label">{{ action.label }}</span>
+              </button>
+            }
+          </section>
+        </ng-template>
+      }
     </div>
+
+    @if (!useCartActionFan() && secondaryCartActions().length) {
+      <div class="cart-secondary-actions">
+        <div class="button-group">
+          @for (action of secondaryCartActions(); track action.label) {
+            <app-button [text]="action.label" [color]="action.color" [size]="action.size" [fullWidth]="true"
+              [ariaLabel]="action.ariaLabel || null" [disabled]="action.disabled"
+              (buttonClick)="runCartAction(action)" />
+          }
+        </div>
+      </div>
+    }
     <div class="order-comment-control" [class.expanded]="orderCommentExpanded()">
       <button type="button" class="order-comment-toggle" [disabled]="isProcessing()"
         [attr.aria-expanded]="orderCommentExpanded()" (click)="toggleOrderComment()">

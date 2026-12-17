@@ -813,6 +813,48 @@ describe('Texto en mayúsculas del carrito', () => {
 });
 
 describe('Cambios generales del pedido en edición', () => {
+  it.each([
+    { operationMode: 'pos', paid: 0, otherAction: 'Cobrar' },
+    { operationMode: 'pos', paid: 50, otherAction: 'Devolver' },
+    { operationMode: 'pos', paid: 25, otherAction: null },
+    { operationMode: 'preorden', paid: 0, otherAction: null },
+  ])('deja Guardar cambios visible en $operationMode con $paid pagado', ({ operationMode, paid, otherAction }) => {
+    const fixture = crearComponente(true);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('operationMode', operationMode);
+    fixture.componentRef.setInput('isEditing', true);
+    fixture.componentRef.setInput('total', 25);
+    fixture.componentRef.setInput('paidAmount', paid);
+    fixture.componentRef.setInput('remainingAmount', Math.max(0, 25 - paid));
+    fixture.componentRef.setInput('items', [{
+      id: 8, cantidad: 1, precio_unitario: 25, subtotal: 25,
+      producto: { id: 2, categoria_id: 1, nombre: 'Pollo', precio: 25, activo: true, maneja_stock: false },
+    }]);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('hasChanges', true);
+    fixture.detectChanges();
+
+    const row = fixture.nativeElement.querySelector('.cart-primary-actions') as HTMLElement;
+    const buttons = Array.from(row.querySelectorAll('button'));
+    const save = buttons.filter(button => button.textContent?.trim() === 'Guardar cambios');
+    expect(save).toHaveLength(1);
+    expect(save[0].disabled).toBe(false);
+    if (otherAction) expect(buttons.some(button => button.textContent?.trim().startsWith(otherAction))).toBe(true);
+    expect(component.secondaryCartActions().map(action => action.label)).toEqual(['Ver historial', 'Deshacer cambios']);
+
+    const edit = vi.fn();
+    const checkout = vi.fn();
+    const refund = vi.fn();
+    component.editRequested.subscribe(edit);
+    component.checkoutRequested.subscribe(checkout);
+    component.refundRequested.subscribe(refund);
+    save[0].click();
+    expect(edit).toHaveBeenCalledOnce();
+    expect(checkout).not.toHaveBeenCalled();
+    expect(refund).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
   it('permite guardar un comentario detectado por la pantalla principal sin cambiar el total', () => {
     const fixture = crearComponente();
     const component = fixture.componentInstance;
