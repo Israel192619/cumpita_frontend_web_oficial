@@ -388,14 +388,20 @@ export class ServicioHome implements OnInit, OnDestroy {
   });
 
   seleccionarPestanaServicio(vista: PestanaServicioMovil): void {
-    if (vista === 'pos') this.tomarPedidoLlamada();
-    else this.navegarServicioMovil(vista);
+    if (vista === 'pos') {
+      this.tomarPedidoLlamada();
+      return;
+    }
+    if (!this.navegarServicioMovil(vista)) return;
+    // Una elección explícita tiene prioridad sobre la vista pendiente de la carga inicial.
+    this.abrirDeliveryAlCargar = false;
+    this.guardarVistaServicio(vista);
   }
 
-  navegarServicioMovil(vista: VistaServicioMovil): void {
-    if (this.navegacionServicioMovilBloqueada()) return;
-    if ((vista === 'ayuda' || vista === 'delivery' || vista === 'perfil') && !this.sesionSeleccionada()) return;
-    if (vista === 'delivery' && !this.tableroDeliveryHabilitado()) return;
+  navegarServicioMovil(vista: VistaServicioMovil): boolean {
+    if (this.navegacionServicioMovilBloqueada()) return false;
+    if ((vista === 'ayuda' || vista === 'delivery' || vista === 'perfil') && !this.sesionSeleccionada()) return false;
+    if (vista === 'delivery' && !this.tableroDeliveryHabilitado()) return false;
 
     if (this.menuMasServicioAbierto()) {
       this.elementRef.nativeElement.querySelector<HTMLButtonElement>('[data-menu-servicio="mas"] > button')?.focus({ preventScroll: true });
@@ -407,13 +413,13 @@ export class ServicioHome implements OnInit, OnDestroy {
       // Conserva el estado de las fichas al entrar y deja el cobro al tablero existente.
       this.viendoTableroDelivery.set(true);
       this.seccionServicioPorEnfocar.set('delivery');
-      return;
+      return true;
     }
 
     this.viendoTableroDelivery.set(false);
     if (vista === 'perfil') {
       this.seccionServicioPorEnfocar.set('perfil');
-      return;
+      return true;
     }
 
     if (vista === 'ayuda') {
@@ -428,6 +434,23 @@ export class ServicioHome implements OnInit, OnDestroy {
       this.viendoEntregadas.set(false);
     }
     this.seccionServicioPorEnfocar.set('fichas');
+    return true;
+  }
+
+  cerrarTableroDeliveryMovil(): void {
+    this.seccionServicioPorEnfocar.set(null);
+    this.viendoTableroDelivery.set(false);
+    this.guardarVistaServicio(this.vistaMovilActiva());
+  }
+
+  private guardarVistaServicio(vista: VistaServicioMovil): void {
+    if (!this.esMesero()) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { vista: vista === 'mis-fichas' ? null : vista },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   abrirAyuda(): void {

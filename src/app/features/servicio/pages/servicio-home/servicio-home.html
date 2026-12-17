@@ -13,7 +13,7 @@
   }
   @if (viendoPerfilMovil()) {
     <section class="service-profile-view" id="servicio-perfil-movil" tabindex="-1" aria-labelledby="servicio-perfil-nombre">
-      <button type="button" class="service-profile-back" (click)="navegarServicioMovil('mis-fichas')">
+      <button type="button" class="service-profile-back" (click)="seleccionarPestanaServicio('mis-fichas')">
         <app-icon name="arrow-left" [size]="19" /> Mis fichas
       </button>
       <span class="service-profile-avatar"><ng-container *ngTemplateOutlet="avatarServicio" /></span>
@@ -107,7 +107,7 @@
     @if (viendoTableroDelivery()) {
       @for (sesion of [sesionDelivery]; track sesion.session_id) {
         @defer (when viendoTableroDelivery()) {
-          <app-delivery-board #tableroDeliveryMovil id="servicio-tablero-delivery" [sesion]="sesion" [fecha]="fechaTablero()" [fechaHoy]="fechaHoy" (cerrar)="seccionServicioPorEnfocar.set(null); viendoTableroDelivery.set(false)" (cobrado)="cargar(false)" />
+          <app-delivery-board #tableroDeliveryMovil id="servicio-tablero-delivery" [sesion]="sesion" [fecha]="fechaTablero()" [fechaHoy]="fechaHoy" (cerrar)="cerrarTableroDeliveryMovil()" (cobrado)="cargar(false)" />
         } @loading {
           <p role="status">Cargando tablero…</p>
         }

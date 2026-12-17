@@ -577,6 +577,9 @@ describe('Navegación móvil de Servicio', () => {
   const preparar = (tieneSesion = true, deliveryHabilitado = true) => Object.assign(
     Object.create(ServicioHome.prototype),
     {
+      esMesero: signal(true),
+      route: { snapshot: {} },
+      router: { navigate: vi.fn().mockResolvedValue(true) },
       menuMasServicioAbierto: signal(false),
       viendoPerfilMovil: signal(false),
       viendoTableroDelivery: signal(false),
@@ -592,6 +595,41 @@ describe('Navegación móvil de Servicio', () => {
       elementRef: { nativeElement: { querySelector: () => null } }
     }
   ) as ServicioHome;
+
+  it('reemplaza la vista anterior en el enlace al volver a Mis fichas', () => {
+    const vista = preparar();
+    const { router, route } = vista as any;
+    vista.seleccionarPestanaServicio('todas');
+    expect(router.navigate).toHaveBeenLastCalledWith([], {
+      relativeTo: route, queryParams: { vista: 'todas' }, queryParamsHandling: 'merge', replaceUrl: true,
+    });
+
+    (vista as any).abrirDeliveryAlCargar = true;
+    vista.seleccionarPestanaServicio('mis-fichas');
+    expect(vista.viendoTodas()).toBe(false);
+    expect((vista as any).abrirDeliveryAlCargar).toBe(false);
+    expect(router.navigate).toHaveBeenLastCalledWith([], {
+      relativeTo: route, queryParams: { vista: null }, queryParamsHandling: 'merge', replaceUrl: true,
+    });
+  });
+
+  it('no guarda una vista no disponible ni reescribe el enlace durante la restauración', () => {
+    const vista = preparar(true, false);
+    const { router } = vista as any;
+    vista.seleccionarPestanaServicio('delivery');
+    vista.navegarServicioMovil('todas');
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('al cerrar Delivery guarda la vista de fichas que vuelve a quedar visible', () => {
+    const vista = preparar();
+    Object.assign(vista, { vistaMovilActiva: () => vista.viendoTableroDelivery() ? 'delivery' : 'ayuda' });
+    vista.navegarServicioMovil('delivery');
+    vista.cerrarTableroDeliveryMovil();
+    expect((vista as any).router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: { vista: 'ayuda' }, replaceUrl: true,
+    }));
+  });
 
   it('al salir de Delivery vuelve a Mis fichas, sin conservar los filtros de otra vista', () => {
     const vista = preparar();
