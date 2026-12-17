@@ -732,7 +732,7 @@
 
   @if (esMesero()) {
     @if (accionesRapidasAbiertas()) { <button type="button" class="quick-actions-backdrop" aria-label="Cerrar acciones rápidas" (click)="accionesRapidasAbiertas.set(false)"></button> }
-    <div class="quick-actions-float" [style.top.px]="accionesRapidasY()" [style.--quick-actions-y]="accionesRapidasY() + 'px'" [class.is-open]="accionesRapidasAbiertas()">
+    <div class="quick-actions-float" [class.quick-actions-float--menu-mas]="menuMasServicioAbierto()" [style.top.px]="accionesRapidasY()" [style.--quick-actions-y]="accionesRapidasY() + 'px'" [class.is-open]="accionesRapidasAbiertas()">
       @if (accionesRapidasAbiertas()) {
         <section class="quick-actions-panel" role="dialog" aria-label="Acciones rápidas">
           <header><div><small>ACCESOS</small><strong>Acciones rápidas</strong></div><button type="button" aria-label="Cerrar acciones rápidas" (click)="accionesRapidasAbiertas.set(false)">×</button></header>

@@ -40,7 +40,7 @@
     <div id="servicio-mas-movil" class="service-mobile-nav-panel" role="group" aria-label="Más opciones de Servicio"
       [hidden]="!menuAbierto()" (click)="cerrarAlPulsarPanel($event)">
       <svg class="service-fan-lines" viewBox="0 0 336 246" preserveAspectRatio="none" aria-hidden="true">
-        <path class="service-fan-arc" d="M50 180 Q113 74 252 55" />
+        <path class="service-fan-arc" [attr.d]="deliveryHabilitado() && sesionActiva() ? 'M50 180 Q113 74 252 55' : 'M50 180 Q86 133 138 98'" />
         <path d="M310 246 50 180M310 246 138 98" />
         @if (deliveryHabilitado() && sesionActiva()) { <path d="M310 246 252 55" /> }
       </svg>
