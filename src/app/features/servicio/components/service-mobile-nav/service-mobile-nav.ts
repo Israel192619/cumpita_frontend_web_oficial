@@ -46,7 +46,14 @@ export class ServiceMobileNav {
     this.cerrarMenu(!this.bloqueada());
   }
 
-  private cerrarMenu(enfocar: boolean): void {
+  protected cerrarAlPulsarPanel(evento: MouseEvent): void {
+    const origen = evento.target;
+    if (origen === evento.currentTarget || (origen instanceof Element && origen.closest('button[accion-servicio]'))) {
+      this.cerrarMenu(true);
+    }
+  }
+
+  protected cerrarMenu(enfocar: boolean): void {
     if (!this.menuAbierto()) return;
     this.menuAbierto.set(false);
     if (enfocar) this.elemento.nativeElement.querySelector<HTMLButtonElement>('[data-menu-servicio] > button')?.focus({ preventScroll: true });
