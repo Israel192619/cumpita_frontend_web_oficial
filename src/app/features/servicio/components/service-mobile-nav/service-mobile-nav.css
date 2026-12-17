@@ -12,7 +12,7 @@
     box-sizing: border-box;
     display: flex;
     align-items: stretch;
-    padding: 5px max(4px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
+    padding: 6px max(4px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
     border-top: 1px solid var(--color-border);
     border-radius: 18px 18px 0 0;
     color: var(--color-text-secondary);
@@ -34,12 +34,12 @@
 
   .service-mobile-nav-item {
     width: 100%;
-    min-height: calc(var(--service-mobile-nav-height) - 12px);
+    min-height: 58px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1px;
+    gap: 3px;
     padding: 1px 0;
     border: 0;
     border-radius: 14px;
@@ -55,15 +55,15 @@
   .service-mobile-nav-icon {
     display: grid;
     width: min(52px, 100%);
-    min-height: 24px;
+    min-height: 29px;
     place-items: center;
     border-radius: 15px;
   }
 
   .service-mobile-avatar ::ng-deep img {
     display: block;
-    width: 23px;
-    height: 23px;
+    width: 27px;
+    height: 27px;
     border-radius: 50%;
     object-fit: cover;
   }
@@ -237,7 +237,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     height: auto;
-    max-height: calc(100dvh - var(--service-mobile-nav-height) - 16px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 90px - env(safe-area-inset-bottom, 0px));
     overflow: auto;
     overscroll-behavior: contain;
     padding: 8px;

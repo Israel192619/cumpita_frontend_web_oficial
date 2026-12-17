@@ -340,8 +340,7 @@
 
 @media (max-width: 767px) {
   .pos-container.pos-servicio-movil {
-    --cart-footer-safe-area: 0px;
-    padding-bottom: calc(var(--service-mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
   }
   .pos-container.pos-servicio-movil[data-pos-teclado] { padding-bottom: 0; }
   .pos-servicio-movil[data-pos-teclado] app-service-mobile-nav { display: none; }

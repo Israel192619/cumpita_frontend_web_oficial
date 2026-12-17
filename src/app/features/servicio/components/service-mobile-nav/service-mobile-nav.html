@@ -2,18 +2,18 @@
   <button type="button" class="service-mobile-nav-item"
     [attr.aria-current]="activa() === 'mis-fichas' ? 'true' : null"
     (click)="seleccionar('mis-fichas')">
-    <span class="service-mobile-nav-icon"><app-icon name="clipboard" [size]="20" /></span>
+    <span class="service-mobile-nav-icon"><app-icon name="clipboard" [size]="22" /></span>
     <span>Mis fichas</span>
   </button>
   <button type="button" class="service-mobile-nav-item" [disabled]="!sesionActiva()"
     [attr.aria-current]="activa() === 'ayuda' ? 'true' : null"
     (click)="seleccionar('ayuda')">
-    <span class="service-mobile-nav-icon"><app-icon name="users" [size]="20" /></span>
+    <span class="service-mobile-nav-icon"><app-icon name="users" [size]="22" /></span>
     <span>Ayudar</span>
   </button>
   <button type="button" class="service-mobile-nav-item" [disabled]="!sesionActiva()"
     aria-label="POS · Tomar pedido" [attr.aria-current]="activa() === 'pos' ? 'true' : null" (click)="seleccionar('pos')">
-    <span class="service-mobile-nav-icon"><app-icon name="shopping-cart" [size]="20" /></span>
+    <span class="service-mobile-nav-icon"><app-icon name="shopping-cart" [size]="22" /></span>
     <span>POS</span>
   </button>
   <button type="button" class="service-mobile-nav-item" [disabled]="!sesionActiva()"
@@ -33,7 +33,7 @@
       <span class="service-mobile-nav-icon">
         @if (menuAbierto()) {
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
-        } @else { <app-icon name="dots" [size]="20" /> }
+        } @else { <app-icon name="dots" [size]="22" /> }
       </span>
       <span>Más</span>
     </button>
