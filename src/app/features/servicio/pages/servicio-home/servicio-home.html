@@ -801,9 +801,9 @@
       [(menuAbierto)]="menuMasServicioAbierto" (destino)="seleccionarPestanaServicio($event)">
       <span avatar-servicio><ng-container *ngTemplateOutlet="avatarServicio" /></span>
       @if (sesionSeleccionada()) {
-        <button accion-servicio type="button" [disabled]="cambiandoDisponibilidad()" (click)="cambiarDisponibilidad()">
-          <app-icon name="clock" [size]="19" />
-          <span>{{ meseroDisponible() ? 'Pausar pedidos' : 'Recibir pedidos' }}</span>
+        <button accion-servicio class="service-fan-action service-fan-action--pause" type="button" [disabled]="cambiandoDisponibilidad()" (click)="cambiarDisponibilidad()">
+          <span class="service-fan-icon"><app-icon name="clock" [size]="20" aria-hidden="true" /></span>
+          <span class="service-fan-label">{{ meseroDisponible() ? 'Pausar pedidos' : 'Recibir pedidos' }}</span>
         </button>
       }
     </app-service-mobile-nav>

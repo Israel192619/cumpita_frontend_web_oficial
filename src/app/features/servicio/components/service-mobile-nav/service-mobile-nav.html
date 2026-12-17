@@ -22,27 +22,43 @@
     <span class="service-mobile-nav-icon service-mobile-avatar"><ng-content select="[avatar-servicio]" /></span>
     <span>Yo</span>
   </button>
+  @if (menuAbierto()) {
+    <div class="service-fan-backdrop" aria-hidden="true" (click)="cerrarMenu(true)"></div>
+  }
   <div class="service-mobile-nav-menu" data-menu-servicio="mas">
     <button type="button" class="service-mobile-nav-item"
       [attr.aria-current]="['entregadas', 'todas', 'delivery'].includes(activa()) ? 'true' : null"
       [attr.aria-expanded]="menuAbierto()" aria-controls="servicio-mas-movil"
-      (click)="menuAbierto.update(abierto => !abierto)">
-      <span class="service-mobile-nav-icon"><app-icon name="dots" [size]="22" /></span>
+      (click)="menuAbierto() ? cerrarMenu(false) : menuAbierto.set(true)">
+      <span class="service-mobile-nav-icon">
+        @if (menuAbierto()) {
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        } @else { <app-icon name="dots" [size]="22" /> }
+      </span>
       <span>Más</span>
     </button>
-    <div id="servicio-mas-movil" class="service-mobile-nav-panel" [hidden]="!menuAbierto()">
-      <button type="button" [attr.aria-current]="activa() === 'entregadas' ? 'true' : null"
-        (click)="seleccionar('entregadas')">
-        <app-icon name="package" [size]="19" /><span>Entregadas</span>
+    <div id="servicio-mas-movil" class="service-mobile-nav-panel" role="group" aria-label="Más opciones de Servicio"
+      [hidden]="!menuAbierto()" (click)="cerrarAlPulsarPanel($event)">
+      <svg class="service-fan-lines" viewBox="0 0 336 246" preserveAspectRatio="none" aria-hidden="true">
+        <path class="service-fan-arc" d="M50 180 Q113 74 252 55" />
+        <path d="M310 246 50 180M310 246 138 98" />
+        @if (deliveryHabilitado() && sesionActiva()) { <path d="M310 246 252 55" /> }
+      </svg>
+      <button type="button" class="service-fan-action service-fan-action--delivered"
+        [attr.aria-current]="activa() === 'entregadas' ? 'true' : null" (click)="seleccionar('entregadas')">
+        <span class="service-fan-icon"><app-icon name="package" [size]="22" aria-hidden="true" /></span>
+        <span class="service-fan-label">Entregadas</span>
       </button>
-      <button type="button" [attr.aria-current]="activa() === 'todas' ? 'true' : null"
-        (click)="seleccionar('todas')">
-        <app-icon name="dashboard" [size]="19" /><span>Todas las fichas</span>
+      <button type="button" class="service-fan-action service-fan-action--all"
+        [attr.aria-current]="activa() === 'todas' ? 'true' : null" (click)="seleccionar('todas')">
+        <span class="service-fan-icon"><app-icon name="dashboard" [size]="22" aria-hidden="true" /></span>
+        <span class="service-fan-label">Todas las fichas</span>
       </button>
       @if (deliveryHabilitado() && sesionActiva()) {
-        <button type="button" [attr.aria-current]="activa() === 'delivery' ? 'true' : null"
-          (click)="seleccionar('delivery')">
-          <app-icon name="map-pin" [size]="19" /><span>Delivery</span>
+        <button type="button" class="service-fan-action service-fan-action--delivery"
+          [attr.aria-current]="activa() === 'delivery' ? 'true' : null" (click)="seleccionar('delivery')">
+          <span class="service-fan-icon"><app-icon name="map-pin" [size]="22" aria-hidden="true" /></span>
+          <span class="service-fan-label">Delivery</span>
         </button>
       }
       <ng-content select="[accion-servicio]" />

@@ -7,6 +7,9 @@
   padding: clamp(36px, 10vh, 80px) 12px 24px;
 }
 
+/* La sección recibe foco para anunciar su título, pero no es un control interactivo. */
+.service-profile-view:focus { outline: none; }
+
 .service-profile-avatar {
   display: grid;
   place-items: center;
@@ -48,6 +51,8 @@
 
 .service-profile-actions .service-profile-logout { color: var(--color-danger); }
 .service-profile-actions button:disabled { opacity: .45; cursor: default; }
+.service-profile-actions :is(a, button):focus-visible,
+.service-profile-back:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
 .service-logout-options { display: grid; gap: .55rem; }
 

@@ -88,47 +88,151 @@
     position: relative;
   }
 
+  .service-mobile-nav-menu > .service-mobile-nav-item[aria-expanded='true'] {
+    position: relative;
+    z-index: 3;
+  }
+
+  .service-mobile-nav-menu > .service-mobile-nav-item[aria-expanded='true'] .service-mobile-nav-icon {
+    box-shadow: 0 0 18px color-mix(in srgb, var(--service-mobile-active) 38%, transparent);
+  }
+
+  .service-fan-backdrop {
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 0;
+    height: 100dvh;
+    background: rgb(9 15 24 / .24);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+
   .service-mobile-nav-panel {
     position: absolute;
-    inset: auto 0 calc(100% + 12px) auto;
-    width: min(230px, calc(100vw - 24px));
-    padding: 5px;
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
-    background: var(--color-surface);
-    box-shadow: var(--shadow-lg);
+    z-index: 2;
+    inset: auto 0 calc(100% + 6px) auto;
+    width: min(336px, calc(100vw - 16px));
+    height: 246px;
+    pointer-events: none;
+    transform-origin: 92% 100%;
+    animation: service-fan-show .2s ease-out both;
   }
 
-  .service-mobile-nav-panel[hidden] {
-    display: none;
-  }
+  .service-mobile-nav-panel[hidden] { display: none; }
 
-  .service-mobile-nav-panel ::ng-deep :is(a, button) {
-    display: flex;
+  .service-fan-lines {
+    position: absolute;
+    inset: 0;
     width: 100%;
+    height: 100%;
+    fill: none;
+    pointer-events: none;
+    stroke: color-mix(in srgb, var(--service-mobile-active) 49%, transparent);
+    stroke-width: 1;
+  }
+
+  .service-fan-arc { stroke-dasharray: 3 5; }
+
+  .service-mobile-nav-panel ::ng-deep .service-fan-action {
+    --circle: 56px;
+    position: absolute;
+    left: var(--fan-x);
+    top: var(--fan-y);
+    transform: translate(-50%, calc(var(--circle) / -2));
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 4px;
+    width: min(88px, 29%);
     min-height: 44px;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
+    padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: 14px;
     background: transparent;
     color: var(--color-text);
     font: inherit;
-    font-size: 13px;
-    font-weight: 650;
-    text-align: left;
-    text-decoration: none;
+    text-align: center;
     cursor: pointer;
+    pointer-events: auto;
   }
 
-  .service-mobile-nav-panel button:disabled {
-    cursor: default;
-    opacity: .45;
+  .service-fan-action--delivered { --fan-x: 15%; --fan-y: 180px; }
+  .service-fan-action--all { --fan-x: 41%; --fan-y: 98px; }
+  .service-fan-action--delivery { --fan-x: 75%; --fan-y: 55px; }
+
+  .service-mobile-nav-panel ::ng-deep .service-fan-action--pause {
+    --circle: 46px;
+    --fan-x: 78%;
+    --fan-y: 180px;
   }
 
-  .service-mobile-nav :is(.service-mobile-nav-item, .service-mobile-nav-panel ::ng-deep :is(a, button)):focus-visible {
+  .service-mobile-nav-panel ::ng-deep .service-fan-icon {
+    display: grid;
+    place-items: center;
+    width: var(--circle);
+    height: var(--circle);
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--service-mobile-active) 80%, var(--color-border));
+    background: color-mix(in srgb, var(--service-mobile-active) 17%, var(--color-surface));
+    color: var(--service-mobile-active);
+    box-shadow: inset 0 0 9px color-mix(in srgb, var(--service-mobile-active) 16%, transparent),
+      0 0 16px color-mix(in srgb, var(--service-mobile-active) 34%, transparent);
+  }
+
+  .service-mobile-nav-panel ::ng-deep .service-fan-label {
+    padding: 3px 5px;
+    border-radius: 7px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: .72rem;
+    font-weight: 700;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  .service-mobile-nav-panel ::ng-deep .service-fan-action:is(:active, [aria-current='true']) .service-fan-icon {
+    background: color-mix(in srgb, var(--service-mobile-active) 29%, var(--color-surface));
+  }
+
+  .service-mobile-nav-panel ::ng-deep .service-fan-action:disabled { cursor: default; opacity: .52; }
+
+  .service-mobile-nav-item:focus-visible,
+  .service-mobile-nav-panel ::ng-deep .service-fan-action:focus-visible {
     outline: 2px solid var(--service-mobile-active);
     outline-offset: -2px;
   }
+}
+
+@media (max-width: 767px) and (max-height: 390px), (max-width: 300px) {
+  .service-mobile-nav-panel:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    height: auto;
+    max-height: calc(100dvh - 90px - env(safe-area-inset-bottom, 0px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-surface);
+    pointer-events: auto;
+  }
+
+  .service-fan-lines { display: none; }
+
+  .service-mobile-nav-panel ::ng-deep .service-fan-action {
+    position: static;
+    transform: none;
+    width: 100%;
+  }
+}
+
+@keyframes service-fan-show {
+  from { opacity: 0; transform: scale(.93); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-mobile-nav-panel { animation: none; }
 }
