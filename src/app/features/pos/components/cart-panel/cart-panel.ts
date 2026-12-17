@@ -1,5 +1,5 @@
 import { PreorderClock } from '../preorder-clock/preorder-clock';
-import { normalizePreorderTime, preorderLocalTime } from '../preorder-clock/preorder-time';
+import { normalizePreorderTime, preorderDateLabel, preorderLocalTime } from '../preorder-clock/preorder-time';
 import { AnimatedCount } from '@app/shared/directives/animated-count';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -142,6 +142,8 @@ export class CartPanelComponent {
   operationMode = input<'pos' | 'preorden'>('pos');
   primaryActionLabelOverride = input<string | null>(null);
   allowReservationControls = input(true);
+  reservationActivated = input(false);
+  canCancelReservation = computed(() => this.allowReservationControls() && this.operationMode() === 'pos' && !this.reservationActivated());
 
   quantityChanged = output<{ itemId: number; cantidad: number }>();
   itemRemoved = output<number>();
@@ -1012,9 +1014,13 @@ export class CartPanelComponent {
   }
 
   confirmClearReservation(): void {
+    if (!this.canCancelReservation() || this.isProcessing()) return;
     this.confirmDialog.confirm({
       title: 'Cancelar preorden',
-      message: 'La orden dejará de estar programada. Puedes volver a programarla cuando lo necesites.',
+      message: this.isEditing()
+        ? 'Al guardar los cambios, este pedido dejará de estar programado.'
+        : 'El pedido quedará en el carrito sin una hora programada.',
+      cancelText: 'Conservar preorden',
       confirmText: 'Cancelar preorden',
       confirmColor: 'danger',
     }).subscribe(confirmed => {
@@ -1036,10 +1042,10 @@ export class CartPanelComponent {
     return (hour%12 || 12)+':'+minutes+' '+(hour<12 ? 'a. m.' : 'p. m.');
   }
   reservationArrivalDateLabel(): string {
-    const value=this.reservationDate();if(!value)return '';
-    const date=new Date(value+'T12:00:00');
-    return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('es-BO',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).format(date) : value;
+    const value = this.reservationDate();
+    return value ? preorderDateLabel(value) : '';
   }
+
   getReservationSummaryText(): string {
     const dateValue = this.reservationDate();
     const timeValue = this.reservationTime();

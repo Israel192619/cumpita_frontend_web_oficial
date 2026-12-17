@@ -157,6 +157,7 @@
         [operationMode]="operationMode"
         [primaryActionLabelOverride]="isPhoneOrderMode ? 'Continuar pedido' : null"
         [allowReservationControls]="!isPhoneOrderMode"
+        [reservationActivated]="editingOrder()?.estado_preorden === 'activada'"
         [items]="carrito()"
         [subtotal]="subtotal()"
         [discount]="descuento()"

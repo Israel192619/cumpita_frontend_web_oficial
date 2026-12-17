@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { PreorderClock } from './preorder-clock';
-import { inferPreorderHour, normalizePreorderTime, preorderInMinutes } from './preorder-time';
+import { inferPreorderHour, normalizePreorderTime, preorderDateLabel, preorderInMinutes } from './preorder-time';
 
 describe('Reloj de preórdenes', () => {
   beforeEach(() => {
@@ -27,7 +27,7 @@ describe('Reloj de preórdenes', () => {
     const clock = open();
     expect(clock.button('+20 min').getAttribute('aria-pressed')).toBe('true');
     expect(clock.button('p. m.').getAttribute('aria-pressed')).toBe('true');
-    expect(clock.root.querySelector('input[aria-label="Minutos"]')).toHaveProperty('value', '11');
+    expect(clock.root.querySelector('button[aria-label="Seleccionar minutos"]')?.textContent?.trim()).toBe('11');
     clock.click('+30 min');
     expect(clock.changes).toEqual([]);
     expect(clock.button('+30 min').getAttribute('aria-pressed')).toBe('true');
@@ -65,5 +65,13 @@ describe('Reloj de preórdenes', () => {
     expect(clock.button('Listo').disabled).toBe(true);
     expect(clock.root.querySelector('.clock-error')?.textContent).toContain('6:00 a. m.');
     expect(clock.changes).toEqual([]);
+  });
+
+  it('muestra las fechas cercanas según el día de Bolivia, incluso al cambiar de año', () => {
+    vi.setSystemTime(new Date('2027-01-01T01:00:00Z'));
+    expect(preorderDateLabel('2026-12-31')).toBe('Hoy');
+    expect(preorderDateLabel('2027-01-01')).toBe('Mañana');
+    expect(preorderDateLabel('2026-12-30')).toBe('Ayer');
+    expect(preorderDateLabel('2027-01-02')).toMatch(/sáb.*2.*ene.*2027/i);
   });
 });

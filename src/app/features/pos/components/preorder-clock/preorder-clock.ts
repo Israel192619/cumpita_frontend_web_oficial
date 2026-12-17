@@ -1,4 +1,5 @@
-import { Component, computed, input, OnInit, output, signal } from '@angular/core';
+import { Component, computed, input, OnDestroy, OnInit, output, signal } from '@angular/core';
+import { Icon } from '../../../../shared/components/icon/icon';
 import {
   DEFAULT_PREORDER_DELAY, inferPreorderHour, normalizePreorderTime, PREORDER_SHORTCUTS, PreorderDelay,
   preorderDateLabel, preorderInMinutes, preorderLocalTime, preorderTimeError, twoDigits,
@@ -9,12 +10,26 @@ const dialPositions = Array.from({ length: 12 }, (_, index) => {
   return { x: 50 + 39 * Math.sin(angle), y: 50 - 39 * Math.cos(angle) };
 });
 
+interface DialPointer {
+  id: number;
+  centerX: number;
+  centerY: number;
+  deadZone: number;
+  startX: number;
+  startY: number;
+  label: number | undefined;
+  mode: 'hour' | 'minute';
+  initialHour: number;
+  moved: boolean;
+}
+
 @Component({
   selector: 'app-preorder-clock',
+  imports: [Icon],
   templateUrl: './preorder-clock.html',
   styleUrl: './preorder-clock.css',
 })
-export class PreorderClock implements OnInit {
+export class PreorderClock implements OnInit, OnDestroy {
   readonly initialValue = input<string | null>(null);
   readonly editing = input(false);
   readonly disabled = input(false);
@@ -26,6 +41,7 @@ export class PreorderClock implements OnInit {
   protected readonly minute = signal(0);
   protected readonly selecting = signal<'hour' | 'minute'>('hour');
   protected readonly changingDate = signal(false);
+  protected readonly typingTime = signal(false);
   protected readonly shortcut = signal<PreorderDelay | null>(null);
   protected readonly shortcuts = PREORDER_SHORTCUTS;
   protected readonly positions = dialPositions;
@@ -33,7 +49,7 @@ export class PreorderClock implements OnInit {
   private readonly now = signal(preorderLocalTime(new Date()));
   private readonly original = signal<string | null>(null);
   protected readonly today = computed(() => this.now().slice(0, 10));
-  protected readonly displayDate = computed(() => this.date() === this.today() ? 'Hoy' : preorderDateLabel(this.date()));
+  protected readonly displayDate = computed(() => preorderDateLabel(this.date(), this.today()));
   protected readonly displayHour = computed(() => this.hour() % 12 || 12);
   protected readonly pm = computed(() => this.hour() >= 12);
   protected readonly dialAngle = computed(() => this.selecting() === 'hour' ? this.displayHour() * 30 : this.minute() * 6);
@@ -47,6 +63,10 @@ export class PreorderClock implements OnInit {
     if (this.editing() && value === this.original()) return '';
     return preorderTimeError(value, this.now());
   });
+  private pointer: DialPointer | null = null;
+  private moveFrame = 0;
+
+  ngOnDestroy(): void { cancelAnimationFrame(this.moveFrame); }
 
   ngOnInit(): void {
     const now = new Date();
@@ -88,13 +108,61 @@ export class PreorderClock implements OnInit {
     }
   }
 
-  protected pickMinuteOnFace(event: MouseEvent): void {
-    if (this.selecting() !== 'minute' || this.disabled()) return;
-    const face = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const x = event.clientX - face.left - face.width / 2;
-    const y = face.height / 2 - (event.clientY - face.top);
-    if (Math.hypot(x, y) < face.width / 8) return;
-    this.pickMinute((Math.round(Math.atan2(x, y) * 30 / Math.PI) + 60) % 60);
+  protected startDial(event: PointerEvent): void {
+    if (this.disabled() || this.pointer || event.button !== 0) return;
+    const face = event.currentTarget as HTMLElement;
+    const bounds = face.getBoundingClientRect();
+    const label = (event.target as HTMLElement).closest<HTMLElement>('[data-dial-label]')?.dataset['dialLabel'];
+    this.refreshTime();
+    this.pointer = {
+      id: event.pointerId, centerX: bounds.left + bounds.width / 2, centerY: bounds.top + bounds.height / 2,
+      deadZone: bounds.width / 8, startX: event.clientX, startY: event.clientY,
+      label: label === undefined ? undefined : Number(label), mode: this.selecting(), initialHour: this.hour(), moved: false,
+    };
+    face.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }
+
+  protected moveDial(event: PointerEvent): void {
+    const pointer = this.pointer;
+    if (!pointer || pointer.id !== event.pointerId || this.disabled()) return;
+    if (!pointer.moved && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) < 5) return;
+    pointer.moved = true;
+    cancelAnimationFrame(this.moveFrame);
+    this.moveFrame = requestAnimationFrame(() => this.applyDialPoint(pointer, event.clientX, event.clientY));
+  }
+
+  protected finishDial(event: PointerEvent): void {
+    const pointer = this.pointer;
+    if (!pointer || pointer.id !== event.pointerId) return;
+    this.cancelDial(event);
+    if (this.disabled()) return;
+    if (!pointer.moved && pointer.label !== undefined) {
+      this.pickDial(pointer.label);
+    } else if (this.applyDialPoint(pointer, event.clientX, event.clientY) && pointer.mode === 'hour') {
+      this.selecting.set('minute');
+    }
+  }
+
+  protected cancelDial(event: PointerEvent): void {
+    if (this.pointer?.id !== event.pointerId) return;
+    cancelAnimationFrame(this.moveFrame);
+    this.pointer = null;
+  }
+
+  private applyDialPoint(pointer: DialPointer, clientX: number, clientY: number): boolean {
+    const x = clientX - pointer.centerX;
+    const y = pointer.centerY - clientY;
+    if (Math.hypot(x, y) < pointer.deadZone) return false;
+    const steps = pointer.mode === 'hour' ? 12 : 60;
+    const step = (Math.round(Math.atan2(x, y) * steps / (2 * Math.PI)) + steps) % steps;
+    if (pointer.mode === 'hour') {
+      this.hour.set(inferPreorderHour(this.date(), step, this.minute(), pointer.initialHour, this.now()));
+    } else {
+      this.minute.set(step);
+    }
+    this.shortcut.set(null);
+    return true;
   }
 
   protected adjustMinute(event: KeyboardEvent): void {

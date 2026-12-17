@@ -14,9 +14,22 @@
   </button>
   <div *ngIf="hasReservationSummary()" class="preorder-summary">
     <section class="preorder-arrival-summary" aria-label="Llegada del cliente de la preorden">
-      <span class="preorder-arrival-calendar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M12 13v3l2 1"/></svg></span>
-      <div class="preorder-arrival-copy"><span>Preorden</span><div><strong>{{ reservationArrivalTimeLabel() }}</strong><small>{{ reservationArrivalDateLabel() }}</small></div></div>
-      <button *ngIf="allowReservationControls()" type="button" class="preorder-arrival-change" aria-haspopup="dialog" [disabled]="isProcessing()" (click)="openReservationEditor()">Cambiar</button>
+      <ng-template #reservationSummary>
+        <span class="preorder-arrival-calendar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M12 13v3l2 1"/></svg></span>
+        <span class="preorder-arrival-copy"><span>Preorden</span><span class="preorder-arrival-time"><strong>{{ reservationArrivalTimeLabel() }}</strong><small>{{ reservationArrivalDateLabel() }}</small></span></span>
+      </ng-template>
+      @if (allowReservationControls()) {
+        <button type="button" class="preorder-open" aria-haspopup="dialog" aria-label="Editar preorden"
+          [disabled]="isProcessing()" (click)="openReservationEditor()">
+          <ng-container *ngTemplateOutlet="reservationSummary" />
+        </button>
+      } @else {
+        <div class="preorder-open"><ng-container *ngTemplateOutlet="reservationSummary" /></div>
+      }
+      @if (canCancelReservation()) {
+        <button type="button" class="preorder-cancel" aria-label="Cancelar preorden" title="Cancelar preorden"
+          [disabled]="isProcessing()" (click)="confirmClearReservation()"><span aria-hidden="true">×</span></button>
+      }
     </section>
     <p *ngIf="allowReservationControls() && !isEditing() && hasPastReservation()" class="reservation-past-warning">La hora elegida ya pasó. Selecciona una hora futura para guardar la preorden.</p>
   </div>
@@ -597,15 +610,6 @@
         [disabled]="isProcessing()"
         ariaLabel="Deshacer todos los cambios realizados en esta orden"
         (buttonClick)="onUndoChanges()"
-      />
-      <app-button
-        *ngIf="hasReservationSummary() && operationMode() === 'pos'"
-        text="Cancelar preorden"
-        color="danger"
-        size="small"
-        [fullWidth]="true"
-        [disabled]="isProcessing()"
-        (buttonClick)="confirmClearReservation()"
       />
       </div>
     </div>

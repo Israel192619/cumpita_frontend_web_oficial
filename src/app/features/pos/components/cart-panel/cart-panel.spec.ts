@@ -14,7 +14,7 @@ function crearComponente(renderizar = false) {
     providers: [
       { provide: PosService, useValue: {} },
       { provide: ProductoService, useValue: {} },
-      { provide: ConfirmDialogService, useValue: {} },
+      { provide: ConfirmDialogService, useValue: { confirm: vi.fn() } },
       { provide: ToastrService, useValue: { success: () => {}, warning: () => {}, info: () => {}, error: () => {} } },
       { provide: ConfiguracionService, useValue: { cargar: () => of({}), permiteFechaTrabajo: () => false } },
     ],
@@ -233,6 +233,29 @@ describe('Editor de modificadores del carrito agrupado', () => {
     expect(component.hasPastReservation()).toBe(true);
     expect(checkoutRequests).toBe(0);
     fixture.destroy();
+  });
+
+  it('edita al tocar la tarjeta y sólo quita la programación si se confirma la X', () => {
+    const fixture = crearComponente(true);
+    fixture.componentRef.setInput('reservationDateInput', '2099-08-15T14:20:00');
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    const confirm = vi.mocked(TestBed.inject(ConfirmDialogService).confirm);
+    confirm.mockReturnValueOnce(of(false)).mockReturnValueOnce(of(true));
+
+    root.querySelector<HTMLButtonElement>('.preorder-open')!.click();
+    expect(component.reservationEditorOpen()).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    component.reservationEditorOpen.set(false);
+    fixture.detectChanges();
+
+    const cancel = root.querySelector<HTMLButtonElement>('.preorder-cancel')!;
+    cancel.click();
+    expect(component.reservationEditorOpen()).toBe(false);
+    expect(component.reservationValue()).toBe('2099-08-15T14:20:00');
+    cancel.click();
+    expect(component.reservationValue()).toBeNull();
   });
 
   it('guarda la orden existente al editar desde Servicio aunque tenga saldo pendiente', () => {
