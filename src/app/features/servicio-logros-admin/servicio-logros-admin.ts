@@ -1,3 +1,4 @@
+import { nombreVisibleLogro } from '../servicio/components/service-achievements/service-achievement-appearance';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -7,6 +8,7 @@ interface Meta { cantidad: number; nombre: string; material?: string; }
 interface ResumenAdmin { habilitado: boolean; fecha: string; metas: Meta[]; meseros: { id: number; nombre: string; fichas_cerradas: number; fichas_ayudadas?: number; puntos?: number; insignias: Meta[] }[]; }
 @Component({selector:'app-servicio-logros-admin',templateUrl:'./servicio-logros-admin.html',styleUrl:'./servicio-logros-admin.css'})
 export class ServicioLogrosAdmin {
+ readonly nombreVisibleLogro = nombreVisibleLogro;
  readonly config=inject(ConfiguracionService);
  private readonly http=inject(HttpClient); private readonly destroy=inject(DestroyRef);
  readonly today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/La_Paz',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());

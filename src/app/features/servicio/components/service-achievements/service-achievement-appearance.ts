@@ -15,6 +15,12 @@ const APARIENCIAS = [
   "Voyager 1"
 ] as const;
 
+const ANILLO_DOCTOR_STRANGE = 'El anillo de Doctor Strange';
+
+export function nombreVisibleLogro(nombre: string): string {
+ return nombre === 'El anillo de portales' ? ANILLO_DOCTOR_STRANGE : nombre;
+}
+
 const LOGROS_CINE = [
  { nombre: 'Wilson', archivo: 'wilson', efecto: 'suave' },
  { nombre: 'El boleto dorado', archivo: 'boleto', efecto: 'suave' },
@@ -34,7 +40,7 @@ const LOGROS_CINE = [
  { nombre: 'El ámbar del dinosaurio', archivo: 'ambar-dinosaurio', efecto: 'energia', escalon: 2 },
  { nombre: 'El escudo del Capitán América', archivo: 'escudo-capitan-america', efecto: 'vuelo', escalon: 3 },
  { nombre: 'El tridente de Aquaman', archivo: 'tridente-aquaman', efecto: 'velo', escalon: 4 },
- { nombre: 'El anillo de portales', archivo: 'anillo-portales', efecto: 'energia', escalon: 5 },
+ { nombre: ANILLO_DOCTOR_STRANGE, archivo: 'anillo-portales', efecto: 'energia', escalon: 5 },
  { nombre: 'La Daga del Tiempo', archivo: 'daga-tiempo', efecto: 'tiempo', escalon: 6 },
  { nombre: 'La Estrella de la Muerte', archivo: 'estrella-muerte', efecto: 'vuelo', escalon: 7 },
  { nombre: 'TARS', archivo: 'tars', efecto: 'tars', escalon: 8 },
@@ -52,7 +58,7 @@ const LOGROS_CINE = [
 export type LogroCine = (typeof LOGROS_CINE)[number];
 
 export function aparienciaLogroCine(meta: { nombre: string } | undefined): LogroCine | undefined {
- return LOGROS_CINE.find(logro => logro.nombre === meta?.nombre);
+ return meta ? LOGROS_CINE.find(logro => logro.nombre === nombreVisibleLogro(meta.nombre)) : undefined;
 }
 
 export function nivelVisualLogro(meta: { nombre: string } | undefined): number {

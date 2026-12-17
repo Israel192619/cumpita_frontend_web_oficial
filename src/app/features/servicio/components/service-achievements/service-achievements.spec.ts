@@ -221,7 +221,13 @@ describe('Insignias personales de Servicio',()=>{
    expect(panel.querySelector('.cine-reveal img')?.getAttribute('src')).toBe(image);
    expect(panel.querySelector('.cine-reveal')?.getAttribute('data-efecto')).toBe(effect);
    expect(panel.querySelector<HTMLElement>('[role=status]')?.style.getPropertyValue('--cine-banner')).toBe(banner);
-   expect(panel.querySelector('[role=status]')?.textContent).toContain(name);
+   const visibleName = file === 'anillo-portales' ? 'El anillo de Doctor Strange' : name;
+   expect(panel.querySelector('[role=status]')?.textContent).toContain(visibleName);
+   expect(panel.textContent).toContain(visibleName);
+   if (file === 'anillo-portales') {
+    expect(panel.textContent).not.toContain(name);
+    expect(fixture.componentInstance.current()?.cantidad).toBe(25);
+   }
   }
  });
 });
