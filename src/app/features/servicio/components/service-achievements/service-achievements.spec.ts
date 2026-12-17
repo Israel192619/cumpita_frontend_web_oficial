@@ -194,11 +194,11 @@ describe('Insignias personales de Servicio',()=>{
    ['El ámbar del dinosaurio', 'ambar-dinosaurio', 'energia'],
    ['El escudo del Capitán América', 'escudo-capitan-america', 'vuelo'],
    ['El tridente de Aquaman', 'tridente-aquaman', 'velo'],
-   ['El anillo de portales', 'anillo-portales', 'energia'],
    ['La Daga del Tiempo', 'daga-tiempo', 'tiempo'],
    ['La Estrella de la Muerte', 'estrella-muerte', 'vuelo'],
    ['TARS', 'tars', 'tars'],
    ['La Varita de Saúco', 'varita-sauco', 'varita'],
+   ['El anillo de portales', 'anillo-portales', 'energia'],
   ]],
  ] as const)('usa los objetos y fondos del %s en la ficha y la celebración', (fecha, cinema) => {
   vi.setSystemTime(new Date(fecha + 'T16:00:00Z'));
@@ -226,6 +226,9 @@ describe('Insignias personales de Servicio',()=>{
    expect(panel.textContent).toContain(visibleName);
    if (file === 'anillo-portales') {
     expect(panel.textContent).not.toContain(name);
+    expect(fixture.componentInstance.current()?.cantidad).toBe(45);
+   }
+   if (file === 'daga-tiempo') {
     expect(fixture.componentInstance.current()?.cantidad).toBe(25);
    }
   }

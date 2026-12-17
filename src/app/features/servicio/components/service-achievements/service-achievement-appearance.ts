@@ -40,11 +40,11 @@ const LOGROS_CINE = [
  { nombre: 'El ámbar del dinosaurio', archivo: 'ambar-dinosaurio', efecto: 'energia', escalon: 2 },
  { nombre: 'El escudo del Capitán América', archivo: 'escudo-capitan-america', efecto: 'vuelo', escalon: 3 },
  { nombre: 'El tridente de Aquaman', archivo: 'tridente-aquaman', efecto: 'velo', escalon: 4 },
- { nombre: ANILLO_DOCTOR_STRANGE, archivo: 'anillo-portales', efecto: 'energia', escalon: 5 },
- { nombre: 'La Daga del Tiempo', archivo: 'daga-tiempo', efecto: 'tiempo', escalon: 6 },
- { nombre: 'La Estrella de la Muerte', archivo: 'estrella-muerte', efecto: 'vuelo', escalon: 7 },
- { nombre: 'TARS', archivo: 'tars', efecto: 'tars', escalon: 8 },
- { nombre: 'La Varita de Saúco', archivo: 'varita-sauco', efecto: 'varita', escalon: 9 },
+ { nombre: 'La Daga del Tiempo', archivo: 'daga-tiempo', efecto: 'tiempo', escalon: 5 },
+ { nombre: 'La Estrella de la Muerte', archivo: 'estrella-muerte', efecto: 'vuelo', escalon: 6 },
+ { nombre: 'TARS', archivo: 'tars', efecto: 'tars', escalon: 7 },
+ { nombre: 'La Varita de Saúco', archivo: 'varita-sauco', efecto: 'varita', escalon: 8 },
+ { nombre: ANILLO_DOCTOR_STRANGE, archivo: 'anillo-portales', efecto: 'energia', escalon: 9 },
 ].map((logro, index) => {
  const base = '/images/logros/cine/' + logro.archivo;
  return {
