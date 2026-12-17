@@ -5,6 +5,7 @@ import { ServiceOrderDraftBanner } from '../../../servicio/components/service-or
 import { ServiceOrderDraft } from '../../../servicio/services/service-order-draft';
 import { PreorderArrivalRibbon } from '../../components/preorder-arrival-ribbon/preorder-arrival-ribbon';
 import { CambioProducto, sincronizarProductoCarrito } from '../../services/cart-catalog';
+import { orderCreatorLabel } from '../../services/order-creator';
 import { formatOrderElapsed } from '../../services/order-wait-time';
 import { MesasModalComponent } from '../../components/mesas-modal/mesas-modal';
 import { availableProductUnits } from '../../components/product-grid/product-availability';
@@ -333,6 +334,13 @@ export class PosHome implements OnInit, OnDestroy {
   );
   readonly mobileCartCount = computed(() => this.carrito().reduce((count, item) => count + item.cantidad, 0));
   isCajero = signal(false);
+  readonly cashierUserId = computed(() => this.operationMode === 'pos' && this.isCajero()
+    ? this.cajaUsuario()?.id ?? null
+    : null);
+
+  orderCreator(orden: Order) {
+    return orderCreatorLabel(orden, this.cashierUserId());
+  }
 
   pendingOrdersCount = computed(() => this.pendingOrders().length);
   deliveryOrders = computed(() => {

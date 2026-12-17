@@ -189,7 +189,7 @@
           [modifierStockCredits]="originalModifierStockCredits()"
           [forcedStockShortages]="customerRequestShortages()"
         [orders]="orders()"
-        [cashierUserId]="operationMode === 'pos' && isCajero() ? (cajaUsuario()?.id ?? null) : null"
+        [cashierUserId]="cashierUserId()"
         [isEditing]="isEditingOrder()"
         [editingOrderIdInput]="editingOrderId()"
         [panelResetVersion]="cartPanelResetVersion()"
@@ -553,6 +553,12 @@
     </div>
   </app-modal>
 
+  <ng-template #cajaOrderCreator let-orden>
+    @if (orderCreator(orden); as creator) {
+      <span class="pending-order-author" [class.pending-order-author--other]="creator.other">{{ creator.text }}</span>
+    }
+  </ng-template>
+
   <app-modal [open]="isPendingOrdersModalOpen()" title="Órdenes pendientes" size="large" panelClass="pos-dashboard-modal" (closed)="closePendingOrdersModal()">
       <p class="modal-intro">Selecciona una orden con saldo por cobrar o en estado parcial.</p>
 
@@ -566,7 +572,7 @@
       </div>
 
       <div class="pending-orders-list">
-        <div *ngFor="let orden of filteredPendingOrders()" class="pending-order-card">
+        <div *ngFor="let orden of filteredPendingOrders()" class="pending-order-card" [class.pending-order-card--other-author]="orderCreator(orden)?.other === true">
           <div class="pending-order-main">
             <div class="pending-order-identity">
               <div class="pending-order-heading">
@@ -582,6 +588,7 @@
                   <strong>{{ orden.mesa.numero }}</strong>
                 </span>
               </div>
+              <ng-container *ngTemplateOutlet="cajaOrderCreator; context: { $implicit: orden }" />
               <p class="pending-order-meta">
                 <span *ngIf="orden.estado_pago">{{ orden.estado_pago | titlecase }}</span>
                 <span *ngIf="orden.estado === 'adeudado'">· Adeudado</span>
@@ -660,7 +667,7 @@
       <input type="search" [value]="todayOrdersSearch()" (input)="todayOrdersSearch.set($any($event.target).value)" placeholder="Buscar orden, cliente o mesa" />
     </div>
     <div class="pending-orders-list">
-      <div *ngFor="let orden of filteredTodayOrders()" class="pending-order-card">
+      <div *ngFor="let orden of filteredTodayOrders()" class="pending-order-card" [class.pending-order-card--other-author]="orderCreator(orden)?.other === true">
         <div class="pending-order-main">
           <div class="pending-order-identity">
             <div class="pending-order-heading"><strong>Orden #{{ orden.numero_orden || orden.id }}</strong></div>
@@ -668,6 +675,7 @@
               <span class="pending-order-client">{{ orden.cliente_nombre || 'Sin cliente' }}</span>
               <span class="today-order-destination" [attr.data-destination]="orden.tipo_orden">{{ etiquetaDestinoOrden(orden) }}</span>
             </div>
+            <ng-container *ngTemplateOutlet="cajaOrderCreator; context: { $implicit: orden }" />
             <p class="pending-order-meta">{{ (orden.fecha_orden || orden.created_at) | date:'HH:mm' }} · {{ orden.estado_solicitud === 'rechazada' ? 'Solicitud rechazada' : (orden.estado_pago | titlecase) }}</p>
             @if (tiempoEsperaOrden(orden); as espera) { <span class="order-wait-time" [class.order-wait-time--finished]="orden.estado === 'entregado'">{{ espera }}</span> }
           </div>
@@ -785,7 +793,7 @@
       />
     </div>
     <div class="pending-orders-list">
-      <div *ngFor="let orden of filteredPreorders()" class="pending-order-card">
+      <div *ngFor="let orden of filteredPreorders()" class="pending-order-card" [class.pending-order-card--other-author]="orderCreator(orden)?.other === true">
         <div class="pending-order-main">
           <div class="pending-order-identity">
             <div class="pending-order-heading">
@@ -796,6 +804,7 @@
               <span class="pending-order-client">{{ orden.cliente_nombre || 'Cliente desconocido' }}</span>
               <span class="today-order-destination" [attr.data-destination]="orden.tipo_orden">{{ etiquetaDestinoOrden(orden) }}</span>
             </div>
+            <ng-container *ngTemplateOutlet="cajaOrderCreator; context: { $implicit: orden }" />
             <p class="pending-order-meta">
               {{ orden.estado_pago | titlecase }}
             </p>
