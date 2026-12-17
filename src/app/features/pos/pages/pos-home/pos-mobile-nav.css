@@ -95,77 +95,54 @@
   }
   .pos-mobile-nav .mobile-pos-menu button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 
-  /* La misma paleta del POS en Caja y en el POS de Servicio, no en sus tableros. */
+}
+
+@media (max-width: 700px), (max-width: 1366px) and (pointer: coarse) {
   :host-context([data-theme='dark']) .pos-container:is(.pos-caja, .pos-servicio-movil) {
     --pos-page: #080d1a;
     --pos-surface: #131d30;
-    --pos-border: #304863;
+    --pos-border: #4a658c;
     --pos-black: #080d1a;
-    --pos-text-muted: #b0c0d9;
+    --pos-text-muted: #c0cee2;
     --pos-hover: #223654;
-    --pos-orange: #60a5fa;
+    --pos-orange: #9bcaff;
     --color-on-primary: #080d1a;
-  }
-
-  :host-context([data-theme='dark']) .pos-caja .pos-mobile-nav__item:is([aria-current="page"], [aria-expanded="true"]) .pos-mobile-nav__icon {
-    box-shadow: 0 0 9px rgb(96 165 250 / .24);
-  }
-
-  :host-context([data-theme='dark']) .pos-container.pos-servicio-movil {
-    --color-disabled: #24344c;
-    --color-disabled-text: #9aabc4;
+    --color-disabled: #293850;
+    --color-disabled-text: #c6d1e3;
     --pos-search-clear-accent: var(--pos-orange);
   }
 
-  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil) .mobile-product-search:focus-within,
-  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil) .mobile-modal-search:focus-within {
-    box-shadow: 0 0 0 3px var(--color-focus);
-  }
-
-  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil) ::ng-deep .cart-footer > app-button .btn-primary:not(:disabled) {
+  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil) ::ng-deep .cart-primary-actions > app-button .btn-primary:not(:disabled) {
     color: var(--color-on-primary);
     background: var(--color-primary);
   }
 
-  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil) ::ng-deep .product-card {
-    background: var(--pos-surface);
-    border-color: var(--pos-border);
-  }
-  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil) ::ng-deep .product-availability {
-    background: color-mix(in srgb, var(--color-primary) 13%, var(--pos-surface));
-  }
-}
-
-
-/* En tablet táctil solo cambia el tema de Caja, no su distribución. */
-@media (min-width: 701px) and (max-width: 1366px) and (pointer: coarse) {
-  :host-context([data-theme='dark']) .pos-container.pos-caja:not(.pos-servicio-movil) {
-    --pos-page: #080d1a;
-    --pos-surface: #131d30;
-    --pos-border: #304863;
-    --pos-black: #080d1a;
-    --pos-text-muted: #b0c0d9;
-    --pos-hover: #223654;
-    --pos-orange: #60a5fa;
-    --color-on-primary: #080d1a;
-    --color-disabled: #24344c;
-    --color-disabled-text: #9aabc4;
-    --pos-search-clear-accent: var(--pos-orange);
+  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil)
+    :is(.mobile-product-search, .mobile-modal-search, .pos-header-section) ::ng-deep input::placeholder {
+    color: var(--pos-text-muted);
+    opacity: 1;
   }
 
-  :host-context([data-theme='dark']) .pos-caja:not(.pos-servicio-movil) ::ng-deep .cart-footer > app-button .btn-primary:not(:disabled) {
-    color: var(--color-on-primary);
-    background: var(--color-primary);
+  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil)
+    ::ng-deep .product-card {
+    border: 1px solid var(--pos-border);
+    background: #182741;
   }
-
-  :host-context([data-theme='dark']) .pos-caja:not(.pos-servicio-movil) ::ng-deep .product-card {
-    background: var(--pos-surface);
-    border-color: var(--pos-border);
+  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil)
+    ::ng-deep .product-price {
+    color: var(--color-primary);
+    font-weight: 700;
   }
-
-  :host-context([data-theme='dark']) .pos-caja:not(.pos-servicio-movil) ::ng-deep .product-availability {
-    background: color-mix(in srgb, var(--color-primary) 13%, var(--pos-surface));
+  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil)
+    ::ng-deep .product-availability {
+    padding: .2rem .45rem;
+    background: #283f61;
+    color: #e4efff;
+    font-weight: 650;
   }
+  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil)
+    ::ng-deep .product-card.disabled :is(.product-name, .product-unavailable) { opacity: 1; }
+  .pos-container:is(.pos-caja, .pos-servicio-movil) ::ng-deep .stock-badge-warning { color: #222012; }
 }
 
 .pos-mobile-profile { display: none; }

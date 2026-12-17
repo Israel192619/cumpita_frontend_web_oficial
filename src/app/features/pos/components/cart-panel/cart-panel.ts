@@ -1,3 +1,6 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
+import { ThemeService } from '@app/core/services/theme-service';
 import { PreorderClock } from '../preorder-clock/preorder-clock';
 import { normalizePreorderTime, preorderDateLabel, preorderLocalTime } from '../preorder-clock/preorder-time';
 import { AnimatedCount } from '@app/shared/directives/animated-count';
@@ -6,8 +9,8 @@ import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/c
 import { agruparCarrito } from '../../services/cart-groups';
 import { Component, computed, untracked, DestroyRef, effect, ElementRef, inject, input, output, signal } from '@angular/core';
 import { ConfiguracionService } from '@app/core/services/configuracion-service';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, timer, exhaustMap, catchError, finalize, Subscription } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { EMPTY, timer, exhaustMap, catchError, finalize, map, Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { CartItem, CartItemModificador, ClienteSearch, Mesa, Order, PosService } from '@app/features/pos/services/pos-service';
 import { MesasModalComponent } from '../mesas-modal/mesas-modal';
@@ -15,18 +18,30 @@ import { ConfirmDialogService } from '@app/shared/services/confirm-dialog-servic
 import { ModificadorEstructurado, ModificadorOpcion, Producto, ProductoCombinacion, ProductoOpcion } from '@app/core/models/producto';
 import { createDateTimeString, getCurrentTimeString, getTodayDateString, normalizeDateTimeValue, normalizeOrderDateValue } from './date-time-utils';
 import { DatePicker } from '@app/shared/components/date-picker/date-picker';
-import { Button } from '@app/shared/components/button/button';
+import { Button, ButtonColor, ButtonSize } from '@app/shared/components/button/button';
 import { formatCurrency } from '@app/core/config/currency.config';
 import { Modal } from '@app/shared/components/modal/modal';
 import { ToastrService } from 'ngx-toastr';
-import { Icon } from '@app/shared/components/icon/icon';
+import { Icon, IconName } from '@app/shared/components/icon/icon';
 import { ProductoService } from '@app/features/productos/services/producto-service';
 import { modifierColorStyle } from '@app/core/utils/modifier-color';
+
+interface CartAction {
+  label: string;
+  ariaLabel?: string;
+  icon: IconName;
+  color: ButtonColor;
+  size: ButtonSize;
+  disabled: boolean;
+  loading?: boolean;
+  run: () => void;
+}
+
 
 @Component({
   selector: 'app-cart-panel',
   standalone: true,
-  imports: [PreorderClock, CommonModule, MesasModalComponent, DatePicker, Button, Modal, Icon, AnimatedCount, CdkTrapFocus, CdkDrag, CdkDragHandle, CdkDropList],
+  imports: [CdkConnectedOverlay, CdkOverlayOrigin, PreorderClock, CommonModule, MesasModalComponent, DatePicker, Button, Modal, Icon, AnimatedCount, CdkTrapFocus, CdkDrag, CdkDragHandle, CdkDropList],
   templateUrl: './cart-panel.html',
   styleUrls: ['./cart-panel.css', './cart-panel-items.css', './cart-panel-modifiers.css', './cart-panel-actions.css', './cart-panel-preorder-summary.css'],
 })
@@ -192,6 +207,38 @@ export class CartPanelComponent {
   reservationEditorOpen = signal(false);
   showMobileDetails = signal<boolean>(false);
   showMobileActions = signal<boolean>(false);
+  readonly cartTheme = inject(ThemeService).theme;
+  readonly useCartActionFan = toSignal(inject(BreakpointObserver)
+    .observe('(max-width: 700px), (max-width: 1366px) and (pointer: coarse)')
+    .pipe(map(result => result.matches)), { initialValue: false });
+  readonly cartActionPositions: ConnectedPosition[] = [
+    { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -8 },
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 8 },
+  ];
+  readonly secondaryCartActions = computed<CartAction[]>(() => {
+    const actions: CartAction[] = [];
+    const busy = this.isProcessing();
+    if (this.shouldShowPayLater()) {
+      actions.push({ label: 'Pagar después', ariaLabel: 'Crear orden como adeudado sin pago',
+        icon: 'clock', color: 'secondary', size: 'medium', disabled: !this.items().length || busy, run: () => this.onPayLater() });
+    }
+    if (this.showExtraHistoryButton()) {
+      actions.push({ label: 'Ver historial', icon: 'report', color: 'light', size: 'medium', disabled: busy, run: () => this.onViewHistory() });
+    }
+    if (this.shouldShowEditOrderButton()) {
+      actions.push({ label: this.getEditOrderButtonLabel(), icon: 'edit', color: 'primary', size: 'medium',
+        disabled: busy, loading: busy, run: () => this.onEditAction() });
+    }
+    if (!this.isEditing()) {
+      actions.push({ label: 'Cancelar', ariaLabel: 'Limpiar carrito y empezar de nuevo',
+        icon: 'trash', color: 'danger', size: 'small', disabled: busy, run: () => this.onCancelOrder() });
+    } else if (this.hasChanges()) {
+      actions.push({ label: 'Deshacer cambios', ariaLabel: 'Deshacer todos los cambios realizados en esta orden',
+        icon: 'arrow-left', color: 'light', size: 'small', disabled: busy, run: () => this.onUndoChanges() });
+    }
+    return actions;
+  });
+
   itemNotes = signal<Map<number, string>>(new Map());
   openItemNotes = signal<Set<number>>(new Set());
   recentlyAddedItemId = signal<number | null>(null);
@@ -1311,8 +1358,15 @@ export class CartPanelComponent {
     this.modifierCopyCaptureElement = null;
   }
 
-  toggleMobileActions(): void {
-    this.showMobileActions.update(value => !value);
+  closeCartActions(trigger: HTMLButtonElement): void {
+    this.showMobileActions.set(false);
+    trigger.focus({ preventScroll: true });
+  }
+
+  runCartAction(action: CartAction, trigger?: HTMLButtonElement): void {
+    if (action.disabled || this.isProcessing()) return;
+    if (trigger) this.closeCartActions(trigger);
+    action.run();
   }
 
   getMobileOrderSummary(): string {

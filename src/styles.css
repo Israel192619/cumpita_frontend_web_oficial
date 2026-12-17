@@ -314,3 +314,5 @@ app-data-table .empty-state button { margin-top: 12px; border: 0; color: var(--t
   font-weight: 800;
   line-height: 1.2;
 }
+
+.cart-actions-backdrop { background: rgb(6 12 24 / .55); backdrop-filter: blur(2px); }
