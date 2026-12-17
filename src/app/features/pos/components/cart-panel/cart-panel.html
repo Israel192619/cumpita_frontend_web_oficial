@@ -77,7 +77,7 @@
             *ngFor="let orden of orderSuggestions(); let i = index"
             type="button"
             class="result-item result-order"
-            [class.result-order--other-author]="!!nombreOtroCreador(orden)"
+            [class.result-order--other-author]="orderCreator(orden)?.other === true"
             [class.result-item--active]="selectedSearchResultIndex() === i"
             [attr.aria-selected]="selectedSearchResultIndex() === i"
             [attr.data-search-result-index]="i"
@@ -91,8 +91,8 @@
               <span *ngIf="orden.mesa && orden.mesa.numero">· Mesa {{ orden.mesa.numero }}</span>
               · Falta {{ formatPrice(getPendingOrderRemainingAmount(orden)) }}
             </small>
-            @if (nombreOtroCreador(orden); as creador) {
-              <span class="result-order-author">Creado por {{ creador }}</span>
+            @if (orderCreator(orden); as creator) {
+              <span class="result-order-author" [class.result-order-author--other]="creator.other">{{ creator.text }}</span>
             }
           </button>
         </div>

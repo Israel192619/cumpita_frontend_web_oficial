@@ -6,6 +6,7 @@ import { normalizePreorderTime, preorderDateLabel, preorderLocalTime } from '../
 import { AnimatedCount } from '@app/shared/directives/animated-count';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import { orderCreatorLabel } from '../../services/order-creator';
 import { agruparCarrito } from '../../services/cart-groups';
 import { Component, computed, untracked, DestroyRef, effect, ElementRef, inject, input, output, signal } from '@angular/core';
 import { ConfiguracionService } from '@app/core/services/configuracion-service';
@@ -823,10 +824,8 @@ export class CartPanelComponent {
     return this.isEditing() && this.items().length > 0;
   }
 
-  nombreOtroCreador(orden: Order): string | null {
-    const cajero = this.cashierUserId();
-    const autor = orden.creado_por_id;
-    return cajero != null && autor != null && autor !== cajero ? orden.creado_por_nombre?.trim() || null : null;
+  orderCreator(orden: Order) {
+    return orderCreatorLabel(orden, this.cashierUserId());
   }
 
   private normalizarBusqueda(value: string): string {

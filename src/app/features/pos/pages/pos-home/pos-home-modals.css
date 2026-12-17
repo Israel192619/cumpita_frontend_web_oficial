@@ -141,6 +141,26 @@
   box-shadow:none;
 }
 .pending-order-card:hover{background:color-mix(in srgb,var(--color-primary) 8%,var(--color-surface))}
+.pending-order-card.pending-order-card--other-author {
+  border: 1px solid #6750a4;
+  border-inline-start-width: 4px;
+}
+.pending-order-author {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: .25rem;
+  font-size: .78rem;
+  overflow-wrap: anywhere;
+}
+.pending-order-author--other {
+  padding: .2rem .5rem;
+  border-radius: 999px;
+  color: #472583;
+  background: #eee5ff;
+  font-weight: 700;
+}
+:host-context([data-theme='dark']) .pending-order-card.pending-order-card--other-author { border-color: #bda4ff; }
+:host-context([data-theme='dark']) .pending-order-author--other { color: #efe5ff; background: #402669; }
 .pending-order-amount{font-size:1rem;font-weight:800}
 .pending-order-table,.waiter-change-badge,.preorder-status-badge{border:0;box-shadow:none}
 .pending-order-table{background:color-mix(in srgb,var(--color-primary) 10%,transparent)}

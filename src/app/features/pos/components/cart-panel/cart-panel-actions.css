@@ -375,16 +375,18 @@
   justify-self: start;
   display: inline-block;
   margin-top: .25rem;
+  font-size: .78rem;
+  overflow-wrap: anywhere;
+}
+.result-order-author--other {
   padding: .2rem .5rem;
   border-radius: 999px;
   color: #472583;
   background: #eee5ff;
-  font-size: .78rem;
   font-weight: 700;
-  overflow-wrap: anywhere;
 }
 :host-context([data-theme='dark']) .result-order.result-order--other-author { border-color: #bda4ff; }
-:host-context([data-theme='dark']) .result-order-author { color: #efe5ff; background: #402669; }
+:host-context([data-theme='dark']) .result-order-author--other { color: #efe5ff; background: #402669; }
 
 .cart-primary-actions {
   display: flex;

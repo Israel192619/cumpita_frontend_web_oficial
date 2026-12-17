@@ -373,6 +373,8 @@ describe('Editor de modificadores del carrito agrupado', () => {
     expect(resultados()[0].textContent).toContain('Creado por Sam');
     expect(resultados()[0].classList.contains('result-order--other-author')).toBe(true);
     expect(resultados()[1].classList.contains('result-order--other-author')).toBe(false);
+    expect(resultados()[1].textContent).toContain('Creado por mí');
+    expect(resultados()[1].querySelector('.result-order-author--other')).toBeNull();
     clientes.next([{ id: 8, nombre: 'María López' }]);
     clientes.complete();
     fixture.detectChanges();
