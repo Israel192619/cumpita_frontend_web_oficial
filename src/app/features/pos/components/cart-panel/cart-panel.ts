@@ -241,8 +241,7 @@ export class CartPanelComponent {
   readonly cartActionNodes = computed(() => {
     const actions = this.secondaryCartActions();
     const arc = [{ x: 16, y: 65 }, { x: 36, y: 43 }, { x: 60, y: 27 }, { x: 84, y: 15 }];
-    const slots = actions.length === 1 ? arc.slice(-1)
-      : actions.length === 2 ? [arc[0], arc[3]]
+    const slots = actions.length === 2 ? [arc[0], arc[3]]
       : actions.length === 3 ? [arc[0], arc[2], arc[3]]
       : arc;
     return actions.map((action, index) => ({ action, ...slots[index] }));

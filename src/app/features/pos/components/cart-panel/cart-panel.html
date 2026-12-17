@@ -580,7 +580,15 @@
         [disabled]="(items().length === 0 && getPrimaryActionType() !== 'refund') || isProcessing() || (!isEditing() && hasPastReservation())"
         (buttonClick)="onPrimaryAction()"
       />
-      @if (useCartActionFan() && secondaryCartActions().length) {
+      @let cartActions = secondaryCartActions();
+      @if (useCartActionFan() && cartActions.length === 1) {
+        @let action = cartActions[0];
+        <button type="button" class="cart-actions-trigger cart-action-direct"
+          [class.is-danger]="action.color === 'danger'" [disabled]="action.disabled"
+          [attr.aria-label]="action.ariaLabel || action.label" (click)="runCartAction(action)">
+          <app-icon [name]="action.icon" [size]="19" aria-hidden="true" /><span>{{ action.label }}</span>
+        </button>
+      } @else if (useCartActionFan() && cartActions.length > 1) {
         <button type="button" #cartActionsTrigger cdkOverlayOrigin #cartActionsOrigin="cdkOverlayOrigin" class="cart-actions-trigger"
           [disabled]="isProcessing()" [attr.aria-expanded]="showMobileActions()" aria-haspopup="dialog"
           (click)="openCartActions(cartActionsTrigger)">

@@ -413,6 +413,12 @@
 }
 .cart-actions-trigger:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .cart-actions-trigger[aria-expanded=true] { border-color: var(--color-primary); color: var(--color-primary); }
+.cart-action-direct { white-space: normal; }
+.cart-action-direct.is-danger:not(:disabled) {
+  border-color: var(--color-danger);
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-danger) 13%, var(--color-surface));
+}
 .cart-actions-trigger:disabled { background: var(--color-disabled); color: var(--color-disabled-text); cursor: default; }
 
 .cart-action-fan {
