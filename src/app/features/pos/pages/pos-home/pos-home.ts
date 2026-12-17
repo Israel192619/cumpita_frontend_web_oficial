@@ -27,6 +27,7 @@ import { normalizeAccessName } from '../../../../core/auth/role-access';
 import { ThemeService } from '../../../../core/services/theme-service';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { resolveProductoAssetUrls } from '../../../../core/utils/asset-url';
+import { PosMobileKeyboard } from '../../directives/pos-mobile-keyboard';
 import { PosSearchFocus } from '../../directives/pos-search-focus';
 
 interface SavedPosDraft {
@@ -52,7 +53,7 @@ export function posErrorMessage(error: any, fallback: string): string {
   selector: 'app-pos-home',
   standalone: true,
   imports: [PreorderArrivalRibbon, ServiceMobileNav, ServiceOrderDraftBanner,
-    PosSearchFocus,
+    PosSearchFocus, PosMobileKeyboard,
     CommonModule,
     CategoryBarComponent,
     ProductGridComponent,
@@ -908,10 +909,6 @@ export class PosHome implements OnInit, OnDestroy {
       queryParams: { origen: 'llamada' },
       state: { deliveryHabilitado: this.deliveryServicioHabilitado },
     });
-  }
-
-  descartarBorradorAbierto(): void {
-    if (this.isPhoneOrderMode && !this.navegacionPosServicioBloqueada()) this.finalizarVenta(false);
   }
 
   private parametrosVueltaServicio(destino?: VistaServicioMovil) {

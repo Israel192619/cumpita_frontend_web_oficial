@@ -1,7 +1,10 @@
-<div class="pos-container" [posSearchFocus]="searchFocusTarget()" [class.pos-servicio-movil]="!!usuarioServicioPos()" [class.pos-caja]="operationMode === 'pos'">
+<div class="pos-container" [posSearchFocus]="searchFocusTarget()" [posMobileKeyboard]="!!usuarioServicioPos()"
+  [class.pos-servicio-movil]="!!usuarioServicioPos()" [class.pos-caja]="operationMode === 'pos'">
   @if (usuarioServicioPos(); as usuario) {
-    <app-service-order-draft-banner [userId]="usuario.id" [enPos]="isPhoneOrderMode"
-      [bloqueado]="navegacionPosServicioBloqueada()" (retomar)="retomarBorradorServicio()" (descartado)="descartarBorradorAbierto()" />
+    @if (!isPhoneOrderMode) {
+      <app-service-order-draft-banner [userId]="usuario.id"
+        [bloqueado]="navegacionPosServicioBloqueada()" (retomar)="retomarBorradorServicio()" />
+    }
     <app-service-mobile-nav activa="pos" [bloqueada]="navegacionPosServicioBloqueada()"
       [deliveryHabilitado]="deliveryServicioHabilitado" (destino)="navegarDesdePosServicio($event)">
       <span avatar-servicio>
@@ -118,7 +121,7 @@
     </div>
 
     <div class="mobile-pos-actions">
-      <button type="button" class="mobile-pos-back" (click)="onBackRequested()" [attr.aria-label]="isCajero() ? 'Cerrar sesión' : 'Volver'" [title]="isCajero() ? 'Cerrar sesión' : 'Volver'">
+      <button *ngIf="!usuarioServicioPos()" type="button" class="mobile-pos-back" (click)="onBackRequested()" [attr.aria-label]="isCajero() ? 'Cerrar sesión' : 'Volver'" [title]="isCajero() ? 'Cerrar sesión' : 'Volver'">
         @if (isCajero()) { <app-icon name="log-out" [size]="18" /><span>Cerrar sesión</span> } @else { <app-icon name="arrow-left" [size]="20" /> }
       </button>
       @if (operationMode !== 'pos') {
