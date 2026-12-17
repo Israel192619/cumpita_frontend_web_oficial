@@ -1,7 +1,10 @@
-<div class="pos-container" [posSearchFocus]="searchFocusTarget()" [class.pos-servicio-movil]="!!usuarioServicioPos()" [class.pos-caja]="operationMode === 'pos'">
+<div class="pos-container" [posSearchFocus]="searchFocusTarget()" [posMobileKeyboard]="!!usuarioServicioPos()"
+  [class.pos-servicio-movil]="!!usuarioServicioPos()" [class.pos-caja]="operationMode === 'pos'">
   @if (usuarioServicioPos(); as usuario) {
-    <app-service-order-draft-banner [userId]="usuario.id" [enPos]="isPhoneOrderMode"
-      [bloqueado]="navegacionPosServicioBloqueada()" (retomar)="retomarBorradorServicio()" (descartado)="descartarBorradorAbierto()" />
+    @if (!isPhoneOrderMode) {
+      <app-service-order-draft-banner [userId]="usuario.id"
+        [bloqueado]="navegacionPosServicioBloqueada()" (retomar)="retomarBorradorServicio()" />
+    }
     <app-service-mobile-nav activa="pos" [bloqueada]="navegacionPosServicioBloqueada()"
       [deliveryHabilitado]="deliveryServicioHabilitado" (destino)="navegarDesdePosServicio($event)">
       <span avatar-servicio>
@@ -119,7 +122,7 @@
 
     @if (operationMode !== 'pos' || !isCajero()) {
     <div class="mobile-pos-actions">
-      <button type="button" class="mobile-pos-back" (click)="onBackRequested()" [attr.aria-label]="isCajero() ? 'Cerrar sesión' : 'Volver'" [title]="isCajero() ? 'Cerrar sesión' : 'Volver'">
+      <button *ngIf="!usuarioServicioPos()" type="button" class="mobile-pos-back" (click)="onBackRequested()" [attr.aria-label]="isCajero() ? 'Cerrar sesión' : 'Volver'" [title]="isCajero() ? 'Cerrar sesión' : 'Volver'">
         @if (isCajero()) { <app-icon name="log-out" [size]="18" /><span>Cerrar sesión</span> } @else { <app-icon name="arrow-left" [size]="20" /> }
       </button>
       @if (operationMode !== 'pos') {
@@ -157,6 +160,7 @@
         [operationMode]="operationMode"
         [primaryActionLabelOverride]="isPhoneOrderMode ? 'Continuar pedido' : null"
         [allowReservationControls]="!isPhoneOrderMode"
+        [reservationActivated]="editingOrder()?.estado_preorden === 'activada'"
         [items]="carrito()"
         [subtotal]="subtotal()"
         [discount]="descuento()"
@@ -212,14 +216,7 @@
 
   <ng-template #mobilePosActions>
       <div *ngIf="isMobileActionsOpen()" class="mobile-pos-menu" id="pos-mobile-actions" role="group" aria-label="Acciones de Caja">
-        <button *ngIf="operationMode === 'pos'" type="button" (click)="openMobilePendingOrders()">Pendientes <span *ngIf="pendingOrdersCount()">{{ pendingOrdersCount() }}</span></button>
-        <button *ngIf="operationMode === 'pos'" type="button" (click)="onDeliveriesRequested(); isMobileActionsOpen.set(false)">Delivery <span *ngIf="deliveryPendingCount()">{{ deliveryPendingCount() }}</span></button>
-        <button *ngIf="operationMode === 'pos'" type="button" (click)="onTodayOrdersRequested(); isMobileActionsOpen.set(false)">Órdenes de hoy</button>
-        <button *ngIf="operationMode === 'pos'" type="button" (click)="openMobilePreorders()">Preórdenes <span *ngIf="preordersCount()">{{ preordersCount() }}</span></button>
-        <button *ngIf="operationMode === 'pos' && cajaActual()?.puede_cerrar" type="button" (click)="abrirModalGasto(); isMobileActionsOpen.set(false)">Registrar gasto</button>
-        <button *ngIf="operationMode === 'pos' && cajaActual()" type="button" (click)="abrirModalMovimiento(); isMobileActionsOpen.set(false)">Ingreso o retiro</button>
         <button type="button" (click)="themeService.toggle(); isMobileActionsOpen.set(false)">Tema {{ themeService.theme() === 'dark' ? 'claro' : 'oscuro' }}</button>
-        <button *ngIf="operationMode === 'pos'" type="button" (click)="openMobileCaja()">{{ cajaActual() ? 'Cerrar caja' : 'Abrir caja' }}</button>
         <button type="button" (click)="toggleMobileFullscreen()">Pantalla completa</button>
       </div>
   </ng-template>
@@ -283,15 +280,85 @@
           [attr.aria-expanded]="isMobileActionsOpen()"
           [attr.aria-controls]="isMobileActionsOpen() ? 'pos-mobile-actions' : null"
           (click)="toggleMobileActions()">
-          <span class="pos-mobile-nav__icon"><app-icon name="dots" [size]="22" /></span>
+          <span class="pos-mobile-nav__icon">
+            @if (isMobileActionsOpen()) {
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            } @else { <app-icon name="dots" [size]="22" /> }
+          </span>
           <span>Acciones</span>
         </button>
-        <ng-container [ngTemplateOutlet]="mobilePosActions" />
       </div>
+      @if (isMobileActionsOpen()) {
+        <div class="pos-action-backdrop" aria-hidden="true" (click)="closeMobileActionsOnEscape()"></div>
+        <div class="pos-action-fan" id="pos-mobile-actions" role="group" aria-label="Acciones de Caja"
+          (click)="$event.target === $event.currentTarget && closeMobileActionsOnEscape()">
+          <svg class="pos-action-fan__rays" viewBox="0 0 344 300" preserveAspectRatio="none" aria-hidden="true">
+            <path class="pos-action-fan__arc" d="M48 228C73 155 181 50 293 34" />
+            <path d="M286 300 48 228M286 300 76 147M286 300 134 85M286 300 213 49M286 300 293 34" />
+          </svg>
+          <button class="pos-action-node pos-action-node--pending" type="button" (click)="runMobileAction('pending')">
+            <span class="pos-action-node__icon"><app-icon name="clock" [size]="20" aria-hidden="true" />
+              @if (pendingOrdersCount() > 0) { <span class="pos-action-node__count">{{ pendingOrdersCount() }}</span> }
+            </span>
+            <span class="pos-action-node__label">Pendientes</span>
+          </button>
+          <button class="pos-action-node pos-action-node--delivery" type="button" (click)="runMobileAction('delivery')">
+            <span class="pos-action-node__icon"><app-icon name="map-pin" [size]="20" aria-hidden="true" />
+              @if (deliveryPendingCount() > 0) { <span class="pos-action-node__count">{{ deliveryPendingCount() }}</span> }
+            </span>
+            <span class="pos-action-node__label">Delivery</span>
+          </button>
+          <button class="pos-action-node pos-action-node--today" type="button" (click)="runMobileAction('today')">
+            <span class="pos-action-node__icon"><app-icon name="report" [size]="20" aria-hidden="true" />
+            </span>
+            <span class="pos-action-node__label">Órdenes de hoy</span>
+          </button>
+          <button class="pos-action-node pos-action-node--preorders" type="button" (click)="runMobileAction('preorders')">
+            <span class="pos-action-node__icon"><app-icon name="calendar" [size]="20" aria-hidden="true" />
+              @if (preordersCount() > 0) { <span class="pos-action-node__count">{{ preordersCount() }}</span> }
+            </span>
+            <span class="pos-action-node__label">Preórdenes</span>
+          </button>
+          <button class="pos-action-node pos-action-node--caja" type="button" (click)="runMobileAction('caja')">
+            <span class="pos-action-node__icon"><app-icon name="wallet" [size]="20" aria-hidden="true" />
+            </span>
+            <span class="pos-action-node__label">{{ !cajaActual() ? 'Abrir caja' : cajaActual()?.puede_cerrar ? 'Cerrar caja' : 'Caja compartida' }}</span>
+          </button>
+          @if (cajaActual()?.puede_cerrar) {
+            <button class="pos-action-node pos-action-node--expense" type="button" (click)="runMobileAction('expense')">
+              <span class="pos-action-node__icon"><app-icon name="banknote" [size]="20" aria-hidden="true" />
+              </span>
+              <span class="pos-action-node__label">Registrar gasto</span>
+            </button>
+          }
+          @if (cajaActual()) {
+            <button class="pos-action-node pos-action-node--movement" type="button" (click)="runMobileAction('movement')">
+              <span class="pos-action-node__icon"><app-icon name="coin" [size]="20" aria-hidden="true" />
+              </span>
+              <span class="pos-action-node__label">Ingreso o retiro</span>
+            </button>
+          }
+
+          <div class="pos-action-utilities" role="group" aria-label="Vista">
+            <button type="button" class="pos-action-utility" (click)="runMobileAction('theme')"
+              [attr.aria-label]="themeService.theme() === 'dark' ? 'Tema claro' : 'Tema oscuro'"
+              [title]="themeService.theme() === 'dark' ? 'Tema claro' : 'Tema oscuro'">
+              <app-icon [name]="themeService.theme() === 'dark' ? 'sun' : 'moon'" [size]="17" aria-hidden="true" />
+              <span>Tema</span>
+            </button>
+            <button type="button" class="pos-action-utility" (click)="runMobileAction('fullscreen')"
+              [attr.aria-label]="mobileFullscreen() ? 'Salir de pantalla completa' : 'Pantalla completa'"
+              [title]="mobileFullscreen() ? 'Salir de pantalla completa' : 'Pantalla completa'">
+              <app-icon [name]="mobileFullscreen() ? 'minimize' : 'maximize'" [size]="17" aria-hidden="true" />
+              <span>Pantalla</span>
+            </button>
+          </div>
+        </div>
+      }
     </nav>
   }
 
-  <app-modal [open]="phoneOrderDecisionOpen()" title="¿Cuándo se atenderá?" size="small" panelClass="phone-order-decision-modal" (closed)="phoneOrderDecisionOpen.set(false); phoneSchedulingSelected.set(false)">
+  <app-modal [open]="phoneOrderDecisionOpen()" [title]="phoneSchedulingSelected() ? 'Programar preorden' : '¿Cuándo se atenderá?'" size="small" panelClass="phone-order-decision-modal" [busy]="isProcessingCheckout()" (closed)="phoneOrderDecisionOpen.set(false); phoneSchedulingSelected.set(false)">
     @if (!phoneSchedulingSelected()) {
       <div class="phone-order-decision">
         <p>El pedido ya está armado. Elige cómo debe entrar al sistema.</p>
@@ -305,9 +372,8 @@
     } @else {
       <div class="phone-order-schedule">
         <button type="button" class="phone-order-schedule-back" (click)="phoneSchedulingSelected.set(false)">← Cambiar decisión</button>
-        <label><span>Fecha y hora de la preorden</span><input type="datetime-local" [value]="preorderDate() ? preorderDate()!.slice(0, 16) : ''" (input)="actualizarFechaPedidoLlamada($any($event.target).value)" /></label>
-        <p>La ficha quedará programada y seguirá las reglas normales de preórdenes.</p>
-        <button type="button" class="phone-order-save" [disabled]="isProcessingCheckout() || !preorderDate()" (click)="guardarPedidoLlamadaProgramado()">GUARDAR PREORDEN</button>
+        <app-preorder-clock [initialValue]="preorderDate()" [disabled]="isProcessingCheckout()"
+          confirmLabel="Guardar preorden" (confirmed)="guardarPedidoLlamadaProgramado($event)" />
       </div>
     }
   </app-modal>

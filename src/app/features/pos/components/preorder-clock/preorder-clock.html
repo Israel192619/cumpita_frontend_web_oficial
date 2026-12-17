@@ -1,0 +1,57 @@
+<fieldset class="preorder-clock" [disabled]="disabled()">
+  <div class="date-row">
+    <strong>{{ displayDate() }}</strong>
+    <button type="button" [attr.aria-expanded]="changingDate()" (click)="changingDate.update(value => !value)">Cambiar fecha</button>
+  </div>
+  @if (changingDate()) {
+    <label class="calendar-field">
+      Fecha de la preorden
+      <input type="date" [value]="date()" [min]="today()" (change)="pickDate($any($event.target).value)" />
+    </label>
+  }
+
+  <div class="clock-time" role="group" aria-label="Hora de llegada">
+    @if (typingTime()) {
+      <input aria-label="Hora" type="text" inputmode="numeric" maxlength="2" [value]="pad(displayHour())"
+        (focus)="selecting.set('hour')" (change)="pickHour(+$any($event.target).value); $any($event.target).value = pad(displayHour())" />
+      <span aria-hidden="true">:</span>
+      <input aria-label="Minutos" type="text" inputmode="numeric" maxlength="2" [value]="pad(minute())"
+        (focus)="selecting.set('minute')" (keydown)="adjustMinute($event)"
+        (change)="pickMinute($any($event.target).value === '' ? -1 : +$any($event.target).value); $any($event.target).value = pad(minute())" />
+    } @else {
+      <button type="button" class="clock-digit" aria-label="Seleccionar horas" [attr.aria-pressed]="selecting() === 'hour'"
+        (click)="selecting.set('hour')">{{ pad(displayHour()) }}</button>
+      <span aria-hidden="true">:</span>
+      <button type="button" class="clock-digit" aria-label="Seleccionar minutos" [attr.aria-pressed]="selecting() === 'minute'"
+        (click)="selecting.set('minute')" (keydown)="adjustMinute($event)">{{ pad(minute()) }}</button>
+    }
+    <div class="period" role="group" aria-label="Período">
+      <button type="button" [attr.aria-pressed]="!pm()" (click)="pickPeriod(false)">a. m.</button>
+      <button type="button" [attr.aria-pressed]="pm()" (click)="pickPeriod(true)">p. m.</button>
+    </div>
+    <button type="button" class="clock-type" aria-label="Escribir hora" title="Escribir hora" [attr.aria-pressed]="typingTime()"
+      (click)="typingTime.update(value => !value)"><app-icon name="edit" [size]="17" aria-hidden="true" /></button>
+  </div>
+
+  <div class="clock-face" role="group" [attr.aria-label]="selecting() === 'hour' ? 'Seleccionar hora' : 'Seleccionar minutos'"
+    (pointerdown)="startDial($event)" (pointermove)="moveDial($event)" (pointerup)="finishDial($event)"
+    (pointercancel)="cancelDial($event)" (lostpointercapture)="cancelDial($event)">
+    <span class="clock-hand" aria-hidden="true" [style.transform]="'rotate(' + dialAngle() + 'deg)'"></span>
+    @for (position of positions; track $index) {
+      <button type="button" class="clock-position" [style.left.%]="position.x" [style.top.%]="position.y" [attr.data-dial-label]="$index"
+        [attr.aria-label]="selecting() === 'hour' ? 'Hora ' + dialLabel($index) : dialLabel($index) + ' minutos'"
+        [attr.aria-pressed]="selecting() === 'hour' ? displayHour() === ($index || 12) : minute() === $index * 5"
+        (click)="$event.detail === 0 && pickDial($index)">{{ dialLabel($index) }}</button>
+    }
+  </div>
+
+  @if (date() === today()) {
+    <div class="shortcuts" role="group" aria-label="Atajos de hora">
+      @for (delay of shortcuts; track delay) {
+        <button type="button" [attr.aria-pressed]="shortcut() === delay" (click)="pickShortcut(delay)">+{{ delay }} min</button>
+      }
+    </div>
+  }
+  @if (error(); as message) { <p class="clock-error" role="status">{{ message }}</p> }
+  <button type="button" class="save-time" [disabled]="!!error()" (click)="confirm()">{{ confirmLabel() }}</button>
+</fieldset>

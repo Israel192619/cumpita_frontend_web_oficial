@@ -1,3 +1,5 @@
+import { PreorderClock } from '../../components/preorder-clock/preorder-clock';
+import { DEFAULT_PREORDER_DELAY, normalizePreorderTime, preorderInMinutes, preorderLocalTime, preorderTimeError } from '../../components/preorder-clock/preorder-time';
 import { ServiceMobileNav, PestanaServicioMovil, VistaServicioMovil, vistaServicioMovil } from '../../../servicio/components/service-mobile-nav/service-mobile-nav';
 import { ServiceOrderDraftBanner } from '../../../servicio/components/service-order-draft/service-order-draft-banner';
 import { ServiceOrderDraft } from '../../../servicio/services/service-order-draft';
@@ -27,7 +29,10 @@ import { normalizeAccessName } from '../../../../core/auth/role-access';
 import { ThemeService } from '../../../../core/services/theme-service';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { resolveProductoAssetUrls } from '../../../../core/utils/asset-url';
+import { PosMobileKeyboard } from '../../directives/pos-mobile-keyboard';
 import { PosSearchFocus } from '../../directives/pos-search-focus';
+
+type MobilePosAction = 'pending' | 'delivery' | 'today' | 'preorders' | 'caja' | 'expense' | 'movement' | 'theme' | 'fullscreen';
 
 interface SavedPosDraft {
   version: 1;
@@ -52,12 +57,13 @@ export function posErrorMessage(error: any, fallback: string): string {
   selector: 'app-pos-home',
   standalone: true,
   imports: [PreorderArrivalRibbon, ServiceMobileNav, ServiceOrderDraftBanner,
-    PosSearchFocus,
+    PosSearchFocus, PosMobileKeyboard,
     CommonModule,
     RouterLink,
     CategoryBarComponent,
     ProductGridComponent,
     CartPanelComponent,
+    PreorderClock,
     CheckoutModalComponent,
     PosToolbarComponent,
     Button,
@@ -66,7 +72,7 @@ export function posErrorMessage(error: any, fallback: string): string {
     MesasModalComponent,
   ],
   templateUrl: './pos-home.html',
-  styleUrls: ['./pos-home.css', './pos-home-modals.css', './pos-home-refined.css', './pos-mobile-nav.css'],
+  styleUrls: ['./pos-home.css', './pos-home-modals.css', './pos-home-refined.css', './pos-mobile-nav.css', './pos-mobile-actions.css'],
 })
 export class PosHome implements OnInit, OnDestroy {
   searchFocusTarget = signal<'product' | 'client'>('product');
@@ -318,6 +324,7 @@ export class PosHome implements OnInit, OnDestroy {
   readonly mobileAvatarFailed = signal<string | null>(null);
   readonly cajaUsuario = computed(() => this.auth.usuarioActual());
   isMobileActionsOpen = signal<boolean>(false);
+  readonly mobileFullscreen = signal(!!document.fullscreenElement);
   readonly mobileNavBlocked = computed(() =>
     this.isProductSelectorOpen() || this.isCheckoutModalOpen() || this.isProcessingCheckout() ||
     this.isCajaModalOpen() || this.isPendingOrdersModalOpen() || this.isDeliveryCashModalOpen() ||
@@ -632,7 +639,7 @@ export class PosHome implements OnInit, OnDestroy {
       next: user => this.isCajero.set(['cajero', 'caja'].includes(normalizeAccessName(user.role?.nombre))),
     });
     if (this.operationMode === 'preorden') {
-      if (!this.isPhoneOrderMode) {
+      if (!this.isPhoneOrderMode && !this.preorderDate() && !this.route.snapshot.queryParamMap.get('orderId')) {
         this.preorderDate.set(this.defaultPreorderDate());
       }
     } else {
@@ -922,10 +929,6 @@ export class PosHome implements OnInit, OnDestroy {
     });
   }
 
-  descartarBorradorAbierto(): void {
-    if (this.isPhoneOrderMode && !this.navegacionPosServicioBloqueada()) this.finalizarVenta(false);
-  }
-
   private parametrosVueltaServicio(destino?: VistaServicioMovil) {
     const params = this.route.snapshot.queryParamMap;
     const vista = destino ?? vistaServicioMovil(params.get('volver'));
@@ -1082,7 +1085,7 @@ export class PosHome implements OnInit, OnDestroy {
       this.isEditingOrder.set(true);
       this.orderType.set((orden.tipo_orden as any) || 'dine-in');
       this.orderDate.set(this.normalizeOrderDate(orden.fecha_orden));
-      this.preorderDate.set(this.normalizeOrderDate(orden.fecha_programada));
+      this.preorderDate.set(normalizePreorderTime(orden.fecha_programada));
       this.orderComment.set(normalizeOrderComment(orden.observaciones, orden.cliente_nombre ?? orden.cliente?.nombre));
       
       // Cargar cliente y mesa si existen
@@ -1778,7 +1781,7 @@ export class PosHome implements OnInit, OnDestroy {
   }
 
   onReservationDateChanged(value: string | null): void {
-    this.preorderDate.set(this.normalizeOrderDate(value));
+    this.preorderDate.set(normalizePreorderTime(value));
   }
 
   onItemNoteChanged(data: { itemId: number; nota: string }): void {
@@ -1801,7 +1804,7 @@ export class PosHome implements OnInit, OnDestroy {
       || (this.selectedCliente()?.id ?? null) !== originalClientId
       || (this.selectedMesa()?.id ?? null) !== originalMesaId
       || this.orderDate() !== this.normalizeOrderDate(original.fecha_orden)
-      || this.preorderDate() !== this.normalizeOrderDate(original.fecha_programada)
+      || this.preorderDate() !== normalizePreorderTime(original.fecha_programada)
       || this.orderComment().trim() !== normalizeOrderComment(original.observaciones, original.cliente_nombre)
       || this.cartFingerprint(this.carrito()) !== this.cartFingerprint(this.originalCarrito());
   }
@@ -2662,7 +2665,7 @@ export class PosHome implements OnInit, OnDestroy {
       this.selectedMesa.set(draft.table ?? null);
       this.orderType.set(draft.orderType ?? 'dine-in');
       this.orderDate.set(this.normalizeOrderDate(draft.orderDate ?? null));
-      this.preorderDate.set(this.normalizeOrderDate(draft.preorderDate ?? null));
+      this.preorderDate.set(normalizePreorderTime(draft.preorderDate));
       this.orderComment.set(draft.comment ?? '');
       if (!usuario) {
         this.legacyDraftStorageKeys().forEach(key => localStorage.removeItem(key));
@@ -2723,8 +2726,10 @@ export class PosHome implements OnInit, OnDestroy {
       this.toastr.error('Selecciona un cliente para guardar la preorden.');
       return;
     }
-    if (!this.preorderDate()) {
-      this.toastr.error('Selecciona la fecha y hora programadas.');
+    const programmed = this.preorderDate();
+    const timeError = programmed ? preorderTimeError(programmed, preorderLocalTime(new Date())) : 'Selecciona la fecha y hora programadas.';
+    if (timeError) {
+      this.toastr.error(timeError);
       return;
     }
     if (this.carrito().length === 0) {
@@ -2754,6 +2759,8 @@ export class PosHome implements OnInit, OnDestroy {
     this.posService.crearOrden(order, this.orderReservationSession()).subscribe({
       next: () => {
         this.isProcessingCheckout.set(false);
+        this.phoneOrderDecisionOpen.set(false);
+        this.phoneSchedulingSelected.set(false);
         this.finalizarVenta(false);
         this.toastr.success('Preorden programada correctamente.');
         this.router.navigate(['/servicio']);
@@ -2767,17 +2774,12 @@ export class PosHome implements OnInit, OnDestroy {
   }
 
   seleccionarProgramacionPedidoLlamada(): void {
-    if (!this.preorderDate()) this.preorderDate.set(this.defaultPreorderDate());
     this.phoneSchedulingSelected.set(true);
   }
 
-  guardarPedidoLlamadaProgramado(): void {
-    if (!this.validarPedidoLlamada()) return;
-    if (!this.preorderDate()) {
-      this.toastr.error('Selecciona la fecha y hora de la preorden.');
-      return;
-    }
-    this.phoneOrderDecisionOpen.set(false);
+  guardarPedidoLlamadaProgramado(value: string): void {
+    if (this.isProcessingCheckout() || !this.validarPedidoLlamada()) return;
+    this.preorderDate.set(value);
     this.saveProgrammedPreorder();
   }
 
@@ -2820,10 +2822,6 @@ export class PosHome implements OnInit, OnDestroy {
     });
   }
 
-  actualizarFechaPedidoLlamada(valor: string): void {
-    this.preorderDate.set(valor ? `${valor}:00` : null);
-  }
-
   private validarPedidoLlamada(): boolean {
     if (this.stopIfModifierStockIsInsufficient()) return false;
     if (!this.selectedCliente()) {
@@ -2839,9 +2837,7 @@ export class PosHome implements OnInit, OnDestroy {
   }
 
   private defaultPreorderDate(): string {
-    const date = new Date(Date.now() + 15 * 60 * 1000);
-    const pad = (value: number) => String(value).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:00`;
+    return preorderInMinutes(DEFAULT_PREORDER_DELAY);
   }
 
   private mostrarExito(mensaje: string): void {
@@ -2995,13 +2991,37 @@ export class PosHome implements OnInit, OnDestroy {
   }
 
   toggleMobileActions(): void {
+    if (this.operationMode === 'pos' && this.mobileNavBlocked()) return;
     this.mobileProfileOpen.set(false);
     this.isMobileActionsOpen.update(open => !open);
   }
 
+  runMobileAction(action: MobilePosAction): void {
+    if (this.operationMode !== 'pos' || !this.isMobileActionsOpen() || this.mobileNavBlocked()) return;
+    if (action === 'expense' && !this.cajaActual()?.puede_cerrar) return;
+    if (action === 'movement' && !this.cajaActual()) return;
+    this.closeMobileActionsOnEscape();
+    switch (action) {
+      case 'pending': this.openMobilePendingOrders(); break;
+      case 'delivery': this.onDeliveriesRequested(); break;
+      case 'today': this.onTodayOrdersRequested(); break;
+      case 'preorders': this.openMobilePreorders(); break;
+      case 'caja': this.openMobileCaja(); break;
+      case 'expense': this.abrirModalGasto(); break;
+      case 'movement': this.abrirModalMovimiento(); break;
+      case 'theme': this.themeService.toggle(); break;
+      case 'fullscreen': void this.toggleMobileFullscreen(); break;
+    }
+  }
+
+  @HostListener('document:fullscreenchange')
+  actualizarPantallaCompletaMovil(): void {
+    this.mobileFullscreen.set(!!document.fullscreenElement);
+  }
+
   @HostListener('document:pointerdown', ['$event'])
   closeMobileActionsOutside(event: PointerEvent): void {
-    if (this.isMobileActionsOpen() && event.target instanceof Element && !event.target.closest('.mobile-pos-menu, .mobile-pos-more')) {
+    if (this.isMobileActionsOpen() && event.target instanceof Element && !event.target.closest('.mobile-pos-menu, .pos-action-fan, .mobile-pos-more, .pos-action-backdrop')) {
       this.isMobileActionsOpen.set(false);
     }
   }

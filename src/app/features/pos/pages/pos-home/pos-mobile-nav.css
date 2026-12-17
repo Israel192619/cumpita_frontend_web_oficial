@@ -95,7 +95,8 @@
   }
   .pos-mobile-nav .mobile-pos-menu button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 
-  :host-context([data-theme='dark']) .pos-container.pos-caja {
+  /* La misma paleta del POS en Caja y en el POS de Servicio, no en sus tableros. */
+  :host-context([data-theme='dark']) .pos-container:is(.pos-caja, .pos-servicio-movil) {
     --pos-page: #080d1a;
     --pos-surface: #131d30;
     --pos-border: #304863;
@@ -110,21 +111,27 @@
     box-shadow: 0 0 9px rgb(96 165 250 / .24);
   }
 
-  :host-context([data-theme='dark']) .pos-caja .mobile-product-search:focus-within,
-  :host-context([data-theme='dark']) .pos-caja .mobile-modal-search:focus-within {
+  :host-context([data-theme='dark']) .pos-container.pos-servicio-movil {
+    --color-disabled: #24344c;
+    --color-disabled-text: #9aabc4;
+    --pos-search-clear-accent: var(--pos-orange);
+  }
+
+  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil) .mobile-product-search:focus-within,
+  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil) .mobile-modal-search:focus-within {
     box-shadow: 0 0 0 3px var(--color-focus);
   }
 
-  :host-context([data-theme='dark']) .pos-caja ::ng-deep .cart-footer > app-button .btn-primary:not(:disabled) {
+  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil) ::ng-deep .cart-footer > app-button .btn-primary:not(:disabled) {
     color: var(--color-on-primary);
     background: var(--color-primary);
   }
 
-  :host-context([data-theme='dark']) .pos-caja ::ng-deep .product-card {
+  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil) ::ng-deep .product-card {
     background: var(--pos-surface);
     border-color: var(--pos-border);
   }
-  :host-context([data-theme='dark']) .pos-caja ::ng-deep .product-availability {
+  :host-context([data-theme='dark']) :is(.pos-caja, .pos-servicio-movil) ::ng-deep .product-availability {
     background: color-mix(in srgb, var(--color-primary) 13%, var(--pos-surface));
   }
 }
