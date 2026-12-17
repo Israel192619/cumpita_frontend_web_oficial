@@ -121,6 +121,30 @@ describe('Editor de modificadores del carrito agrupado', () => {
     fixture.destroy();
   });
 
+  it('muestra etiquetas claras y mantiene el traslado de una unidad en líneas agrupadas', () => {
+    const fixture = crearComponente(true);
+    const component = fixture.componentInstance;
+    const item: CartItem = {
+      id: 1, cantidad: 3, precio_unitario: 45, subtotal: 135,
+      producto: { id: 7, categoria_id: 1, nombre: 'Pescado', precio: 45, activo: true, maneja_stock: false },
+    };
+    const cambio = vi.fn();
+    component.itemDestinationChanged.subscribe(cambio);
+    fixture.componentRef.setInput('operationMode', 'pos');
+    fixture.componentRef.setInput('items', [item]);
+    fixture.detectChanges();
+    const boton: HTMLButtonElement = fixture.nativeElement.querySelector('.item-destination-btn');
+    expect(boton.getAttribute('data-destino')).toBe('mesa');
+    expect(boton.querySelector('.item-destination-compact b')?.textContent).toBe('Mesa');
+    expect(boton.getAttribute('aria-label')).toContain('Mover una unidad');
+    expect(boton.querySelector('.item-destination-cycle span')?.textContent).toBe('1');
+    boton.click();
+    expect(cambio).toHaveBeenCalledExactlyOnceWith({ itemId: 1, destino: 'llevar', cantidad: 1 });
+    fixture.componentRef.setInput('items', [{ ...item, destino_entrega: 'delivery' }]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.item-destination-compact b')?.textContent).toBe('Delivery');
+  });
+
   it('al copiar guarniciones usa la combinación del producto destino', () => {
     const fixture = crearComponente();
     const component = fixture.componentInstance;

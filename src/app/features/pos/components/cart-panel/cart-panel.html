@@ -258,12 +258,36 @@
           <button
             type="button"
             class="item-destination-btn"
+            [class.item-destination-btn--compact]="operationMode() === 'pos'"
+            [attr.data-destino]="itemDestination(item)"
+            [attr.aria-label]="itemDestinationName(item) + '. ' + itemDestinationActionTitle(item)"
             [class.item-destination-btn--takeaway]="(item.destino_entrega || 'mesa') === 'llevar'"
             [class.item-destination-btn--delivery]="item.destino_entrega === 'delivery'"
             (click)="toggleItemDestination(item)"
             [disabled]="isProcessing()"
             [title]="itemDestinationActionTitle(item)"
-          ><strong>{{ itemDestinationStateLabel(item) }}</strong><small>{{ itemDestinationActionLabel(item) }}</small></button>
+          >
+            <strong class="item-destination-legacy">{{ itemDestinationStateLabel(item) }}</strong>
+            <small class="item-destination-legacy">{{ itemDestinationActionLabel(item) }}</small>
+            @if (operationMode() === 'pos') {
+              <span class="item-destination-compact" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  @switch (itemDestination(item)) {
+                    @case ('mesa') { <path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-2.8 1.8-4.5 4.5-4.5 8v2H19"/> }
+                    @case ('llevar') { <path d="M5 8h14l1 12H4L5 8ZM9 10V6a3 3 0 0 1 6 0v4"/> }
+                    @case ('delivery') { <path d="M3 17V6h12v11h-5m-4 0H3m12-7h4l3 4v3h-2m-4 0h-1"/><circle cx="8" cy="17" r="2"/><circle cx="18" cy="17" r="2"/> }
+                  }
+                </svg>
+                <b>{{ itemDestinationName(item) }}</b>
+                <span class="item-destination-cycle">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 8h13m-3-3 3 3-3 3M20 16H7m3-3-3 3 3 3"/>
+                  </svg>
+                  @if (item.cantidad > 1) { <span>1</span> }
+                </span>
+              </span>
+            }
+          </button>
           <button
             type="button"
             class="btn-delete"
