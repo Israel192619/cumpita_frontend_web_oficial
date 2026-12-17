@@ -33,7 +33,6 @@ interface CartAction {
   color: ButtonColor;
   size: ButtonSize;
   disabled: boolean;
-  loading?: boolean;
   run: () => void;
 }
 
@@ -223,10 +222,6 @@ export class CartPanelComponent {
     }
     if (this.showExtraHistoryButton()) {
       actions.push({ label: 'Ver historial', icon: 'report', color: 'light', size: 'medium', disabled: busy, run: () => this.onViewHistory() });
-    }
-    if (this.shouldShowEditOrderButton()) {
-      actions.push({ label: this.getEditOrderButtonLabel(), icon: 'edit', color: 'primary', size: 'medium',
-        disabled: busy, loading: busy, run: () => this.onEditAction() });
     }
     if (!this.isEditing()) {
       actions.push({ label: 'Cancelar', ariaLabel: 'Limpiar carrito y empezar de nuevo',
@@ -820,15 +815,8 @@ export class CartPanelComponent {
     return this.isEditing();
   }
 
-  shouldShowEditOrderButton(): boolean {
+  showSeparateSaveAction(): boolean {
     return this.isEditing() && this.hasEdits() && this.getPrimaryActionType() !== 'edit';
-  }
-
-  getEditOrderButtonLabel(): string {
-    if (!this.isEditing()) {
-      return 'Solo editar orden';
-    }
-    return 'Guardar cambios';
   }
 
   private hasMeaningfulOrderEdits(): boolean {

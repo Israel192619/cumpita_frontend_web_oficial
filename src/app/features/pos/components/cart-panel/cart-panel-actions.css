@@ -392,6 +392,22 @@
   gap: .45rem;
 }
 .cart-primary-actions > app-button { flex: 1 1 0; }
+.cart-footer--separate-save { container-type: inline-size; }
+.cart-footer--separate-save .cart-primary-actions {
+  flex-wrap: wrap;
+}
+.cart-footer--separate-save .cart-primary-actions > app-button {
+  flex: 1 0 8.5rem;
+}
+:host ::ng-deep .cart-footer--separate-save .cart-primary-actions .button-wrapper {
+  height: 100%;
+  white-space: normal;
+}
+@container (max-width: 26rem) {
+  .cart-footer--separate-save .cart-primary-actions > .cart-save-edits {
+    flex-basis: 100%;
+  }
+}
 .cart-actions-trigger {
   display: inline-flex;
   inline-size: 128px;

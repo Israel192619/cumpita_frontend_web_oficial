@@ -545,7 +545,8 @@
     </form>
   </app-modal>
 
-  <div class="cart-footer">
+  @let separateSave = showSeparateSaveAction();
+  <div class="cart-footer" [class.cart-footer--separate-save]="separateSave">
     <div class="totals-section">
       <div class="total-row" *ngIf="subtotal() !== total()">
         <span class="total-label">Subtotal</span>
@@ -570,10 +571,15 @@
     </div>
 
     <div class="cart-primary-actions">
+      @if (separateSave) {
+        <app-button class="cart-save-edits" text="Guardar cambios" color="primary" size="medium"
+          [fullWidth]="true" [loading]="isProcessing()" [disabled]="isProcessing()"
+          (buttonClick)="onEditAction()" />
+      }
       <app-button
         *ngIf="shouldShowPrimaryAction()"
         [text]="getPrimaryActionLabel()"
-        color="primary"
+        [color]="separateSave ? 'light' : 'primary'"
         size="medium"
         [fullWidth]="true"
         [loading]="isProcessing()"
@@ -631,7 +637,7 @@
         <div class="button-group">
           @for (action of secondaryCartActions(); track action.label) {
             <app-button [text]="action.label" [color]="action.color" [size]="action.size" [fullWidth]="true"
-              [ariaLabel]="action.ariaLabel || null" [disabled]="action.disabled" [loading]="action.loading || false"
+              [ariaLabel]="action.ariaLabel || null" [disabled]="action.disabled"
               (buttonClick)="runCartAction(action)" />
           }
         </div>
