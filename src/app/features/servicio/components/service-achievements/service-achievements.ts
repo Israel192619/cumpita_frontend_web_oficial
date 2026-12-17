@@ -1,4 +1,4 @@
-import { aparienciaLogroCine, nivelVisualLogro, type LogroCine } from './service-achievement-appearance';
+import { aparienciaLogroCine, nivelVisualLogro, nombreVisibleLogro, type LogroCine } from './service-achievement-appearance';
 import { ServiceFortressFrame } from '../service-fortress-frame/service-fortress-frame';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { ServicioLogrosResumen } from '../../services/servicio-service';
@@ -17,7 +17,8 @@ export class ServiceAchievements {
  readonly total = computed(() => Math.max(0, this.summary()?.puntos ?? this.closed()));
  readonly available = computed(() => !!this.summary() && this.summary()!.fecha >= (this.summary()!.habilitado_desde ?? '2026-11-18'));
  readonly isHistory = computed(() => this.summary()?.es_historial ?? this.summary()?.fecha !== new Intl.DateTimeFormat('en-CA',{timeZone:'America/La_Paz',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
- readonly goals = computed(() => this.available() ? (this.summary()?.metas || []).filter(goal => !this.isHistory() || this.total() >= goal.cantidad) : []);
+ readonly goals = computed(() => this.available() ? (this.summary()?.metas || []).filter(goal => !this.isHistory() || this.total() >= goal.cantidad)
+  .map(goal => ({ ...goal, nombre: nombreVisibleLogro(goal.nombre) })) : []);
  readonly level = computed(() => this.goals().filter(g => this.total() >= g.cantidad).length);
  readonly current = computed<ServicioLogrosResumen['metas'][number] | undefined>(() => this.goals()[this.level()-1]);
  readonly visualLevel = computed(() => nivelVisualLogro(this.current()));
