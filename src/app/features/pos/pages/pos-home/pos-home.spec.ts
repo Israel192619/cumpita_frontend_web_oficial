@@ -14,7 +14,7 @@ import { OfflineSalesService } from '../../services/offline-sales-service';
 import { signal } from '@angular/core';
 import { of, Subject } from 'rxjs';
 
-function crearComponente() {
+function crearComponente(cajeroId = 7) {
   TestBed.configureTestingModule({
       imports: [PosHome],
       providers: [
@@ -30,7 +30,7 @@ function crearComponente() {
         { provide: Router, useValue: {} },
         { provide: ConfirmDialogService, useValue: { confirm: vi.fn(() => of(false)) } },
         { provide: ReverbService, useValue: {} },
-        { provide: AuthService, useValue: { logout: vi.fn(() => of(null)) } },
+        { provide: AuthService, useValue: { usuarioActual: signal({ id: cajeroId }), logout: vi.fn(() => of(null)) } },
         { provide: ThemeService, useValue: {} },
       ],
   }).overrideComponent(PosHome, { set: { template: '', imports: [], styles: [], styleUrls: [] } });
@@ -374,15 +374,48 @@ describe('Reinicio del POS después de cobrar', () => {
     expect(localStorage.length).toBe(0);
   });
 
-  it('al cancelar elimina también las copias creadas antes de identificar al cajero', () => {
+  it('al cancelar elimina el borrador del cajero y su copia anterior', () => {
     const component = crearComponente();
-    localStorage.setItem('tonito-order-draft-v1:current:pos', '{}');
-    localStorage.setItem('tonito-order-draft-v2:pos', '{}');
+    localStorage.setItem('tonito-order-draft-v1:7:pos', '{}');
+    localStorage.setItem('tonito-order-draft-v2:pos:7', '{}');
+    localStorage.setItem('tonito-order-draft-v2:pos:8', '{}');
 
     component.onCartCleared();
 
-    expect(localStorage.getItem('tonito-order-draft-v1:current:pos')).toBeNull();
-    expect(localStorage.getItem('tonito-order-draft-v2:pos')).toBeNull();
+    expect(localStorage.getItem('tonito-order-draft-v1:7:pos')).toBeNull();
+    expect(localStorage.getItem('tonito-order-draft-v2:pos:7')).toBeNull();
+    expect(localStorage.getItem('tonito-order-draft-v2:pos:8')).toBe('{}');
+  });
+
+  it('sólo recupera borradores de la cuenta actual y los descarta al cerrar sesión con confirmación', () => {
+    const component = crearComponente(8);
+    const draft = JSON.stringify({
+      version: 1, savedAt: Date.now(),
+      cart: [{ id: 1, producto: { id: 3, nombre: 'Pescado' }, cantidad: 1, precio_unitario: 40, subtotal: 40 }],
+      client: { id: 9, nombre: 'Cliente anterior' },
+    });
+    localStorage.setItem('tonito-order-draft-v2:pos', draft);
+    localStorage.setItem('tonito-order-draft-v1:current:pos', draft);
+    localStorage.setItem('tonito-order-draft-v2:pos:7', draft);
+    (component as any).restoreSavedDraft();
+    expect(component.carrito()).toEqual([]);
+    expect(component.selectedCliente()).toBeNull();
+
+    localStorage.setItem('tonito-order-draft-v1:8:pos', draft);
+    (component as any).restoreSavedDraft();
+    expect(component.carrito()).toHaveLength(1);
+    (component as any).persistCurrentDraft();
+    expect(localStorage.getItem('tonito-order-draft-v1:8:pos')).toBeNull();
+    expect(localStorage.getItem('tonito-order-draft-v2:pos:8')).not.toBeNull();
+
+    component.isCajero.set(true);
+    const confirm = vi.mocked(TestBed.inject(ConfirmDialogService).confirm);
+    component.onBackRequested(true);
+    expect(localStorage.getItem('tonito-order-draft-v2:pos:8')).not.toBeNull();
+    confirm.mockReturnValueOnce(of(true));
+    component.onBackRequested(true);
+    expect(localStorage.getItem('tonito-order-draft-v2:pos:8')).toBeNull();
+    expect(localStorage.getItem('tonito-order-draft-v2:pos:7')).toBe(draft);
   });
 
   it('abre el selector si se desactiva una presa predeterminada de un pollo doble', () => {
