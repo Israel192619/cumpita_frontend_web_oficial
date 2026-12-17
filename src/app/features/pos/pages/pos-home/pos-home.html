@@ -254,7 +254,7 @@
     </nav>
   }
 
-  <app-modal [open]="phoneOrderDecisionOpen()" title="¿Cuándo se atenderá?" size="small" panelClass="phone-order-decision-modal" (closed)="phoneOrderDecisionOpen.set(false); phoneSchedulingSelected.set(false)">
+  <app-modal [open]="phoneOrderDecisionOpen()" [title]="phoneSchedulingSelected() ? 'Programar preorden' : '¿Cuándo se atenderá?'" size="small" panelClass="phone-order-decision-modal" [busy]="isProcessingCheckout()" (closed)="phoneOrderDecisionOpen.set(false); phoneSchedulingSelected.set(false)">
     @if (!phoneSchedulingSelected()) {
       <div class="phone-order-decision">
         <p>El pedido ya está armado. Elige cómo debe entrar al sistema.</p>
@@ -268,9 +268,8 @@
     } @else {
       <div class="phone-order-schedule">
         <button type="button" class="phone-order-schedule-back" (click)="phoneSchedulingSelected.set(false)">← Cambiar decisión</button>
-        <label><span>Fecha y hora de la preorden</span><input type="datetime-local" [value]="preorderDate() ? preorderDate()!.slice(0, 16) : ''" (input)="actualizarFechaPedidoLlamada($any($event.target).value)" /></label>
-        <p>La ficha quedará programada y seguirá las reglas normales de preórdenes.</p>
-        <button type="button" class="phone-order-save" [disabled]="isProcessingCheckout() || !preorderDate()" (click)="guardarPedidoLlamadaProgramado()">GUARDAR PREORDEN</button>
+        <app-preorder-clock [initialValue]="preorderDate()" [disabled]="isProcessingCheckout()"
+          confirmLabel="Guardar preorden" (confirmed)="guardarPedidoLlamadaProgramado($event)" />
       </div>
     }
   </app-modal>

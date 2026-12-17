@@ -632,24 +632,6 @@
 <app-modal *ngIf="allowReservationControls() && reservationEditorOpen()" [open]="true" title="Programar preorden" size="small"
   [busy]="isProcessing()" (closed)="reservationEditorOpen.set(false)" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
   <span modal-prefix class="preorder-arrival-calendar" aria-hidden="true"><app-icon name="calendar" [size]="18" /></span>
-  <div class="preorder-editor">
-    <p>Fecha y hora de llegada del cliente.</p>
-    <app-date-picker
-      label="Fecha de preorden"
-      timeLabel="Hora"
-      [includeTime]="true"
-      [clearable]="false"
-      [value]="getReservationDateValue() + (getReservationTimeValue() ? 'T' + getReservationTimeValue() : '')"
-      (valueChange)="onReservationDateChange($event || '')"
-      [disabled]="isProcessing()"
-    />
-    <div class="preorder-shortcuts" role="group" aria-label="Atajos de hora">
-      <button type="button" class="preorder-arrival-change" [disabled]="isProcessing()" (click)="addMinutesToReservationDate(15)">+15m</button>
-      <button type="button" class="preorder-arrival-change" [disabled]="isProcessing()" (click)="addMinutesToReservationDate(20)">+20m</button>
-      <button type="button" class="preorder-arrival-change" [disabled]="isProcessing()" (click)="addMinutesToReservationDate(30)">+30m</button>
-      <button type="button" class="preorder-arrival-change preorder-clear" (click)="clearReservationTime()" [disabled]="isProcessing() || !reservationTime()">Limpiar</button>
-    </div>
-    <p *ngIf="!isEditing() && hasPastReservation()" class="reservation-past-warning" role="status">La hora elegida ya pasó. Selecciona una hora futura para guardar la preorden.</p>
-  </div>
-  <button modal-actions type="button" class="preorder-editor-done" [disabled]="isProcessing()" (click)="reservationEditorOpen.set(false)">Listo</button>
+  <app-preorder-clock [initialValue]="reservationValue()" [editing]="isEditing()" [disabled]="isProcessing()"
+    (confirmed)="applyReservationTime($event)" />
 </app-modal>
