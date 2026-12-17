@@ -310,7 +310,7 @@
 
 .item-destination-compact { display: none; }
 
-@media (max-width: 700px) {
+@media (max-width: 700px), (min-width: 701px) and (max-width: 1366px) and (pointer: coarse) {
   .item-destination-btn--compact {
     --dest-fg: #194b83;
     --dest-bg: #e9f2ff;

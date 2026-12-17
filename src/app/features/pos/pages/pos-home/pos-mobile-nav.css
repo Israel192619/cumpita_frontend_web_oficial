@@ -136,6 +136,38 @@
   }
 }
 
+
+/* En tablet táctil solo cambia el tema de Caja, no su distribución. */
+@media (min-width: 701px) and (max-width: 1366px) and (pointer: coarse) {
+  :host-context([data-theme='dark']) .pos-container.pos-caja:not(.pos-servicio-movil) {
+    --pos-page: #080d1a;
+    --pos-surface: #131d30;
+    --pos-border: #304863;
+    --pos-black: #080d1a;
+    --pos-text-muted: #b0c0d9;
+    --pos-hover: #223654;
+    --pos-orange: #60a5fa;
+    --color-on-primary: #080d1a;
+    --color-disabled: #24344c;
+    --color-disabled-text: #9aabc4;
+    --pos-search-clear-accent: var(--pos-orange);
+  }
+
+  :host-context([data-theme='dark']) .pos-caja:not(.pos-servicio-movil) ::ng-deep .cart-footer > app-button .btn-primary:not(:disabled) {
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+  }
+
+  :host-context([data-theme='dark']) .pos-caja:not(.pos-servicio-movil) ::ng-deep .product-card {
+    background: var(--pos-surface);
+    border-color: var(--pos-border);
+  }
+
+  :host-context([data-theme='dark']) .pos-caja:not(.pos-servicio-movil) ::ng-deep .product-availability {
+    background: color-mix(in srgb, var(--color-primary) 13%, var(--pos-surface));
+  }
+}
+
 .pos-mobile-profile { display: none; }
 
 @media (max-width: 700px) {
