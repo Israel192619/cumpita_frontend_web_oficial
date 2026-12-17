@@ -1,0 +1,130 @@
+.pos-mobile-nav { display: none; }
+
+@media (max-width: 700px) {
+  .pos-caja .mobile-product-tools { grid-template-columns: minmax(0, 1fr); }
+  .pos-caja .cart-section:focus { outline: none; }
+  .pos-caja ::ng-deep .cart-order-details--open {
+    flex-shrink: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+
+  /* A flex sibling, not an overlay: the cart scrolls and its checkout stays visible. */
+  .pos-mobile-nav {
+    position: relative;
+    z-index: 110;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex: 0 0 auto;
+    padding: 6px max(6px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    border: 1px solid var(--color-border);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    box-shadow: 0 -5px 20px rgb(0 0 0 / .14);
+  }
+
+  .pos-mobile-nav__item {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 3px;
+    width: 100%;
+    min-height: 59px;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .pos-mobile-nav__icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: min(56px, 100%);
+    min-height: 29px;
+    border-radius: 15px;
+  }
+
+  .pos-mobile-nav__item:is([aria-current="page"], [aria-expanded="true"]) { color: var(--color-primary); }
+  .pos-mobile-nav__item:is([aria-current="page"], [aria-expanded="true"]) .pos-mobile-nav__icon {
+    background: color-mix(in srgb, var(--color-primary) 17%, var(--color-surface));
+  }
+  .pos-mobile-nav__item:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
+  .pos-mobile-nav__badge {
+    position: absolute;
+    top: -1px;
+    left: calc(50% + 8px);
+    display: grid;
+    min-width: 16px;
+    height: 16px;
+    padding-inline: 3px;
+    place-items: center;
+    border-radius: 999px;
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  .pos-mobile-nav .mobile-pos-menu {
+    top: auto;
+    bottom: calc(100% + 7px);
+    width: min(260px, calc(100vw - 22px));
+    max-height: min(65dvh, 390px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .pos-mobile-nav .mobile-pos-menu button {
+    min-height: 44px;
+    padding: .5rem .65rem;
+    border-radius: 7px;
+    color: var(--color-text);
+    font: inherit;
+    font-size: .84rem;
+    cursor: pointer;
+  }
+  .pos-mobile-nav .mobile-pos-menu button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
+  :host-context([data-theme='dark']) .pos-container.pos-caja {
+    --pos-page: #080d1a;
+    --pos-surface: #131d30;
+    --pos-border: #304863;
+    --pos-black: #080d1a;
+    --pos-text-muted: #b0c0d9;
+    --pos-hover: #223654;
+    --pos-orange: #60a5fa;
+    --color-on-primary: #080d1a;
+  }
+
+  :host-context([data-theme='dark']) .pos-caja .pos-mobile-nav__item:is([aria-current="page"], [aria-expanded="true"]) .pos-mobile-nav__icon {
+    box-shadow: 0 0 9px rgb(96 165 250 / .24);
+  }
+
+  :host-context([data-theme='dark']) .pos-caja .mobile-product-search:focus-within,
+  :host-context([data-theme='dark']) .pos-caja .mobile-modal-search:focus-within {
+    box-shadow: 0 0 0 3px var(--color-focus);
+  }
+
+  :host-context([data-theme='dark']) .pos-caja ::ng-deep .cart-footer > app-button .btn-primary:not(:disabled) {
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+  }
+
+  :host-context([data-theme='dark']) .pos-caja ::ng-deep .product-card {
+    background: var(--pos-surface);
+    border-color: var(--pos-border);
+  }
+  :host-context([data-theme='dark']) .pos-caja ::ng-deep .product-availability {
+    background: color-mix(in srgb, var(--color-primary) 13%, var(--pos-surface));
+  }
+}
