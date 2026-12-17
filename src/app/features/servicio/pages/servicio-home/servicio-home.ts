@@ -387,6 +387,21 @@ export class ServicioHome implements OnInit, OnDestroy {
     return this.todasFichas().filter(ficha => !!ficha.mesero_id && ficha.mesero_id !== usuarioId && ficha.estado !== 'entregado' && ficha.estado !== 'cancelado' && !ficha.bloqueada);
   });
 
+  readonly filtroAyuda = signal('');
+  readonly fichasAyudaFiltradas = computed(() => {
+    const normalizar = (valor: string) => valor.normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
+      .replace(/#\s*/g, '').replace(/\s*[-–]\s*/g, '-').trim();
+    const consulta = normalizar(this.filtroAyuda());
+    const fichas = this.fichasParaAyudar();
+    if (!consulta) return fichas;
+
+    return fichas.filter(ficha => {
+      const campos = [this.numeroVisualFicha(ficha), this.etiquetaUbicacion(ficha), ficha.cliente, ficha.mesero];
+      return campos.some(campo => normalizar(campo ?? '').includes(consulta));
+    });
+  });
+
   seleccionarPestanaServicio(vista: PestanaServicioMovil): void {
     if (vista === 'pos') {
       this.tomarPedidoLlamada();
@@ -3035,6 +3050,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.colasEstaciones.set([]);
     this.estacionColaSeleccionada.set(null);
     this.viendoAyuda.set(false);
+    this.filtroAyuda.set('');
     this.notificacionesAbiertas.set(false);
     this.ayudasPendientes.set([]);
     this.logros.set(null);
