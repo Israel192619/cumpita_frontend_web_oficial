@@ -2994,7 +2994,7 @@ export class PosHome implements OnInit, OnDestroy {
 
   @HostListener('document:pointerdown', ['$event'])
   closeMobileActionsOutside(event: PointerEvent): void {
-    if (this.isMobileActionsOpen() && event.target instanceof Element && !event.target.closest('.mobile-pos-menu, .pos-action-fan, .mobile-pos-more')) {
+    if (this.isMobileActionsOpen() && event.target instanceof Element && !event.target.closest('.mobile-pos-menu, .pos-action-fan, .mobile-pos-more, .pos-action-backdrop')) {
       this.isMobileActionsOpen.set(false);
     }
   }

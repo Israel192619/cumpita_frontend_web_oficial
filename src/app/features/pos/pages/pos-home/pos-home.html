@@ -252,10 +252,12 @@
         </button>
       </div>
       @if (isMobileActionsOpen()) {
-        <div class="pos-action-fan" id="pos-mobile-actions" role="group" aria-label="Acciones de Caja">
-          <svg class="pos-action-fan__rays" viewBox="0 0 344 280" preserveAspectRatio="none" aria-hidden="true">
-            <path class="pos-action-fan__arc" d="M48 211C72 140 168 49 293 40" />
-            <path d="M286 280 48 211M286 280 76 139M286 280 134 81M286 280 213 46M286 280 293 34" />
+        <div class="pos-action-backdrop" aria-hidden="true" (click)="closeMobileActionsOnEscape()"></div>
+        <div class="pos-action-fan" id="pos-mobile-actions" role="group" aria-label="Acciones de Caja"
+          (click)="$event.target === $event.currentTarget && closeMobileActionsOnEscape()">
+          <svg class="pos-action-fan__rays" viewBox="0 0 344 300" preserveAspectRatio="none" aria-hidden="true">
+            <path class="pos-action-fan__arc" d="M48 228C73 155 181 50 293 34" />
+            <path d="M286 300 48 228M286 300 76 147M286 300 134 85M286 300 213 49M286 300 293 34" />
           </svg>
           <button class="pos-action-node pos-action-node--pending" type="button" (click)="runMobileAction('pending')">
             <span class="pos-action-node__icon"><app-icon name="clock" [size]="20" aria-hidden="true" />
