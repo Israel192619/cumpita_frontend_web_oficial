@@ -3055,7 +3055,7 @@ export class PosHome implements OnInit, OnDestroy {
     this.isMobileActionsOpen.set(false);
     const caja = this.cajaActual();
     if (caja && !caja.puede_cerrar) {
-      this.toastr.info(`Usas la caja compartida de ${caja.user?.name ?? 'otro cajero'}.`);
+      this.abrirModalCaja('salir');
       return;
     }
     this.abrirModalCaja(caja ? 'cerrar' : 'abrir');

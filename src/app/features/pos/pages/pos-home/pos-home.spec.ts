@@ -108,6 +108,21 @@ describe('Navegación móvil de Caja', () => {
     expect(component.isMobileActionsOpen()).toBe(true);
   });
 
+  it('abre la confirmación de salida al elegir la caja compartida en móvil', () => {
+    const component = crearComponente();
+    component.cajaActual.set({
+      id: 17, user_id: 3, monto_apertura: 100, fecha_apertura: '2026-12-17T09:00:00-04:00',
+      estado: 'abierta', es_compartida: true, puede_cerrar: false,
+    });
+    component.toggleMobileActions();
+
+    component.runMobileAction('caja');
+
+    expect(component.isMobileActionsOpen()).toBe(false);
+    expect(component.isCajaModalOpen()).toBe(true);
+    expect(component.cajaModalMode()).toBe('salir');
+  });
+
   it('abre Yo solo para Caja y vuelve al carrito sin descartar productos', () => {
     const component = crearComponente();
     component.carrito.set([{ cantidad: 2 }] as any);

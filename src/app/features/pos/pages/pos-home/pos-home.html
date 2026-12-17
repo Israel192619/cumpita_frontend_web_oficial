@@ -335,7 +335,7 @@
           <button class="pos-action-node pos-action-node--caja" type="button" (click)="runMobileAction('caja')">
             <span class="pos-action-node__icon"><app-icon name="wallet" [size]="20" aria-hidden="true" />
             </span>
-            <span class="pos-action-node__label">{{ !cajaActual() ? 'Abrir caja' : cajaActual()?.puede_cerrar ? 'Cerrar caja' : 'Caja compartida' }}</span>
+            <span class="pos-action-node__label">{{ !cajaActual() ? 'Abrir caja' : cajaActual()?.puede_cerrar ? 'Cerrar caja' : 'Dejar caja compartida' }}</span>
           </button>
           @if (cajaActual()?.puede_cerrar) {
             <button class="pos-action-node pos-action-node--expense" type="button" (click)="runMobileAction('expense')">
