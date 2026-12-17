@@ -312,10 +312,10 @@
     --dest-fg: #194b83;
     --dest-bg: #e9f2ff;
     --dest-border: #82a9d4;
-    min-height: 44px;
-    padding: 0 .5rem;
+    min-height: 36px;
+    padding: 0 .375rem;
     border: 1px solid var(--dest-border);
-    border-radius: 9px;
+    border-radius: 7px;
     background: var(--dest-bg);
     color: var(--dest-fg);
   }
@@ -351,19 +351,19 @@
   .item-destination-btn--compact .item-destination-compact {
     display: inline-flex;
     align-items: center;
-    gap: .35rem;
+    gap: .25rem;
     font-size: .75rem;
   }
-  .item-destination-compact svg { display: block; width: 17px; height: 17px; flex: none; }
+  .item-destination-compact svg { display: block; width: 15px; height: 15px; flex: none; }
   .item-destination-cycle {
     display: inline-flex;
     align-items: center;
     gap: .18rem;
     border-inline-start: 1px solid var(--dest-border);
-    padding-inline-start: .35rem;
+    padding-inline-start: .25rem;
     font-weight: 750;
   }
-  .item-destination-cycle svg { width: 15px; height: 15px; }
+  .item-destination-cycle svg { width: 13px; height: 13px; }
   .item-modifier-controls:has(.item-destination-btn--compact) { flex-wrap: wrap; }
 }
 
