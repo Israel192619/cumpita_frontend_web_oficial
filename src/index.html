@@ -24,9 +24,76 @@
         document.querySelector('#theme-color').content = theme === 'dark' ? '#111111' : '#f7f3ee';
       })();
     </script>
+    <link rel="preload" href="images/logoSvgWhite2.svg" as="image" fetchpriority="high">
     <style>
       html[data-theme='light'], html[data-theme='light'] body { background: #f7f3ee; }
       html[data-theme='dark'], html[data-theme='dark'] body { background: #111111; }
+      #tonito-startup {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: grid;
+        place-items: center;
+        overflow: auto;
+        padding: 24px;
+        background: radial-gradient(ellipse at 50% 36%, #c34512 0%, #a7330a 58%, #812907 100%);
+        color: #fff;
+        text-align: center;
+        font: 500 15px/1.5 system-ui, sans-serif;
+      }
+      .startup-content {
+        display: grid;
+        justify-items: center;
+        width: min(100%, 300px);
+        gap: 16px;
+        animation: startup-enter 380ms cubic-bezier(.2, .7, .3, 1) both;
+      }
+      .startup-logo {
+        display: block;
+        width: min(220px, 62vw);
+        height: auto;
+        filter: drop-shadow(0 4px 12px rgb(85 21 0 / .26));
+      }
+      .startup-progress {
+        width: 76px;
+        height: 3px;
+        overflow: hidden;
+        border-radius: 8px;
+        background: rgb(255 255 255 / .28);
+      }
+      .startup-progress::after {
+        display: block;
+        width: 44%;
+        height: 100%;
+        border-radius: inherit;
+        background: #fff;
+        content: '';
+        animation: startup-progress 1250ms ease-in-out infinite;
+      }
+      #startup-message { margin: 0; }
+      #startup-retry {
+        padding: 0 16px;
+        min-height: 44px;
+        border: 1px solid #fff;
+        border-radius: 9px;
+        background: #fff;
+        color: #812907;
+        font: inherit;
+        cursor: pointer;
+      }
+      #startup-retry:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+      @keyframes startup-enter {
+        from { opacity: 0; transform: translateY(9px) scale(.97); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      @keyframes startup-progress {
+        from { transform: translateX(-102%); }
+        to { transform: translateX(231%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .startup-content, .startup-progress::after { animation: none; }
+        .startup-progress::after { transform: translateX(63%); }
+      }
     </style>
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -35,9 +102,29 @@
 </head>
   <body>
     <script>document.body.dataset.pcTheme = document.documentElement.dataset.theme;</script>
-    <app-root><div style="max-width:420px;margin:18vh auto;padding:24px;font:16px/1.5 system-ui;color:#168b82;text-align:center">
-<strong>Toñito</strong><p id="startup-message">Cargando el sistema…</p><button id="startup-retry" hidden onclick="location.reload()" style="border:0;border-radius:10px;padding:12px 20px;background:#087f78;color:white;cursor:pointer">Volver a intentar</button></div></app-root>
-<script>setTimeout(function(){var m=document.getElementById('startup-message');if(m){m.textContent='No se pudo iniciar el sistema. Comprueba la conexión y vuelve a intentar.';document.getElementById('startup-retry').hidden=false;}},12000);</script>
-    <noscript>Activa JavaScript para utilizar Restaurante Toñito.</noscript>
-</body>
+    <div id="tonito-startup">
+      <div class="startup-content">
+        <img class="startup-logo" src="images/logoSvgWhite2.svg" width="538" height="230" alt="">
+        <span class="startup-progress" aria-hidden="true"></span>
+        <p id="startup-message" role="status">Iniciando Toñito…</p>
+        <button id="startup-retry" type="button" hidden>Volver a intentar</button>
+      </div>
+    </div>
+    <app-root></app-root>
+    <script>
+      (() => {
+        const startup = document.getElementById('tonito-startup');
+        const retry = document.getElementById('startup-retry');
+        retry.addEventListener('click', () => location.reload());
+        setTimeout(() => {
+          if (!startup.isConnected || startup.inert) return;
+          startup.querySelector('.startup-progress').hidden = true;
+          document.getElementById('startup-message').textContent =
+            'No se pudo iniciar Toñito. Comprueba la conexión y vuelve a intentar.';
+          retry.hidden = false;
+        }, 12000);
+      })();
+    </script>
+    <noscript><style>#tonito-startup { display: none; }</style>Activa JavaScript para utilizar Restaurante Toñito.</noscript>
+  </body>
 </html>
