@@ -11,6 +11,7 @@
           "/index.csr.html",
           "/index.html",
           "/manifest.webmanifest",
+          "/images/logoSvgWhite2.svg",
           "/*.css",
           "/*.js"
         ]

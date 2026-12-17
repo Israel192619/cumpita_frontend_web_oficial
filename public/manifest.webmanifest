@@ -4,8 +4,8 @@
   "id": "/",
   "description": "Sistema de pedidos, cocina, parrilla, caja y servicio de Restaurante Toñito.",
   "theme_color": "#FF4500",
-  "background_color": "#FF4500",
-  "display": "standalone",
+  "background_color": "#a7330a",
+  "display": "fullscreen",
   "scope": "./",
   "start_url": "./",
   "icons": [
