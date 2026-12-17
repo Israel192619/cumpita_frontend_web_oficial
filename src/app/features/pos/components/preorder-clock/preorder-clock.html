@@ -12,12 +12,17 @@
 
   <div class="clock-time" role="group" aria-label="Hora de llegada">
     @if (typingTime()) {
-      <input aria-label="Hora" type="text" inputmode="numeric" maxlength="2" [value]="pad(displayHour())"
-        (focus)="selecting.set('hour')" (change)="pickHour(+$any($event.target).value); $any($event.target).value = pad(displayHour())" />
+      <input #manualHour aria-label="Hora" type="text" inputmode="numeric" enterkeyhint="next" maxlength="2"
+        [value]="typedHour()" [attr.aria-invalid]="!validTypedHour()"
+        (focus)="selecting.set('hour'); manualHour.select()" (click)="manualHour.select()"
+        (input)="typeTime('hour', manualHour)" (blur)="padTimeField('hour')"
+        (keydown.enter)="$event.preventDefault(); manualMinute.focus()" />
       <span aria-hidden="true">:</span>
-      <input aria-label="Minutos" type="text" inputmode="numeric" maxlength="2" [value]="pad(minute())"
-        (focus)="selecting.set('minute')" (keydown)="adjustMinute($event)"
-        (change)="pickMinute($any($event.target).value === '' ? -1 : +$any($event.target).value); $any($event.target).value = pad(minute())" />
+      <input #manualMinute aria-label="Minutos" type="text" inputmode="numeric" enterkeyhint="done" maxlength="2"
+        [value]="typedMinute()" [attr.aria-invalid]="!validTypedMinute()"
+        (focus)="selecting.set('minute'); manualMinute.select()" (click)="manualMinute.select()"
+        (input)="typeTime('minute', manualMinute)" (blur)="padTimeField('minute')"
+        (keydown)="adjustMinute($event)" (keydown.enter)="$event.preventDefault(); manualMinute.blur()" />
     } @else {
       <button type="button" class="clock-digit" aria-label="Seleccionar horas" [attr.aria-pressed]="selecting() === 'hour'"
         (click)="selecting.set('hour')">{{ pad(displayHour()) }}</button>
@@ -29,10 +34,13 @@
       <button type="button" [attr.aria-pressed]="!pm()" (click)="pickPeriod(false)">a. m.</button>
       <button type="button" [attr.aria-pressed]="pm()" (click)="pickPeriod(true)">p. m.</button>
     </div>
-    <button type="button" class="clock-type" aria-label="Escribir hora" title="Escribir hora" [attr.aria-pressed]="typingTime()"
-      (click)="typingTime.update(value => !value)"><app-icon name="edit" [size]="17" aria-hidden="true" /></button>
+    <button type="button" class="clock-type" [attr.aria-label]="typingTime() ? 'Volver al reloj' : 'Escribir hora'" [title]="typingTime() ? 'Volver al reloj' : 'Escribir hora'"
+      (click)="toggleTyping()"><app-icon [name]="typingTime() ? 'clock' : 'edit'" [size]="17" aria-hidden="true" /></button>
   </div>
 
+  @if (typingTime()) {
+    <p class="clock-manual-hint">Escribe la hora y los minutos, y elige a. m. o p. m.</p>
+  } @else {
   <div class="clock-face" role="group" [attr.aria-label]="selecting() === 'hour' ? 'Seleccionar hora' : 'Seleccionar minutos'"
     (pointerdown)="startDial($event)" (pointermove)="moveDial($event)" (pointerup)="finishDial($event)"
     (pointercancel)="cancelDial($event)" (lostpointercapture)="cancelDial($event)">
@@ -44,6 +52,8 @@
         (click)="$event.detail === 0 && pickDial($index)">{{ dialLabel($index) }}</button>
     }
   </div>
+
+  }
 
   @if (date() === today()) {
     <div class="shortcuts" role="group" aria-label="Atajos de hora">
