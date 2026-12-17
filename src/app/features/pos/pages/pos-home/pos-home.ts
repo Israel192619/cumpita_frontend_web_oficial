@@ -75,6 +75,7 @@ export function posErrorMessage(error: any, fallback: string): string {
   styleUrls: ['./pos-home.css', './pos-home-modals.css', './pos-home-refined.css', './pos-mobile-nav.css', './pos-mobile-actions.css'],
 })
 export class PosHome implements OnInit, OnDestroy {
+  private static pantallaCompletaGestionada = false;
   searchFocusTarget = signal<'product' | 'client'>('product');
   @ViewChild(CartPanelComponent) private cartPanel?: CartPanelComponent;
   @ViewChild('mobileProfile') private mobileProfile?: ElementRef<HTMLElement>;
@@ -3014,6 +3015,22 @@ export class PosHome implements OnInit, OnDestroy {
     }
   }
 
+  @HostListener('click', ['$event'])
+  activarPantallaCompletaAlPrimerToque(evento: MouseEvent): void {
+    if (PosHome.pantallaCompletaGestionada || !evento.isTrusted || !document.fullscreenEnabled) return;
+    const limiteMovil = this.usuarioServicioPos() ? 767 :
+      this.operationMode === 'pos' && this.isCajero() ? 700 : 0;
+    if (!limiteMovil || !matchMedia(`(max-width: ${limiteMovil}px) and (pointer: coarse)`).matches) return;
+    if (!(evento.target instanceof Element)
+      || evento.target.closest('input, textarea, select, [contenteditable], [role="dialog"], [role="alertdialog"]')) return;
+
+    PosHome.pantallaCompletaGestionada = true;
+    if (!document.fullscreenElement) {
+      // El navegador exige que la solicitud ocurra durante un toque real.
+      void document.documentElement.requestFullscreen().catch(() => undefined);
+    }
+  }
+
   @HostListener('document:fullscreenchange')
   actualizarPantallaCompletaMovil(): void {
     this.mobileFullscreen.set(!!document.fullscreenElement);
@@ -3054,6 +3071,7 @@ export class PosHome implements OnInit, OnDestroy {
   }
 
   async toggleMobileFullscreen(): Promise<void> {
+    PosHome.pantallaCompletaGestionada = true;
     this.isMobileActionsOpen.set(false);
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
