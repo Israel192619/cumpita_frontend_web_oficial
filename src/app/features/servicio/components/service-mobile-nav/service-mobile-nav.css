@@ -120,6 +120,33 @@
 
   .service-mobile-nav-panel[hidden] { display: none; }
 
+  .service-mobile-nav-panel ::ng-deep .service-fan-utilities {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    gap: 5px;
+  }
+
+  .service-mobile-nav-panel ::ng-deep .service-fan-utilities > button {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 2px;
+    min-width: 52px;
+    min-height: 44px;
+    padding: 2px 4px;
+    border: 1px solid color-mix(in srgb, var(--service-mobile-active) 50%, var(--color-border));
+    border-radius: 12px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: .68rem;
+    font-weight: 700;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
   .service-fan-lines {
     position: absolute;
     inset: 0;
@@ -197,7 +224,8 @@
   .service-mobile-nav-panel ::ng-deep .service-fan-action:disabled { cursor: default; opacity: .52; }
 
   .service-mobile-nav-item:focus-visible,
-  .service-mobile-nav-panel ::ng-deep .service-fan-action:focus-visible {
+  .service-mobile-nav-panel ::ng-deep .service-fan-action:focus-visible,
+  .service-mobile-nav-panel ::ng-deep .service-fan-utilities > button:focus-visible {
     outline: 2px solid var(--service-mobile-active);
     outline-offset: -2px;
   }
@@ -220,6 +248,12 @@
   }
 
   .service-fan-lines { display: none; }
+
+  .service-mobile-nav-panel ::ng-deep .service-fan-utilities {
+    position: static;
+    grid-column: 1 / -1;
+    justify-content: end;
+  }
 
   .service-mobile-nav-panel ::ng-deep .service-fan-action {
     position: static;
