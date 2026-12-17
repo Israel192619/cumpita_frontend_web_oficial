@@ -307,3 +307,65 @@
   :host-context([data-pos-teclado='carrito']) .cart-panel { overflow-y: auto; }
   :host-context([data-pos-teclado='carrito']) .cart-items-container { flex: 0 0 auto; overflow: visible; }
 }
+
+.item-destination-compact { display: none; }
+
+@media (max-width: 700px) {
+  .item-destination-btn--compact {
+    --dest-fg: #194b83;
+    --dest-bg: #e9f2ff;
+    --dest-border: #82a9d4;
+    min-height: 44px;
+    padding: 0 .5rem;
+    border: 1px solid var(--dest-border);
+    border-radius: 9px;
+    background: var(--dest-bg);
+    color: var(--dest-fg);
+  }
+  .item-destination-btn--compact[data-destino='llevar'] {
+    --dest-fg: #155d53;
+    --dest-bg: #e3f6f1;
+    --dest-border: #73b3a6;
+  }
+  .item-destination-btn--compact[data-destino='delivery'] {
+    --dest-fg: #553589;
+    --dest-bg: #f0eafd;
+    --dest-border: #ad9aca;
+  }
+  :host-context([data-theme='dark']) .item-destination-btn--compact {
+    --dest-fg: #a2caff;
+    --dest-bg: #172943;
+    --dest-border: #3f6187;
+  }
+  :host-context([data-theme='dark']) .item-destination-btn--compact[data-destino='llevar'] {
+    --dest-fg: #8ee6d8;
+    --dest-bg: #122f34;
+    --dest-border: #33686b;
+  }
+  :host-context([data-theme='dark']) .item-destination-btn--compact[data-destino='delivery'] {
+    --dest-fg: #dac4ff;
+    --dest-bg: #2a2346;
+    --dest-border: #5c4d82;
+  }
+  .item-destination-btn--compact:focus-visible { outline: 2px solid var(--dest-fg); outline-offset: 2px; }
+  .item-destination-btn--compact:active:not(:disabled) { filter: brightness(.9); }
+  .item-destination-btn--compact:disabled { opacity: .58; cursor: default; }
+  .item-destination-btn--compact .item-destination-legacy { display: none; }
+  .item-destination-btn--compact .item-destination-compact {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    font-size: .75rem;
+  }
+  .item-destination-compact svg { display: block; width: 17px; height: 17px; flex: none; }
+  .item-destination-cycle {
+    display: inline-flex;
+    align-items: center;
+    gap: .18rem;
+    border-inline-start: 1px solid var(--dest-border);
+    padding-inline-start: .35rem;
+    font-weight: 750;
+  }
+  .item-destination-cycle svg { width: 15px; height: 15px; }
+  .item-modifier-controls:has(.item-destination-btn--compact) { flex-wrap: wrap; }
+}

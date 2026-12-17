@@ -25,12 +25,12 @@ function crearComponente() {
         } },
         { provide: CategoriaService, useValue: {} },
         { provide: ProductoService, useValue: {} },
-        { provide: ToastrService, useValue: { error: () => undefined, info: () => undefined } },
+        { provide: ToastrService, useValue: { error: () => undefined, info: () => undefined, warning: vi.fn() } },
         { provide: ActivatedRoute, useValue: { snapshot: { data: {}, queryParamMap: convertToParamMap({}) } } },
         { provide: Router, useValue: {} },
-        { provide: ConfirmDialogService, useValue: {} },
+        { provide: ConfirmDialogService, useValue: { confirm: vi.fn(() => of(false)) } },
         { provide: ReverbService, useValue: {} },
-        { provide: AuthService, useValue: {} },
+        { provide: AuthService, useValue: { logout: vi.fn(() => of(null)) } },
         { provide: ThemeService, useValue: {} },
       ],
   }).overrideComponent(PosHome, { set: { template: '', imports: [], styles: [], styleUrls: [] } });
@@ -106,6 +106,57 @@ describe('Navegación móvil de Caja', () => {
     expect(gasto).not.toHaveBeenCalled();
     expect(movimiento).not.toHaveBeenCalled();
     expect(component.isMobileActionsOpen()).toBe(true);
+  });
+
+  it('abre Yo solo para Caja y vuelve al carrito sin descartar productos', () => {
+    const component = crearComponente();
+    component.carrito.set([{ cantidad: 2 }] as any);
+    component.openMobileProfile();
+    expect(component.mobileProfileOpen()).toBe(false);
+    component.isCajero.set(true);
+    component.isMobileActionsOpen.set(true);
+    component.openMobileProfile();
+    expect(component.mobileProfileOpen()).toBe(true);
+    expect(component.isMobileActionsOpen()).toBe(false);
+    component.focusMobileCart();
+    expect(component.mobileProfileOpen()).toBe(false);
+    expect(component.mobileCartCount()).toBe(2);
+  });
+
+  it('pide confirmación en Yo y no cierra sesión al cancelar', () => {
+    const component = crearComponente();
+    component.isCajero.set(true);
+    const confirm = vi.mocked(TestBed.inject(ConfirmDialogService).confirm);
+    const auth = TestBed.inject(AuthService);
+    component.onBackRequested(true);
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+      confirmText: 'Cerrar sesión', message: expect.stringContaining('no cierra el turno'),
+    }));
+    expect(auth.logout).not.toHaveBeenCalled();
+    confirm.mockReturnValueOnce(of(true));
+    component.onBackRequested(true);
+    expect(auth.logout).toHaveBeenCalledOnce();
+  });
+
+  it('protege ventas sin sincronizar aun si aparecen durante la confirmación', () => {
+    const component = crearComponente();
+    component.isCajero.set(true);
+    const pending = vi.spyOn(component, 'offlinePendingCount').mockReturnValue(1);
+    const sync = vi.spyOn(component, 'retryOfflineSales').mockImplementation(() => {});
+    const confirm = vi.mocked(TestBed.inject(ConfirmDialogService).confirm);
+    const auth = TestBed.inject(AuthService);
+    component.onBackRequested(true);
+    expect(sync).toHaveBeenCalledOnce();
+    expect(confirm).not.toHaveBeenCalled();
+    pending.mockReturnValue(0);
+    const decision = new Subject<boolean>();
+    confirm.mockReturnValueOnce(decision);
+    component.onBackRequested(true);
+    pending.mockReturnValue(1);
+    decision.next(true);
+    decision.complete();
+    expect(sync).toHaveBeenCalledTimes(2);
+    expect(auth.logout).not.toHaveBeenCalled();
   });
 });
 

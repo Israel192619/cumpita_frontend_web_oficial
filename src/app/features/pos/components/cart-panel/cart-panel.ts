@@ -558,7 +558,7 @@ export class CartPanelComponent {
     const lineas = this.lineasDelGrupo(item);
     const origen = lineas.find(linea => !linea.orden_detalle_id) ?? lineas[0];
     if (!origen) return;
-    const destinoActual = item.destino_entrega ?? (this.orderType() === 'dine-in' ? 'mesa' : this.orderType() === 'delivery' ? 'delivery' : 'llevar');
+    const destinoActual = this.itemDestination(item);
     const destinoSiguiente = destinoActual === 'mesa' ? 'llevar' : destinoActual === 'llevar' ? 'delivery' : 'mesa';
     this.itemDestinationChanged.emit({
       itemId: origen.id,
@@ -567,8 +567,16 @@ export class CartPanelComponent {
     });
   }
 
+  itemDestination(item: CartItem): NonNullable<CartItem['destino_entrega']> {
+    return item.destino_entrega ?? (this.orderType() === 'dine-in' ? 'mesa' : this.orderType() === 'delivery' ? 'delivery' : 'llevar');
+  }
+
+  itemDestinationName(item: CartItem): string {
+    return { mesa: 'Mesa', llevar: 'Para llevar', delivery: 'Delivery' }[this.itemDestination(item)];
+  }
+
   itemDestinationStateLabel(item: CartItem): string {
-    const destino = item.destino_entrega ?? (this.orderType() === 'dine-in' ? 'mesa' : this.orderType() === 'delivery' ? 'delivery' : 'llevar');
+    const destino = this.itemDestination(item);
     if (destino === 'delivery') return '\u{1F69A} DELIVERY';
     if (destino === 'llevar') return '\u{1F6CD} PARA LLEVAR';
     if (destino === 'mesa') return '🍽 MESA';
@@ -579,7 +587,7 @@ export class CartPanelComponent {
 
   itemDestinationActionLabel(item: CartItem): string {
     const varias = item.cantidad > 1;
-    const destino = item.destino_entrega ?? (this.orderType() === 'dine-in' ? 'mesa' : this.orderType() === 'delivery' ? 'delivery' : 'llevar');
+    const destino = this.itemDestination(item);
     if (destino === 'mesa') return `→ Llevar${varias ? ' 1' : ''}`;
     if (destino === 'llevar') return `→ Delivery${varias ? ' 1' : ''}`;
     if (destino === 'delivery') return `→ Mesa${varias ? ' 1' : ''}`;
@@ -590,7 +598,7 @@ export class CartPanelComponent {
   }
 
   itemDestinationActionTitle(item: CartItem): string {
-    const destino = item.destino_entrega ?? (this.orderType() === 'dine-in' ? 'mesa' : this.orderType() === 'delivery' ? 'delivery' : 'llevar');
+    const destino = this.itemDestination(item);
     if (destino === 'mesa') return 'Mover una unidad de este producto a Para llevar';
     if (destino === 'llevar') return 'Mover una unidad de este producto a Delivery';
     if (destino === 'delivery') return 'Mover una unidad de este producto a Mesa';

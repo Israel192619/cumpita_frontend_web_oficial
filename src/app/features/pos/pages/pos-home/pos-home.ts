@@ -10,7 +10,7 @@ import { MesasModalComponent } from '../../components/mesas-modal/mesas-modal';
 import { availableProductUnits } from '../../components/product-grid/product-availability';
 import { Component, signal, computed, effect, OnInit, OnDestroy, ViewChild, HostListener, inject, afterNextRender, Injector, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, Observable, shareReplay, Subscription } from 'rxjs';
 import { AtomicSalePayload, CancelacionInfo, CartItem, CartItemModificador, DeliveryChangeState, InitialOrderPayment, OfflineSalesService, Order, PagoOrden, PaymentMethodOption, PosService, ClienteSearch, Mesa, Caja, CajaResumen, CajaUsuario, normalizeOrderComment } from '../../services';
 import { Categoria } from '../../../../core/models/categoria';
@@ -59,6 +59,7 @@ export function posErrorMessage(error: any, fallback: string): string {
   imports: [PreorderArrivalRibbon, ServiceMobileNav, ServiceOrderDraftBanner,
     PosSearchFocus, PosMobileKeyboard,
     CommonModule,
+    RouterLink,
     CategoryBarComponent,
     ProductGridComponent,
     CartPanelComponent,
@@ -76,6 +77,7 @@ export function posErrorMessage(error: any, fallback: string): string {
 export class PosHome implements OnInit, OnDestroy {
   searchFocusTarget = signal<'product' | 'client'>('product');
   @ViewChild(CartPanelComponent) private cartPanel?: CartPanelComponent;
+  @ViewChild('mobileProfile') private mobileProfile?: ElementRef<HTMLElement>;
   @ViewChild('mobileCart') private mobileCart?: ElementRef<HTMLElement>;
   @ViewChild('mobileProductsNav') private mobileProductsNav?: ElementRef<HTMLButtonElement>;
   @ViewChild('mobileActionsNav') private mobileActionsNav?: ElementRef<HTMLButtonElement>;
@@ -108,7 +110,7 @@ export class PosHome implements OnInit, OnDestroy {
 
   @HostListener('window:keydown', ['$event'])
   onCheckoutShortcut(event: KeyboardEvent): void {
-    if (event.key !== 'F9' || event.repeat || this.operationMode !== 'pos') return;
+    if (event.key !== 'F9' || event.repeat || this.operationMode !== 'pos' || this.mobileProfileOpen()) return;
     if (this.isCheckoutModalOpen() || this.isProcessingCheckout()) return;
     if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
     if (!this.carrito().length || this.cartPanel?.getPrimaryActionType() !== 'checkout') return;
@@ -318,6 +320,9 @@ export class PosHome implements OnInit, OnDestroy {
   paymentCorrectionReason = signal('');
   isCorrectingPayment = signal(false);
   isProductSelectorOpen = signal<boolean>(false);
+  readonly mobileProfileOpen = signal(false);
+  readonly mobileAvatarFailed = signal<string | null>(null);
+  readonly cajaUsuario = computed(() => this.auth.usuarioActual());
   isMobileActionsOpen = signal<boolean>(false);
   readonly mobileFullscreen = signal(!!document.fullscreenElement);
   readonly mobileNavBlocked = computed(() =>
@@ -853,20 +858,26 @@ export class PosHome implements OnInit, OnDestroy {
     return formatCurrency(monto);
   }
 
-  onBackRequested(): void {
-    if (this.offlinePendingCount() > 0) {
-      this.toastr.warning('Hay ventas guardadas pendientes. Sincronízalas antes de cerrar sesión.');
-      this.retryOfflineSales();
-      return;
-    }
-    const leaveDecision = this.confirmLeave();
+  onBackRequested(confirmarCierreMovil = false): void {
+    if (this.leaveConfirmation$ || (confirmarCierreMovil && this.mobileNavBlocked())) return;
+    if (this.ventasPendientesAlSalir()) return;
+    const leaveDecision = this.confirmLeave(confirmarCierreMovil);
     if (typeof leaveDecision === 'boolean') {
       if (leaveDecision) this.leavePos();
       return;
     }
     leaveDecision.subscribe(confirmed => {
-      if (confirmed) this.leavePos();
+      if (confirmed && !this.ventasPendientesAlSalir()) this.leavePos();
     });
+  }
+
+  private ventasPendientesAlSalir(): boolean {
+    if (this.offlinePendingCount() > 0) {
+      this.toastr.warning('Hay ventas guardadas pendientes. Sincronízalas antes de cerrar sesión.');
+      this.retryOfflineSales();
+      return true;
+    }
+    return false;
   }
 
   private cargarInvitacionCaja(): void {
@@ -893,6 +904,7 @@ export class PosHome implements OnInit, OnDestroy {
 
   private leavePos(): void {
     if (this.isCajero()) {
+      this.leaveAlreadyConfirmed = true;
       this.liberarReservas();
       this.auth.logout().subscribe({ error: () => undefined });
       return;
@@ -927,7 +939,7 @@ export class PosHome implements OnInit, OnDestroy {
     };
   }
 
-  confirmLeave() {
+  confirmLeave(cerrarSesion = false) {
     if (this.leaveAlreadyConfirmed) return true;
     if (this.isServiceEditMode || (this.isPhoneOrderMode && this.usuarioServicioPos())) {
       if (this.navegacionPosServicioBloqueada()) return false;
@@ -936,14 +948,15 @@ export class PosHome implements OnInit, OnDestroy {
         return true;
       }
       if (!this.isEditingOrder() || !this.hasOrderEditsForUpdate()) return true;
-    } else if (!this.hasUnsavedChanges()) return true;
+    } else if (!cerrarSesion && !this.hasUnsavedChanges()) return true;
 
     if (this.leaveConfirmation$) return this.leaveConfirmation$;
     this.leaveConfirmation$ = this.confirmDialog.confirm({
-      title: this.isServiceEditMode ? '¿Descartar cambios en la ficha?' : '¿Abandonar pedido?',
+      title: cerrarSesion ? '¿Cerrar sesión?' : this.isServiceEditMode ? '¿Descartar cambios en la ficha?' : '¿Abandonar pedido?',
       message: this.isServiceEditMode ? 'Se descartan los cambios de esta edición.'
+        : cerrarSesion && !this.hasUnsavedChanges() ? 'Saldrás de tu cuenta. Esto no cierra el turno de Caja.'
         : 'Tienes un pedido en proceso. Si sales ahora, se perderán todos los productos y cambios sin guardar.',
-      confirmText: this.isServiceEditMode ? 'Descartar cambios' : 'Abandonar pedido',
+      confirmText: cerrarSesion ? 'Cerrar sesión' : this.isServiceEditMode ? 'Descartar cambios' : 'Abandonar pedido',
       cancelText: this.isServiceEditMode ? 'Seguir editando' : undefined,
       confirmColor: 'danger',
     }).pipe(
@@ -2948,6 +2961,7 @@ export class PosHome implements OnInit, OnDestroy {
   openProductSelector(): void {
     if (this.isProcessingCheckout() || this.isCheckoutModalOpen()) return;
     this.isMobileActionsOpen.set(false);
+    this.mobileProfileOpen.set(false);
     this.isProductSelectorOpen.set(true);
     if (this.operationMode !== 'pos') return;
     afterNextRender(() => {
@@ -2959,13 +2973,26 @@ export class PosHome implements OnInit, OnDestroy {
     }, { injector: this.renderInjector });
   }
 
+  openMobileProfile(): void {
+    if (!this.isCajero() || this.operationMode !== 'pos' || this.mobileNavBlocked() || this.mobileProfileOpen()) return;
+    this.isMobileActionsOpen.set(false);
+    this.mobileProfileOpen.set(true);
+    afterNextRender(() => this.mobileProfile?.nativeElement.focus({ preventScroll: true }), { injector: this.renderInjector });
+  }
+
   focusMobileCart(): void {
     this.isMobileActionsOpen.set(false);
-    this.mobileCart?.nativeElement.focus({ preventScroll: true });
+    if (this.mobileProfileOpen()) {
+      this.mobileProfileOpen.set(false);
+      afterNextRender(() => this.mobileCart?.nativeElement.focus({ preventScroll: true }), { injector: this.renderInjector });
+    } else {
+      this.mobileCart?.nativeElement.focus({ preventScroll: true });
+    }
   }
 
   toggleMobileActions(): void {
     if (this.operationMode === 'pos' && this.mobileNavBlocked()) return;
+    this.mobileProfileOpen.set(false);
     this.isMobileActionsOpen.update(open => !open);
   }
 
@@ -3290,7 +3317,10 @@ export class PosHome implements OnInit, OnDestroy {
   readonly arrivalRibbonMobile=signal(window.innerWidth<=700);
   @HostListener('window:resize') updateArrivalRibbonViewport():void {
     this.arrivalRibbonMobile.set(window.innerWidth <= 700);
-    if (window.innerWidth > 700) this.isMobileActionsOpen.set(false);
+    if (window.innerWidth > 700) {
+      this.isMobileActionsOpen.set(false);
+      this.mobileProfileOpen.set(false);
+    }
   }
   refreshPreorderArrivals(): void {this.refreshOrderLists();}
   preorderArrivalProcessingId = signal<number | null>(null);
