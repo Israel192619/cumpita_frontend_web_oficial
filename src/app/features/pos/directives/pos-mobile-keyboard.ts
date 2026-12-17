@@ -48,7 +48,7 @@ export class PosMobileKeyboard {
       this.normalHeight = window.innerHeight;
     }
     const fullHeight = Math.max(this.normalHeight, window.innerHeight);
-    const keyboard = this.posMobileKeyboard() && this.screenWidth <= 767 && typing
+    const keyboard = this.posMobileKeyboard() && this.screenWidth <= 767 && (typing || this.mode() !== null)
       && (viewport?.scale ?? 1) < 1.1 && fullHeight - visibleHeight > 120;
 
     if (!keyboard) {
@@ -58,9 +58,13 @@ export class PosMobileKeyboard {
       return;
     }
 
-    this.mode.set(active.matches('[data-pos-search="client"]') ? 'cliente' : active.closest('.cart-panel') ? 'carrito' : 'otro');
+    // Un toque en un resultado quita el foco antes de que se cierre el teclado.
+    // Conserva la distribución hasta recuperar la altura para no mover el botón bajo el dedo.
+    if (typing) {
+      this.mode.set(active.matches('[data-pos-search="client"]') ? 'cliente' : active.closest('.cart-panel') ? 'carrito' : 'otro');
+    }
     this.height.set(Math.floor(visibleHeight));
-    if (this.mode() === 'carrito') {
+    if (typing && this.mode() === 'carrito') {
       cancelAnimationFrame(this.frame);
       this.frame = requestAnimationFrame(() => active.scrollIntoView({ block: 'nearest' }));
     }

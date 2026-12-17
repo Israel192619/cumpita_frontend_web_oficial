@@ -70,27 +70,19 @@
         <button type="button" class="btn btn-secondary" (click)="onCreateCliente()" [disabled]="!searchQuery().trim() || isCreatingCliente()">+</button>
       </div>
 
-      <div *ngIf="isLoadingClientes()" class="loading">Buscando clientes...</div>
-      <div *ngIf="!isLoadingClientes() && (clientesResults().length > 0 || orderSuggestions().length > 0)" class="search-results" role="listbox" aria-label="Resultados de clientes">
-        <div *ngIf="clientesResults().length > 0" class="search-group">
-          <div class="search-group-header">Clientes</div>
-          <button *ngFor="let cliente of clientesResults(); let i = index" type="button" class="result-item" [class.result-item--active]="selectedSearchResultIndex() === i" [attr.aria-selected]="selectedSearchResultIndex() === i" [attr.data-search-result-index]="i" role="option" (mouseenter)="selectedSearchResultIndex.set(i)" (click)="selectCliente(cliente)">
-            <strong>{{ cliente.nombre }}</strong>
-            <small *ngIf="cliente.telefono">{{ cliente.telefono }}</small>
-          </button>
-        </div>
-
+      <div *ngIf="isLoadingClientes() || clientesResults().length > 0 || orderSuggestions().length > 0" class="search-results" role="listbox" aria-label="Pedidos y sugerencias de clientes">
         <div *ngIf="orderSuggestions().length > 0" class="search-group">
           <div class="search-group-header">Órdenes recientes</div>
           <button
             *ngFor="let orden of orderSuggestions(); let i = index"
             type="button"
             class="result-item result-order"
-            [class.result-item--active]="selectedSearchResultIndex() === clientesResults().length + i"
-            [attr.aria-selected]="selectedSearchResultIndex() === clientesResults().length + i"
-            [attr.data-search-result-index]="clientesResults().length + i"
+            [class.result-order--other-author]="!!nombreOtroCreador(orden)"
+            [class.result-item--active]="selectedSearchResultIndex() === i"
+            [attr.aria-selected]="selectedSearchResultIndex() === i"
+            [attr.data-search-result-index]="i"
             role="option"
-            (mouseenter)="selectedSearchResultIndex.set(clientesResults().length + i)"
+            (mouseenter)="selectedSearchResultIndex.set(i)"
             (click)="selectExistingOrder(orden)"
           >
             <strong>Editar orden #{{ orden.numero_orden || orden.id }}</strong>
@@ -99,6 +91,19 @@
               <span *ngIf="orden.mesa && orden.mesa.numero">· Mesa {{ orden.mesa.numero }}</span>
               · Falta {{ formatPrice(getPendingOrderRemainingAmount(orden)) }}
             </small>
+            @if (nombreOtroCreador(orden); as creador) {
+              <span class="result-order-author">Creado por {{ creador }}</span>
+            }
+          </button>
+        </div>
+        @if (isLoadingClientes()) {
+          <div class="loading" role="status">Buscando sugerencias de clientes…</div>
+        }
+        <div *ngIf="clientesResults().length > 0" class="search-group">
+          <div class="search-group-header">Sugerencias de clientes</div>
+          <button *ngFor="let cliente of clientesResults(); let i = index" type="button" class="result-item" [class.result-item--active]="selectedSearchResultIndex() === orderSuggestions().length + i" [attr.aria-selected]="selectedSearchResultIndex() === orderSuggestions().length + i" [attr.data-search-result-index]="orderSuggestions().length + i" role="option" (mouseenter)="selectedSearchResultIndex.set(orderSuggestions().length + i)" (click)="selectCliente(cliente)">
+            <strong>{{ cliente.nombre }}</strong>
+            <small *ngIf="cliente.telefono">{{ cliente.telefono }}</small>
           </button>
         </div>
       </div>

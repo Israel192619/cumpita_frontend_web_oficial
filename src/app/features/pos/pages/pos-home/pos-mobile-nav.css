@@ -197,3 +197,9 @@
   .pos-mobile-profile__actions .pos-mobile-profile__logout { color: var(--color-danger); }
   .pos-mobile-profile__actions :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 }
+
+@media (max-width: 700px) {
+  .pos-caja[data-pos-teclado] .pos-mobile-nav { display: none; }
+  .pos-caja[data-pos-teclado='cliente']
+    :is(.mobile-pos-actions, .mobile-product-tools, .pos-header-section) { display: none; }
+}

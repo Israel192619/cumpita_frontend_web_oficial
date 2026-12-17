@@ -6,6 +6,7 @@ import { ConfiguracionService } from '@app/core/services/configuracion-service';
 import { ConfirmDialogService } from '@app/shared/services/confirm-dialog-service';
 import { CartItem, PosService } from '../../services/pos-service';
 import { CartPanelComponent } from './cart-panel';
+import { getTodayDateString } from './date-time-utils';
 import { ModificadorEstructurado, ModificadorOpcion } from '@app/core/models/producto';
 
 function crearComponente(renderizar = false) {
@@ -353,6 +354,52 @@ describe('Editor de modificadores del carrito agrupado', () => {
     component.onClienteSearchKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
 
     expect(component.selectedCliente()?.id).toBe(2);
+    fixture.destroy();
+  });
+
+  it('muestra pedidos por nombre antes que los clientes, incluso mientras carga', () => {
+    const fixture = crearComponente(true);
+    const component = fixture.componentInstance;
+    const clientes = new Subject<{ id: number; nombre: string }[]>();
+    TestBed.inject(PosService).buscarClientes = () => clientes;
+    const orden = { id: 42, cliente_nombre: 'María López', fecha_orden: getTodayDateString(),
+      creado_por_id: 7, creado_por_nombre: 'Sam', subtotal: 18, total: 18, items: [] };
+    fixture.componentRef.setInput('cashierUserId', 6);
+    fixture.componentRef.setInput('orders', [orden, { ...orden, id: 43, creado_por_id: 6 }]);
+    fixture.detectChanges();
+    component.onSearchCliente('maria lopez');
+    fixture.detectChanges();
+    const resultados = () => Array.from(fixture.nativeElement.querySelectorAll('[role=option]')) as HTMLElement[];
+    expect(resultados()[0].textContent).toContain('Creado por Sam');
+    expect(resultados()[0].classList.contains('result-order--other-author')).toBe(true);
+    expect(resultados()[1].classList.contains('result-order--other-author')).toBe(false);
+    clientes.next([{ id: 8, nombre: 'María López' }]);
+    clientes.complete();
+    fixture.detectChanges();
+    expect(resultados().map(el => el.getAttribute('data-search-result-index'))).toEqual(['0', '1', '2']);
+    const editar = vi.spyOn(component, 'selectExistingOrder').mockImplementation(() => {});
+    component.onClienteSearchKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(editar).toHaveBeenCalledWith(orden);
+    component.selectedSearchResultIndex.set(2);
+    component.onClienteSearchKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(component.selectedCliente()?.id).toBe(8);
+    fixture.destroy();
+  });
+
+  it('descarta sugerencias anteriores y vuelve a mostrar el buscador tras un error', () => {
+    const fixture = crearComponente();
+    const component = fixture.componentInstance;
+    const primero = new Subject<{ id: number; nombre: string }[]>();
+    const segundo = new Subject<{ id: number; nombre: string }[]>();
+    TestBed.inject(PosService).buscarClientes = termino => termino === 'ANA' ? primero : segundo;
+    component.onSearchCliente('Ana');
+    component.onSearchCliente('Luz');
+    primero.next([{ id: 1, nombre: 'Ana' }]);
+    primero.complete();
+    expect(component.clientesResults()).toEqual([]);
+    expect(component.isLoadingClientes()).toBe(true);
+    segundo.error(new Error('sin conexión'));
+    expect(component.isLoadingClientes()).toBe(false);
     fixture.destroy();
   });
 

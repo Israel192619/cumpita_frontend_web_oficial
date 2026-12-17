@@ -7,7 +7,7 @@ import { agruparCarrito } from '../../services/cart-groups';
 import { Component, computed, untracked, DestroyRef, effect, ElementRef, inject, input, output, signal } from '@angular/core';
 import { ConfiguracionService } from '@app/core/services/configuracion-service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, timer, exhaustMap, catchError } from 'rxjs';
+import { EMPTY, timer, exhaustMap, catchError, finalize, Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { CartItem, CartItemModificador, ClienteSearch, Mesa, Order, PosService } from '@app/features/pos/services/pos-service';
 import { MesasModalComponent } from '../mesas-modal/mesas-modal';
@@ -137,6 +137,9 @@ export class CartPanelComponent {
   editingOrderIdInput = input<number | null>(null);
   panelResetVersion = input<number>(0);
   orders = input<Order[]>([]);
+  cashierUserId = input<number | null>(null);
+  private readonly destroyRef = inject(DestroyRef);
+  private clienteLookup?: Subscription;
   deletedItems = input<CartItem[]>([]);
   hasChanges = input<boolean>(false);
   operationMode = input<'pos' | 'preorden'>('pos');
@@ -777,8 +780,18 @@ export class CartPanelComponent {
     return this.isEditing() && this.items().length > 0;
   }
 
+  nombreOtroCreador(orden: Order): string | null {
+    const cajero = this.cashierUserId();
+    const autor = orden.creado_por_id;
+    return cajero != null && autor != null && autor !== cajero ? orden.creado_por_nombre?.trim() || null : null;
+  }
+
+  private normalizarBusqueda(value: string): string {
+    return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es').trim().replace(/\s+/g, ' ');
+  }
+
   orderSuggestions = computed<Order[]>(() => {
-    const query = this.searchQuery().trim().toLowerCase();
+    const query = this.normalizarBusqueda(this.searchQuery());
     if (!query || !Array.isArray(this.orders()) || this.orders().length === 0) {
       return [];
     }
@@ -792,12 +805,12 @@ export class CartPanelComponent {
       }
 
       const orderNumber = orden.numero_orden?.toString() || orden.id.toString();
-      const clienteName = orden.cliente_nombre?.toLowerCase() || '';
+      const clienteName = orden.cliente_nombre || '';
       const mesaNumber = orden.mesa?.numero?.toString() || '';
       const remaining = this.getPendingOrderRemainingAmount(orden).toString();
 
       return [orderNumber, clienteName, mesaNumber, remaining].some((value) =>
-        value.toLowerCase().includes(query)
+        this.normalizarBusqueda(value).includes(query)
       );
     });
   });
@@ -1319,22 +1332,24 @@ export class CartPanelComponent {
 
   // ================= CLIENTE =================
   onSearchCliente(query: string): void {
-    query = query.toLocaleUpperCase('es');
-    this.searchQuery.set(query.trim());
-    this.selectedSearchResultIndex.set(-1);
-    if (!query.trim()) {
-      this.clientesResults.set([]);
-      return;
-    }
+    const termino = query.toLocaleUpperCase('es').trim();
+    this.clienteLookup?.unsubscribe();
+    this.searchQuery.set(termino);
+    this.clientesResults.set([]);
+    this.selectedSearchResultIndex.set(this.orderSuggestions().length ? 0 : -1);
+    if (!termino) return;
 
     this.isLoadingClientes.set(true);
-    this.posService.buscarClientes(query.trim()).subscribe({
-      next: (c) => {
-        this.clientesResults.set(c);
-        this.selectedSearchResultIndex.set(c.length || this.orderSuggestions().length ? 0 : -1);
+    this.clienteLookup = this.posService.buscarClientes(termino).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.isLoadingClientes.set(false)),
+    ).subscribe({
+      next: (clientes) => {
+        if (this.searchQuery() !== termino || this.selectedCliente()) return;
+        this.clientesResults.set(clientes);
+        if (this.selectedSearchResultIndex() < 0 && clientes.length) this.selectedSearchResultIndex.set(0);
       },
       error: () => this.clientesResults.set([]),
-      complete: () => this.isLoadingClientes.set(false),
     });
   }
 
@@ -1354,12 +1369,14 @@ export class CartPanelComponent {
     }
 
     const selectedIndex = this.selectedSearchResultIndex() < 0 ? 0 : this.selectedSearchResultIndex();
-    if (selectedIndex < this.clientesResults().length) {
-      this.selectCliente(this.clientesResults()[selectedIndex]);
+    const ordenes = this.orderSuggestions();
+    const orden = ordenes[selectedIndex];
+    if (orden) {
+      this.selectExistingOrder(orden);
       return;
     }
-    const order = this.orderSuggestions()[selectedIndex - this.clientesResults().length];
-    if (order) this.selectExistingOrder(order);
+    const cliente = this.clientesResults()[selectedIndex - ordenes.length];
+    if (cliente) this.selectCliente(cliente);
   }
 
   private setSelectedSearchResult(index: number): void {
