@@ -11,6 +11,18 @@
         @if (usuario.perfil_usuarios?.avatar_url; as avatar) { <img [src]="avatar" alt=""> }
         @else { <app-icon name="user" [size]="22" /> }
       </span>
+      <div utilidades-servicio class="service-fan-utilities" role="group" aria-label="Vista del POS">
+        <button accion-servicio type="button" (click)="themeService.toggle()"
+          [attr.aria-label]="themeService.theme() === 'dark' ? 'Tema claro' : 'Tema oscuro'">
+          <app-icon [name]="themeService.theme() === 'dark' ? 'sun' : 'moon'" [size]="17" aria-hidden="true" />
+          <span>Tema</span>
+        </button>
+        <button accion-servicio type="button" (click)="toggleMobileFullscreen()"
+          [attr.aria-label]="mobileFullscreen() ? 'Salir de pantalla completa' : 'Pantalla completa'">
+          <app-icon [name]="mobileFullscreen() ? 'minimize' : 'maximize'" [size]="17" aria-hidden="true" />
+          <span>Pantalla</span>
+        </button>
+      </div>
     </app-service-mobile-nav>
   }
   <div *ngIf="offlinePendingCount() > 0 || !offlineConnected()" class="offline-sales-banner" [class.offline-sales-banner--attention]="offlineNeedsAttention() > 0">
@@ -120,9 +132,9 @@
       </div>
     </div>
 
-    @if (operationMode !== 'pos' || !isCajero()) {
+    @if (!usuarioServicioPos() && (operationMode !== 'pos' || !isCajero())) {
     <div class="mobile-pos-actions">
-      <button *ngIf="!usuarioServicioPos()" type="button" class="mobile-pos-back" (click)="onBackRequested()" [attr.aria-label]="isCajero() ? 'Cerrar sesión' : 'Volver'" [title]="isCajero() ? 'Cerrar sesión' : 'Volver'">
+      <button type="button" class="mobile-pos-back" (click)="onBackRequested()" [attr.aria-label]="isCajero() ? 'Cerrar sesión' : 'Volver'" [title]="isCajero() ? 'Cerrar sesión' : 'Volver'">
         @if (isCajero()) { <app-icon name="log-out" [size]="18" /><span>Cerrar sesión</span> } @else { <app-icon name="arrow-left" [size]="20" /> }
       </button>
       @if (operationMode !== 'pos') {

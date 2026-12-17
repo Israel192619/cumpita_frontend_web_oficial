@@ -84,7 +84,7 @@
   .service-profile-back { display: none; }
 
   .service-page.service-page--mobile-nav {
-    --service-mobile-nav-space: calc(74px + env(safe-area-inset-bottom, 0px));
+    --service-mobile-nav-space: calc(var(--service-mobile-nav-height) + env(safe-area-inset-bottom, 0px));
     padding-bottom: calc(var(--service-mobile-nav-space) + 16px);
   }
 

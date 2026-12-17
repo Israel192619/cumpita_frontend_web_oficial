@@ -68,7 +68,7 @@
 @media (max-width: 640px) {
   .cart-footer {
     gap: 0.45rem;
-    padding: 0.5rem 0.55rem max(0.55rem, env(safe-area-inset-bottom));
+    padding: 0.5rem 0.55rem max(0.55rem, var(--cart-footer-safe-area, env(safe-area-inset-bottom, 0px)));
   }
 
   .button-group { grid-template-columns: 1fr; }
@@ -97,7 +97,7 @@
   .cart-table-header { display:none; }
   .cart-items-container { padding:.15rem 0 .25rem; }
   .cart-item-block { padding:.55rem .7rem; }
-  .cart-footer { gap:.35rem; padding:.45rem .7rem max(.55rem,env(safe-area-inset-bottom)); }
+  .cart-footer { gap:.35rem; padding:.45rem .7rem max(.55rem,var(--cart-footer-safe-area, env(safe-area-inset-bottom, 0px))); }
   .totals-section { display:block; }
   .totals-section .total-row:not(.total-main) { display:none; }
   .total-row.total-main { margin:0; padding:0; border:0; font-size:1.05rem; }
@@ -146,7 +146,7 @@
   .order-type-selector { gap:.45rem; padding:.3rem .7rem .65rem; }
   .cart-items-container { padding:.45rem .55rem; }
   .cart-item-block { padding:.65rem; }
-  .cart-footer { padding:.65rem .7rem max(.7rem,env(safe-area-inset-bottom)); }
+  .cart-footer { padding:.65rem .7rem max(.7rem,var(--cart-footer-safe-area, env(safe-area-inset-bottom, 0px))); }
   .cart-secondary-actions .button-group { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
 }
 

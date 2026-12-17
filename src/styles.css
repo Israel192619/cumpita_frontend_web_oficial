@@ -2,6 +2,7 @@
 @import 'leaflet/dist/leaflet.css';
 
 :root {
+  --service-mobile-nav-height: 56px;
   /*
    * PALETA MAESTRA DEL RESTAURANTE.
    * Edita únicamente estos cinco valores para cambiar la identidad de toda la aplicación.
