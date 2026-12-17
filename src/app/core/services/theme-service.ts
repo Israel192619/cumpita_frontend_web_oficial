@@ -21,7 +21,7 @@ export class ThemeService {
     document.documentElement.style.colorScheme = theme;
     document.querySelector<HTMLMetaElement>('#theme-color')?.setAttribute(
       'content',
-      theme === 'dark' ? '#173448' : '#f7f3ee'
+      theme === 'dark' ? '#0d2233' : '#f7f3ee'
     );
     // Compatibilidad temporal con los controles compartidos que ya tenían variante oscura.
     document.body.dataset['pcTheme'] = theme;
