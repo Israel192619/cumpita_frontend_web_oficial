@@ -79,6 +79,34 @@ describe('Navegación móvil de Caja', () => {
     expect(component.isMobileActionsOpen()).toBe(false);
     expect(component.mobileCartCount()).toBe(2);
   });
+
+  it('cierra el abanico al elegir una acción y no lo abre durante un cobro', () => {
+    const component = crearComponente();
+    const delivery = vi.spyOn(component, 'onDeliveriesRequested').mockImplementation(() => {});
+    component.isCheckoutModalOpen.set(true);
+    component.toggleMobileActions();
+    expect(component.isMobileActionsOpen()).toBe(false);
+    component.isCheckoutModalOpen.set(false);
+    component.toggleMobileActions();
+    component.runMobileAction('delivery');
+    expect(delivery).toHaveBeenCalledOnce();
+    expect(component.isMobileActionsOpen()).toBe(false);
+  });
+
+  it('no ejecuta arqueos, gastos o movimientos desde un menú cerrado o sin acceso', () => {
+    const component = crearComponente();
+    const caja = vi.spyOn(component, 'openMobileCaja').mockImplementation(() => {});
+    const gasto = vi.spyOn(component, 'abrirModalGasto').mockImplementation(() => {});
+    const movimiento = vi.spyOn(component, 'abrirModalMovimiento').mockImplementation(() => {});
+    component.runMobileAction('caja');
+    component.toggleMobileActions();
+    component.runMobileAction('expense');
+    component.runMobileAction('movement');
+    expect(caja).not.toHaveBeenCalled();
+    expect(gasto).not.toHaveBeenCalled();
+    expect(movimiento).not.toHaveBeenCalled();
+    expect(component.isMobileActionsOpen()).toBe(true);
+  });
 });
 
 describe('Descuentos al editar una venta', () => {

@@ -32,6 +32,8 @@ import { resolveProductoAssetUrls } from '../../../../core/utils/asset-url';
 import { PosMobileKeyboard } from '../../directives/pos-mobile-keyboard';
 import { PosSearchFocus } from '../../directives/pos-search-focus';
 
+type MobilePosAction = 'pending' | 'delivery' | 'today' | 'preorders' | 'caja' | 'expense' | 'movement' | 'theme' | 'fullscreen';
+
 interface SavedPosDraft {
   version: 1;
   savedAt: number;
@@ -69,7 +71,7 @@ export function posErrorMessage(error: any, fallback: string): string {
     MesasModalComponent,
   ],
   templateUrl: './pos-home.html',
-  styleUrls: ['./pos-home.css', './pos-home-modals.css', './pos-home-refined.css', './pos-mobile-nav.css'],
+  styleUrls: ['./pos-home.css', './pos-home-modals.css', './pos-home-refined.css', './pos-mobile-nav.css', './pos-mobile-actions.css'],
 })
 export class PosHome implements OnInit, OnDestroy {
   searchFocusTarget = signal<'product' | 'client'>('product');
@@ -317,6 +319,7 @@ export class PosHome implements OnInit, OnDestroy {
   isCorrectingPayment = signal(false);
   isProductSelectorOpen = signal<boolean>(false);
   isMobileActionsOpen = signal<boolean>(false);
+  readonly mobileFullscreen = signal(!!document.fullscreenElement);
   readonly mobileNavBlocked = computed(() =>
     this.isProductSelectorOpen() || this.isCheckoutModalOpen() || this.isProcessingCheckout() ||
     this.isCajaModalOpen() || this.isPendingOrdersModalOpen() || this.isDeliveryCashModalOpen() ||
@@ -2962,12 +2965,36 @@ export class PosHome implements OnInit, OnDestroy {
   }
 
   toggleMobileActions(): void {
+    if (this.operationMode === 'pos' && this.mobileNavBlocked()) return;
     this.isMobileActionsOpen.update(open => !open);
+  }
+
+  runMobileAction(action: MobilePosAction): void {
+    if (this.operationMode !== 'pos' || !this.isMobileActionsOpen() || this.mobileNavBlocked()) return;
+    if (action === 'expense' && !this.cajaActual()?.puede_cerrar) return;
+    if (action === 'movement' && !this.cajaActual()) return;
+    this.closeMobileActionsOnEscape();
+    switch (action) {
+      case 'pending': this.openMobilePendingOrders(); break;
+      case 'delivery': this.onDeliveriesRequested(); break;
+      case 'today': this.onTodayOrdersRequested(); break;
+      case 'preorders': this.openMobilePreorders(); break;
+      case 'caja': this.openMobileCaja(); break;
+      case 'expense': this.abrirModalGasto(); break;
+      case 'movement': this.abrirModalMovimiento(); break;
+      case 'theme': this.themeService.toggle(); break;
+      case 'fullscreen': void this.toggleMobileFullscreen(); break;
+    }
+  }
+
+  @HostListener('document:fullscreenchange')
+  actualizarPantallaCompletaMovil(): void {
+    this.mobileFullscreen.set(!!document.fullscreenElement);
   }
 
   @HostListener('document:pointerdown', ['$event'])
   closeMobileActionsOutside(event: PointerEvent): void {
-    if (this.isMobileActionsOpen() && event.target instanceof Element && !event.target.closest('.mobile-pos-menu, .mobile-pos-more')) {
+    if (this.isMobileActionsOpen() && event.target instanceof Element && !event.target.closest('.mobile-pos-menu, .pos-action-fan, .mobile-pos-more, .pos-action-backdrop')) {
       this.isMobileActionsOpen.set(false);
     }
   }
