@@ -1,3 +1,5 @@
+import { PreorderClock } from '../preorder-clock/preorder-clock';
+import { normalizePreorderTime, preorderLocalTime } from '../preorder-clock/preorder-time';
 import { AnimatedCount } from '@app/shared/directives/animated-count';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -11,7 +13,7 @@ import { CartItem, CartItemModificador, ClienteSearch, Mesa, Order, PosService }
 import { MesasModalComponent } from '../mesas-modal/mesas-modal';
 import { ConfirmDialogService } from '@app/shared/services/confirm-dialog-service';
 import { ModificadorEstructurado, ModificadorOpcion, Producto, ProductoCombinacion, ProductoOpcion } from '@app/core/models/producto';
-import { createDateTimeString, getCurrentTimeString, getTodayDateString, normalizeDateOnlyValue, normalizeDateTimeValue, normalizeOrderDateValue } from './date-time-utils';
+import { createDateTimeString, getCurrentTimeString, getTodayDateString, normalizeDateTimeValue, normalizeOrderDateValue } from './date-time-utils';
 import { DatePicker } from '@app/shared/components/date-picker/date-picker';
 import { Button } from '@app/shared/components/button/button';
 import { formatCurrency } from '@app/core/config/currency.config';
@@ -24,7 +26,7 @@ import { modifierColorStyle } from '@app/core/utils/modifier-color';
 @Component({
   selector: 'app-cart-panel',
   standalone: true,
-  imports: [CommonModule, MesasModalComponent, DatePicker, Button, Modal, Icon, AnimatedCount, CdkTrapFocus, CdkDrag, CdkDragHandle, CdkDropList],
+  imports: [PreorderClock, CommonModule, MesasModalComponent, DatePicker, Button, Modal, Icon, AnimatedCount, CdkTrapFocus, CdkDrag, CdkDragHandle, CdkDropList],
   templateUrl: './cart-panel.html',
   styleUrls: ['./cart-panel.css', './cart-panel-items.css', './cart-panel-modifiers.css', './cart-panel-actions.css', './cart-panel-preorder-summary.css'],
 })
@@ -182,7 +184,6 @@ export class CartPanelComponent {
   orderTime = signal<string | null>(null);
   reservationDate = signal<string | null>(null);
   reservationTime = signal<string | null>(null);
-  showReservationControls = signal<boolean>(false);
   reservationEditorOpen = signal(false);
   showMobileDetails = signal<boolean>(false);
   showMobileActions = signal<boolean>(false);
@@ -402,8 +403,7 @@ export class CartPanelComponent {
   private previousSelectedClienteId: number | null | undefined = undefined;
 
   constructor(private posService: PosService, private confirmDialog: ConfirmDialogService) {
-    let previousReservationInput: string | null = null;
-    let isReservationInitialized = false;
+    let previousReservationInput: string | null | undefined;
     let previousItemIds = new Set<number>();
     let addedItemTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -449,22 +449,13 @@ export class CartPanelComponent {
       this.orderTime.set(normalized?.time ?? (this.isEditing() ? null : getCurrentTimeString()));
 
       const incomingReservation = this.reservationDateInput();
-      const reservationNormalized = normalizeDateTimeValue(incomingReservation);
+      const reservationNormalized = normalizeDateTimeValue(normalizePreorderTime(incomingReservation));
       this.reservationDate.set(reservationNormalized?.date ?? null);
       this.reservationTime.set(reservationNormalized?.time ?? null);
 
-      if (!isReservationInitialized) {
-        this.showReservationControls.set(Boolean(reservationNormalized));
-        isReservationInitialized = true;
-      } else if (previousReservationInput === null && incomingReservation !== null) {
-        // Only auto-open when a reservation is newly added from the parent.
-        this.showReservationControls.set(true);
-      } else if (incomingReservation === null) {
-        // Hide controls when the parent explicitly clears reservation data.
-        this.showReservationControls.set(false);
-        if (previousReservationInput !== null) this.reservationEditorOpen.set(false);
+      if (previousReservationInput !== undefined && previousReservationInput !== incomingReservation) {
+        this.reservationEditorOpen.set(false);
       }
-
       previousReservationInput = incomingReservation;
 
       const nextNotes = new Map<number, string>();
@@ -817,7 +808,6 @@ export class CartPanelComponent {
         this.orderTime.set(null);
         this.reservationDate.set(null);
         this.reservationTime.set(null);
-        this.showReservationControls.set(false);
         this.orderDateChanged.emit(null);
         this.reservationDateChanged.emit(null);
         this.searchQuery.set('');
@@ -982,28 +972,20 @@ export class CartPanelComponent {
     return this.orderTime() ?? '';
   }
 
-  getReservationDateValue(): string {
-    return this.reservationDate() ?? getTodayDateString();
-  }
-
-  getReservationTimeValue(): string {
-    return this.reservationTime() ?? '';
-  }
-
   hasPastReservation(): boolean {
-    if (!this.reservationDate() || !this.reservationTime()) return false;
-    const timestamp = new Date(`${this.reservationDate()}T${this.reservationTime()}:00`).getTime();
-    return Number.isFinite(timestamp) && timestamp <= Date.now();
+    const value = normalizePreorderTime(this.reservationValue());
+    return !!value && value <= preorderLocalTime(new Date());
+  }
+
+  reservationValue(): string | null {
+    const date = this.reservationDate();
+    const time = this.reservationTime();
+    return date && time ? createDateTimeString(date, time) : null;
   }
 
   clearOrderTime(): void {
     this.orderTime.set(null);
     this.emitOrderDateTime();
-  }
-
-  clearReservationTime(): void {
-    this.reservationTime.set(null);
-    this.emitReservationDateTime();
   }
 
   addMinutesToOrderDate(minutes: number): void {
@@ -1016,26 +998,17 @@ export class CartPanelComponent {
     this.emitOrderDateTime();
   }
 
-  addMinutesToReservationDate(minutes: number): void {
-    const calculated = new Date(new Date().getTime() + minutes * 60000);
-    const nextTime = this.formatTimeOnly(calculated);
-    const dateValue = this.reservationDate() ?? this.formatDateOnly(calculated);
-    this.reservationTime.set(nextTime);
-    this.reservationDate.set(dateValue);
-    this.emitReservationDateTime();
-    this.reservationEditorOpen.set(false);
+  openReservationEditor(): void {
+    this.reservationEditorOpen.set(true);
   }
 
-  openReservationEditor(): void {
-    if (!this.showReservationControls()) {
-      this.showReservationControls.set(true);
-      if (!this.hasReservationSummary()) {
-        this.addMinutesToReservationDate(20);
-      } else {
-        this.emitReservationDateTime();
-      }
-    }
-    this.reservationEditorOpen.set(true);
+  applyReservationTime(value: string): void {
+    const parsed = normalizeDateTimeValue(value);
+    if (!parsed?.time) return;
+    this.reservationDate.set(parsed.date);
+    this.reservationTime.set(parsed.time);
+    this.reservationEditorOpen.set(false);
+    this.emitReservationDateTime();
   }
 
   confirmClearReservation(): void {
@@ -1046,7 +1019,6 @@ export class CartPanelComponent {
       confirmColor: 'danger',
     }).subscribe(confirmed => {
       if (!confirmed) return;
-      this.showReservationControls.set(false);
       this.reservationEditorOpen.set(false);
       this.reservationDate.set(null);
       this.reservationTime.set(null);
@@ -1998,27 +1970,6 @@ export class CartPanelComponent {
     this.emitOrderDateTime();
   }
 
-  onReservationDateChange(value: string): void {
-    const parsed = normalizeDateTimeValue(value || null);
-    if (parsed) {
-      this.reservationDate.set(parsed.date);
-      this.reservationTime.set(parsed.time ?? null);
-    } else {
-      this.reservationDate.set(getTodayDateString());
-      this.reservationTime.set(null);
-    }
-    this.emitReservationDateTime();
-  }
-
-  onReservationTimeChange(value: string): void {
-    const timeValue = value ? value.trim() : null;
-    this.reservationTime.set(timeValue);
-    this.emitReservationDateTime();
-    if (this.reservationDate() && timeValue) {
-      this.reservationEditorOpen.set(false);
-    }
-  }
-
   getProductImage(producto: any): string {
     return producto.imagen_url || '/images/no-image.png';
   }
@@ -2049,12 +2000,6 @@ export class CartPanelComponent {
     return `${hours}:${minutes}:${seconds}`;
   }
 
-  private formatDateOnly(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
 
   trackByItem = (index: number, item: CartItem) => item.id;
 }
