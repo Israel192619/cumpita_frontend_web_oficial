@@ -146,3 +146,8 @@
   }
 
 }
+
+@media (max-width: 767px) {
+  /* El acceso lateral no debe quedar sobre el abanico de Mas. */
+  .service-page .quick-actions-float.quick-actions-float--menu-mas { display: none; }
+}
