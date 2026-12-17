@@ -59,6 +59,8 @@ export interface Order {
   cliente_nombre?: string | null;
   cliente_telefono?: string | null;
   cliente_id?: number | null;
+  creado_por_id?: number | null;
+  creado_por_nombre?: string | null;
   tipo_orden?: 'dine-in' | 'to-go' | 'delivery';
   mesa_id?: number | null;
   mesa?: Mesa;

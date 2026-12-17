@@ -1,4 +1,4 @@
-<div class="pos-container" [posSearchFocus]="searchFocusTarget()" [posMobileKeyboard]="!!usuarioServicioPos()"
+<div class="pos-container" [posSearchFocus]="searchFocusTarget()" [posMobileKeyboard]="operationMode === 'pos' || !!usuarioServicioPos()"
   [class.pos-servicio-movil]="!!usuarioServicioPos()" [class.pos-caja]="operationMode === 'pos'">
   @if (usuarioServicioPos(); as usuario) {
     @if (!isPhoneOrderMode) {
@@ -177,6 +177,7 @@
           [modifierStockCredits]="originalModifierStockCredits()"
           [forcedStockShortages]="customerRequestShortages()"
         [orders]="orders()"
+        [cashierUserId]="operationMode === 'pos' && isCajero() ? (cajaUsuario()?.id ?? null) : null"
         [isEditing]="isEditingOrder()"
         [editingOrderIdInput]="editingOrderId()"
         [panelResetVersion]="cartPanelResetVersion()"

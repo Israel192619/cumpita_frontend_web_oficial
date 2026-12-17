@@ -369,3 +369,22 @@
   .item-destination-cycle svg { width: 15px; height: 15px; }
   .item-modifier-controls:has(.item-destination-btn--compact) { flex-wrap: wrap; }
 }
+
+.result-order.result-order--other-author {
+  border-color: #6750a4;
+  border-inline-start-width: 4px;
+}
+.result-order-author {
+  justify-self: start;
+  display: inline-block;
+  margin-top: .25rem;
+  padding: .2rem .5rem;
+  border-radius: 999px;
+  color: #472583;
+  background: #eee5ff;
+  font-size: .78rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+:host-context([data-theme='dark']) .result-order.result-order--other-author { border-color: #bda4ff; }
+:host-context([data-theme='dark']) .result-order-author { color: #efe5ff; background: #402669; }
