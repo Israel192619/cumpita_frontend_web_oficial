@@ -4,7 +4,7 @@ const localClock = new Intl.DateTimeFormat('en-CA', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
 const localDateLabel = new Intl.DateTimeFormat('es-BO', {
-  timeZone: BOLIVIA, day: 'numeric', month: 'short',
+  timeZone: BOLIVIA, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
 });
 
 export const PREORDER_SHORTCUTS = [15, 20, 30] as const;
@@ -36,8 +36,13 @@ export function preorderInMinutes(minutes: PreorderDelay, now = new Date()): str
   return preorderLocalTime(new Date(now.getTime() + minutes * 60_000)).slice(0, 16) + ':00';
 }
 
-export function preorderDateLabel(value: string): string {
-  return localDateLabel.format(new Date(`${value}T12:00:00-04:00`));
+export function preorderDateLabel(value: string, today = preorderLocalTime(new Date()).slice(0, 10)): string {
+  const date = new Date(`${value}T12:00:00-04:00`);
+  const diff = (date.getTime() - Date.parse(`${today}T12:00:00-04:00`)) / 86_400_000;
+  if (diff === 0) return 'Hoy';
+  if (diff === 1) return 'Mañana';
+  if (diff === -1) return 'Ayer';
+  return Number.isFinite(date.getTime()) ? localDateLabel.format(date) : value;
 }
 
 export function preorderTimeError(value: string, now: string): string {
