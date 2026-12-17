@@ -25,7 +25,7 @@
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
-.clock-time .clock-digit[aria-pressed=true], .clock-type[aria-pressed=true] {
+.clock-time .clock-digit[aria-pressed=true], .clock-type[aria-label="Volver al reloj"] {
   color: var(--color-primary);
   border-color: var(--color-border);
   background: var(--color-bg);
@@ -106,3 +106,15 @@ button:disabled, fieldset:disabled button { opacity: .5; cursor: default; }
 .shortcuts { justify-content: center; }
 .clock-error { margin: 0; color: var(--color-danger); font-size: .85rem; }
 .save-time { min-height: 44px; }
+
+.clock-time input {
+  border-color: var(--color-border);
+  background: var(--color-bg);
+}
+.clock-time input[aria-invalid=true] { border-color: var(--color-danger); }
+.clock-manual-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  text-align: center;
+  font-size: .8rem;
+}

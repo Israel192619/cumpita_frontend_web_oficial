@@ -1,4 +1,4 @@
-import { Component, computed, input, OnDestroy, OnInit, output, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, computed, ElementRef, inject, input, OnDestroy, OnInit, output, signal, viewChild } from '@angular/core';
 import { Icon } from '../../../../shared/components/icon/icon';
 import {
   DEFAULT_PREORDER_DELAY, inferPreorderHour, normalizePreorderTime, PREORDER_SHORTCUTS, PreorderDelay,
@@ -42,6 +42,18 @@ export class PreorderClock implements OnInit, OnDestroy {
   protected readonly selecting = signal<'hour' | 'minute'>('hour');
   protected readonly changingDate = signal(false);
   protected readonly typingTime = signal(false);
+  protected readonly typedHour = signal('');
+  protected readonly typedMinute = signal('');
+  protected readonly validTypedHour = computed(() => {
+    const value = this.typedHour();
+    return /^\d{1,2}$/.test(value) && +value >= 1 && +value <= 12;
+  });
+  protected readonly validTypedMinute = computed(() => {
+    const value = this.typedMinute();
+    return /^\d{1,2}$/.test(value) && +value <= 59;
+  });
+  private readonly manualHour = viewChild<ElementRef<HTMLInputElement>>('manualHour');
+  private readonly changeDetector = inject(ChangeDetectorRef);
   protected readonly shortcut = signal<PreorderDelay | null>(null);
   protected readonly shortcuts = PREORDER_SHORTCUTS;
   protected readonly positions = dialPositions;
@@ -59,6 +71,10 @@ export class PreorderClock implements OnInit, OnDestroy {
     return original?.slice(0, 16) === this.selection().slice(0, 16) ? original : this.selection();
   });
   protected readonly error = computed(() => {
+    if (this.typingTime()) {
+      if (!this.validTypedHour()) return 'Escribe una hora entre 1 y 12.';
+      if (!this.validTypedMinute()) return 'Escribe los minutos entre 00 y 59.';
+    }
     const value = this.latestValue();
     if (this.editing() && value === this.original()) return '';
     return preorderTimeError(value, this.now());
@@ -92,6 +108,7 @@ export class PreorderClock implements OnInit, OnDestroy {
     const value = preorderInMinutes(delay, now);
     // Los atajos parten de ahora. Si cruzan medianoche, el reloj muestra la fecha resultante.
     this.setValue(value);
+    this.syncTypedTime();
     this.shortcut.set(delay);
   }
 
@@ -165,10 +182,50 @@ export class PreorderClock implements OnInit, OnDestroy {
     return true;
   }
 
+  protected toggleTyping(): void {
+    if (this.typingTime()) {
+      this.typingTime.set(false);
+      return;
+    }
+    this.syncTypedTime();
+    this.typingTime.set(true);
+    // En móvil, el foco debe tomarse durante el toque que abrió el campo.
+    this.changeDetector.detectChanges();
+    this.manualHour()?.nativeElement.focus({ preventScroll: true });
+    this.manualHour()?.nativeElement.select();
+  }
+
+  protected typeTime(field: 'hour' | 'minute', target: HTMLInputElement): void {
+    const text = target.value.replace(/[^0-9]/g, '').slice(0, 2);
+    if (target.value !== text) target.value = text;
+    this.shortcut.set(null);
+    if (field === 'hour') {
+      this.typedHour.set(text);
+      if (!this.validTypedHour()) return;
+      this.refreshTime();
+      // El período manual sólo cambia con el botón a. m. / p. m.
+      this.hour.set((+text % 12) + (this.pm() ? 12 : 0));
+    } else {
+      this.typedMinute.set(text);
+      if (this.validTypedMinute()) this.pickMinute(+text);
+    }
+  }
+
+  protected padTimeField(field: 'hour' | 'minute'): void {
+    if (field === 'hour' && this.validTypedHour()) this.typedHour.set(twoDigits(this.displayHour()));
+    if (field === 'minute' && this.validTypedMinute()) this.typedMinute.set(twoDigits(this.minute()));
+  }
+
+  private syncTypedTime(): void {
+    this.typedHour.set(twoDigits(this.displayHour()));
+    this.typedMinute.set(twoDigits(this.minute()));
+  }
+
   protected adjustMinute(event: KeyboardEvent): void {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     this.pickMinute((this.minute() + (event.key === 'ArrowUp' ? 1 : 59)) % 60);
+    if (this.typingTime()) this.typedMinute.set(twoDigits(this.minute()));
   }
 
   protected pickMinute(value: number): void {

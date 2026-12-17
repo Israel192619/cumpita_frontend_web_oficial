@@ -20,7 +20,11 @@ describe('Reloj de preórdenes', () => {
     const root = fixture.nativeElement as HTMLElement;
     const button = (text: string) => Array.from(root.querySelectorAll('button')).find(item => item.textContent?.trim() === text)!;
     const click = (text: string) => { button(text).click(); fixture.detectChanges(); };
-    return { root, button, click, changes };
+    const toggleTyping = () => {
+      root.querySelector<HTMLButtonElement>('.clock-type')!.click();
+      fixture.detectChanges();
+    };
+    return { root, button, click, changes, toggleTyping };
   }
 
   it('abre con +20 resaltado, deja elegir otro atajo y sólo aplica con Listo', () => {
@@ -53,6 +57,44 @@ describe('Reloj de preórdenes', () => {
     date.dispatchEvent(new Event('change'));
     clock.click('Listo');
     expect(clock.changes).toEqual(['2026-12-18T20:15:00']);
+  });
+
+  it('permite reemplazar la hora desde el lápiz y aplicar los minutos sin salir del campo', () => {
+    const clock = open('2026-12-17T21:16:00');
+    clock.toggleTyping();
+    const hour = clock.root.querySelector<HTMLInputElement>('input[aria-label="Hora"]')!;
+    expect(hour.selectionStart).toBe(0);
+    expect(hour.selectionEnd).toBe(2);
+    const minutes = clock.root.querySelector<HTMLInputElement>('input[aria-label="Minutos"]')!;
+    const type = (field: HTMLInputElement, value: string) => {
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    type(hour, '1');
+    expect(hour.value).toBe('1');
+    type(hour, '12');
+    type(minutes, '05');
+    clock.click('Listo');
+    expect(clock.changes).toEqual(['2026-12-17T12:05:00']);
+  });
+
+  it('no confirma un campo vacío o fuera de rango y respeta el período seleccionado', () => {
+    const clock = open('2026-12-17T09:16:00');
+    clock.toggleTyping();
+    const minutes = clock.root.querySelector<HTMLInputElement>('input[aria-label="Minutos"]')!;
+    const type = (value: string) => {
+      minutes.value = value;
+      minutes.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    type('');
+    clock.click('Listo');
+    type('60');
+    clock.click('Listo');
+    expect(clock.changes).toEqual([]);
+    type('40');
+    clock.click('p. m.');
+    clock.click('Listo');
+    expect(clock.changes).toEqual(['2026-12-17T21:40:00']);
   });
 
   it('distingue las 12 del mediodía y maneja el cruce de medianoche en Bolivia', () => {
