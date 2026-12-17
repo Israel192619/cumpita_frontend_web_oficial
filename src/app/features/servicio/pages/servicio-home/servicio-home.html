@@ -309,10 +309,18 @@
     @if (viendoAyuda()) {
       <div class="help-board">
         <p class="help-board-instructions">Haz check cuando entregues el producto al cliente.</p>
+        <div class="collaboration-filters">
+          <input type="search" placeholder="Buscar ficha, mesa, cliente o mesero" aria-label="Buscar fichas para ayudar"
+            [value]="filtroAyuda()" (input)="filtroAyuda.set($any($event.target).value)" autocomplete="off">
+        </div>
         <div class="my-grid">
-          @for (ficha of fichasParaAyudar(); track ficha.ficha_clave || ficha.id) {
+          @for (ficha of fichasAyudaFiltradas(); track ficha.ficha_clave || ficha.id) {
             <ng-container *ngTemplateOutlet="fichaServicio; context: { $implicit: ficha, ayuda: true }" />
-          } @empty { <p class="empty-card">No hay fichas de compañeros para ayudar en esta fecha.</p> }
+          } @empty {
+            <p class="empty-card" role="status">{{ fichasParaAyudar().length
+              ? 'No hay fichas que coincidan con la búsqueda.'
+              : 'No hay fichas de compañeros para ayudar en esta fecha.' }}</p>
+          }
         </div>
       </div>
     } @else if (viendoTodas()) {
