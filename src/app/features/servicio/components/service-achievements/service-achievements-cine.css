@@ -126,6 +126,19 @@
  animation: cine-light .85s ease-out both;
 }
 
+/* Brief thermal-vision reveal for the Predator collectible (no repetitive flashes). */
+.cine-reveal[data-efecto='termica'] img { animation: cine-thermal .95s ease-out both; }
+.cine-reveal[data-efecto='termica'] .cine-reveal__effect {
+ background: radial-gradient(ellipse at 50% 54%, #ffdb5060, #f3395a45 30%, #3545ee34 62%, transparent 75%);
+ mix-blend-mode: screen;
+ animation: cine-light .95s ease-out both;
+}
+
+@keyframes cine-thermal {
+ from { opacity: 0; filter: sepia(1) saturate(4) hue-rotate(325deg) drop-shadow(0 4px 7px #000e); transform: scale(.92); }
+ to { opacity: 1; filter: drop-shadow(0 4px 7px #000e); transform: scale(1); }
+}
+
 @keyframes cine-tars {
  from { opacity: 0; transform: translateY(8%) rotate(-23deg) scale(.86); }
  74% { opacity: 1; transform: rotate(4deg); }

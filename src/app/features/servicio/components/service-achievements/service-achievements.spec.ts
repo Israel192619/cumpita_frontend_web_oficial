@@ -200,6 +200,17 @@ describe('Insignias personales de Servicio',()=>{
    ['El anillo de portales', 'anillo-portales', 'energia'],
    ['La Estrella de la Muerte', 'estrella-muerte', 'vuelo'],
   ]],
+  ['2026-12-24', [
+   ['La casa voladora de Up', 'casa-up', 'vuelo'],
+   ['La máquina de escribir de El resplandor', 'maquina-resplandor', 'velo'],
+   ['El Corazón del Océano', 'corazon-oceano', 'destello'],
+   ['El huevo de Alien', 'huevo-alien', 'humo'],
+   ['El casco de Iron Man', 'casco-iron-man', 'energia'],
+   ['La máscara del Depredador', 'mascara-depredador', 'termica'],
+   ['El casco de Darth Vader', 'casco-darth-vader', 'velo'],
+   ['El endoesqueleto T-800', 'endoesqueleto-t800', 'destello'],
+   ['El monolito de 2001', 'monolito-2001', 'tiempo'],
+  ]],
  ] as const)('usa los objetos y fondos del %s en la ficha y la celebración', (fecha, cinema) => {
   vi.setSystemTime(new Date(fecha + 'T16:00:00Z'));
   const metas = cinema.map(([nombre], index) => ({ nombre, cantidad: (index + 1) * 5 }));
