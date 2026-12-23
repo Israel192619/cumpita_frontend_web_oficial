@@ -77,8 +77,16 @@ export interface OfertaAsistenteMesero {
   detalle?: ServicioDetalle;
 }
 
+function destinoVisualFicha(ficha: ServicioFicha): 'mesa' | 'llevar' | 'delivery' | null {
+  if (ficha.destino_entrega) return ficha.destino_entrega;
+  if (ficha.tipo_orden === 'dine-in') return 'mesa';
+  if (ficha.tipo_orden === 'to-go') return 'llevar';
+  if (ficha.tipo_orden === 'delivery') return 'delivery';
+  return null;
+}
+
 function esFichaDeMesa(ficha: ServicioFicha): boolean {
-  return ficha.destino_entrega ? ficha.destino_entrega === 'mesa' : ficha.tipo_orden === 'dine-in';
+  return destinoVisualFicha(ficha) === 'mesa';
 }
 
 function faltanCubiertos(ficha: ServicioFicha): boolean {
@@ -184,7 +192,7 @@ export function seleccionarOfertaAsistenteMesero(
   selector: 'app-servicio-home',
   imports: [ServiceMobileNav, ServiceOrderDraftBanner, EntregaSostenida, DeliveryBoard, ServiceTicketChanges, ServiceStationQueue,ServiceFortressFrame, ServiceAchievements, ServiceProductImage,RouterLink, CommonModule, ReactiveFormsModule, Button, InputForm, Modal, Icon, LocationMap, MesasModalComponent],
   templateUrl: './servicio-home.html',
-  styleUrls: ['./servicio-home.css', './servicio-theme.css', './servicio-assistant.css', './servicio-tickets-redesign.css', './servicio-minimal.css', './servicio-header-modern.css', './servicio-ticket-modern.css', './servicio-preordenes.css', './servicio-dark-palette.css', './servicio-actions-modern.css', './servicio-text-size.css', './servicio-product-images.css', './servicio-fortress.css', './servicio-station-queue.css', './servicio-performance.css', './servicio-ayudar.css', './servicio-preparacion.css', './servicio-panel-ficha.css', './servicio-mobile-nav.css']
+  styleUrls: ['./servicio-home.css', './servicio-theme.css', './servicio-assistant.css', './servicio-tickets-redesign.css', './servicio-minimal.css', './servicio-header-modern.css', './servicio-ticket-modern.css', './servicio-preordenes.css', './servicio-dark-palette.css', './servicio-actions-modern.css', './servicio-text-size.css', './servicio-product-images.css', './servicio-fortress.css', './servicio-station-queue.css', './servicio-performance.css', './servicio-ayudar.css', './servicio-preparacion.css', './servicio-panel-ficha.css', './servicio-mobile-nav.css', './servicio-modo-rapido.css']
 })
 export class ServicioHome implements OnInit, OnDestroy {
   private readonly deliveryLocal = inject(DeliveryLocal);
@@ -372,7 +380,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   private esSopa(detalle: ServicioDetalle): boolean {
-    const texto = `${detalle.categoria || ''} ${detalle.producto || ''}`
+    const texto = `${detalle.categoria || ''} ${detalle.categoria_directa || ''} ${detalle.producto || ''}`
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     return /\bsopas?\b/.test(texto);
   }
@@ -401,6 +409,61 @@ export class ServicioHome implements OnInit, OnDestroy {
       return campos.some(campo => normalizar(campo ?? '').includes(consulta));
     });
   });
+
+  readonly modoRapidoServicio = signal(this.leerModoRapidoServicio());
+  readonly fichasRapidasAbiertas = signal<ReadonlySet<string>>(new Set());
+  readonly misFichasVisibles = computed(() => {
+    const fichas = this.misFichas();
+    if (!this.modoRapidoServicio()) return fichas;
+    const primeraAtencion = (ficha: ServicioFicha) => Number(this.esFichaDeMesa(ficha)
+      && !ficha.cubiertos_entregados && !ficha.detalles.some(detalle => detalle.servido));
+    return [...fichas].sort((a, b) => primeraAtencion(b) - primeraAtencion(a)
+      || b.tiempo_espera_minutos - a.tiempo_espera_minutos);
+  });
+
+  cambiarModoRapidoServicio(): void {
+    this.modoRapidoServicio.update(activo => !activo);
+    this.fichasRapidasAbiertas.set(new Set());
+    try { localStorage.setItem('tonito_servicio_modo_rapido', this.modoRapidoServicio() ? '1' : '0'); }
+    catch { /* Conserva la selección en memoria. */ }
+  }
+
+  private leerModoRapidoServicio(): boolean {
+    try { return localStorage.getItem('tonito_servicio_modo_rapido') === '1'; }
+    catch { return false; }
+  }
+
+  alternarFichaRapida(ficha: ServicioFicha): void {
+    const clave = this.claveFicha(ficha);
+    this.fichasRapidasAbiertas.update(abiertas => {
+      const siguientes = new Set(abiertas);
+      if (siguientes.has(clave)) siguientes.delete(clave);
+      else siguientes.add(clave);
+      return siguientes;
+    });
+  }
+
+  categoriasRapidas(categorias: GrupoDetalleServicio[][]): GrupoDetalleServicio[][] {
+    const primeraPrioridad = (grupos: GrupoDetalleServicio[]) => {
+      if (grupos.some(grupo => this.esSopa(grupo.detalles[0]) && this.esGrupoSalidaInmediataServicio(grupo))) return 0;
+      if (grupos.some(grupo => this.esGrupoSalidaInmediataServicio(grupo))) return 1;
+      return grupos.some(grupo => grupo.listo && !grupo.detalles[0].llevando_por_id) ? 2 : 3;
+    };
+
+    return categorias
+      .map(grupos => grupos.filter(grupo => !grupo.detalles[0].servido))
+      .map(grupos => ({ grupos, prioridad: primeraPrioridad(grupos) }))
+      .filter(({ grupos, prioridad }) => grupos.length && prioridad < 3)
+      .sort((a, b) => a.prioridad - b.prioridad)
+      .map(({ grupos }) => grupos);
+  }
+
+  bebidasMarcadasRapidas(ficha: ServicioFicha): { detalles: ServicioDetalle[]; cantidad: number } {
+    const detalles = ficha.detalles.filter(detalle => detalle.servido && !this.esSopa(detalle)
+      && esProductoSalidaInmediata(`${detalle.categoria ?? ''} ${detalle.categoria_directa ?? ''}`, detalle.producto));
+    const cantidad = detalles.reduce((total, detalle) => total + Number(detalle.cantidad || 1), 0);
+    return { detalles, cantidad };
+  }
 
   seleccionarPestanaServicio(vista: PestanaServicioMovil): void {
     if (vista === 'pos') {
@@ -2059,6 +2122,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   readonly esFichaDeMesa = esFichaDeMesa;
+  readonly destinoVisualFicha = destinoVisualFicha;
   readonly faltanCubiertos = faltanCubiertos;
 
   alternarCubiertos(ficha: ServicioFicha): void {
@@ -3051,6 +3115,7 @@ export class ServicioHome implements OnInit, OnDestroy {
     this.estacionColaSeleccionada.set(null);
     this.viendoAyuda.set(false);
     this.filtroAyuda.set('');
+    this.fichasRapidasAbiertas.set(new Set());
     this.notificacionesAbiertas.set(false);
     this.ayudasPendientes.set([]);
     this.logros.set(null);
