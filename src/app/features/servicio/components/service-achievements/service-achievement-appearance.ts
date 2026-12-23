@@ -45,6 +45,15 @@ const LOGROS_CINE = [
  { nombre: 'La Varita de Saúco', archivo: 'varita-sauco', efecto: 'varita', escalon: 7 },
  { nombre: ANILLO_DOCTOR_STRANGE, archivo: 'anillo-portales', efecto: 'energia', escalon: 8 },
  { nombre: 'La Estrella de la Muerte', archivo: 'estrella-muerte', efecto: 'vuelo', escalon: 9 },
+ { nombre: 'La casa voladora de Up', archivo: 'casa-up', efecto: 'vuelo', escalon: 1 },
+ { nombre: 'La máquina de escribir de El resplandor', archivo: 'maquina-resplandor', efecto: 'velo', escalon: 2 },
+ { nombre: 'El Corazón del Océano', archivo: 'corazon-oceano', efecto: 'destello', escalon: 3 },
+ { nombre: 'El huevo de Alien', archivo: 'huevo-alien', efecto: 'humo', escalon: 4 },
+ { nombre: 'El casco de Iron Man', archivo: 'casco-iron-man', efecto: 'energia', escalon: 5 },
+ { nombre: 'La máscara del Depredador', archivo: 'mascara-depredador', efecto: 'termica', escalon: 6 },
+ { nombre: 'El casco de Darth Vader', archivo: 'casco-darth-vader', efecto: 'velo', escalon: 7 },
+ { nombre: 'El endoesqueleto T-800', archivo: 'endoesqueleto-t800', efecto: 'destello', escalon: 8 },
+ { nombre: 'El monolito de 2001', archivo: 'monolito-2001', efecto: 'tiempo', escalon: 9 },
 ].map((logro, index) => {
  const base = '/images/logros/cine/' + logro.archivo;
  return {
