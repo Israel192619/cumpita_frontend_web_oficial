@@ -188,8 +188,9 @@
     }
   </ng-template>
 
-  <ng-template #fichaServicio let-ficha let-ayuda="ayuda">
-          <article class="work-ticket" [class.work-ticket--help]="ayuda" [class.has-fortress-frame]="nivelLogros()>0 && ficha.mesero_id===sesionSeleccionada()?.user?.id" [attr.id]="'servicio-ficha-' + (ficha.ficha_clave || ficha.id)"
+  <ng-template #fichaServicio let-ficha let-ayuda="ayuda" let-rapida="rapida">
+          @let compacta = rapida && !fichasRapidasAbiertas().has(claveFicha(ficha));
+          <article class="work-ticket" [class.work-ticket--compact]="compacta" [class.work-ticket--help]="ayuda" [class.has-fortress-frame]="nivelLogros()>0 && ficha.mesero_id===sesionSeleccionada()?.user?.id" [attr.id]="'servicio-ficha-' + (ficha.ficha_clave || ficha.id)"
             [class.ticket-confirmed-exit]="fichasSaliendo().has(ficha.ficha_clave || ficha.id)"
             [class.work-ticket--mesa]="ficha.tipo_orden === 'dine-in'"
             [class.work-ticket--llevar]="ficha.tipo_orden === 'to-go'"
@@ -199,18 +200,36 @@
             @if (ayuda) { <p class="help-ticket-label"><strong>AYUDANDO A {{ ficha.mesero }}</strong> · Ficha de un compañero</p> }
             @if(nivelLogros()>0 && ficha.mesero_id===sesionSeleccionada()?.user?.id){<app-service-fortress-frame [level]="nivelLogros()" />}
             @if (fichasSaliendo().has(ficha.ficha_clave || ficha.id)) { <div class="ticket-completion-overlay" aria-hidden="true"><span class="ticket-completion-symbol"><svg viewBox="0 0 100 100" fill="none" focusable="false"><circle cx="50" cy="50" r="48" fill="#61b83b"/><path d="m30 48 19 20 29-37 19 19a48 48 0 0 1-47 48Z" fill="#318c2e" opacity=".26"/><path d="m29 50 14 15 30-38" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div> }
+            @if (rapida) {
+              <button type="button" class="quick-ticket-header" [attr.aria-expanded]="!compacta"
+                (click)="alternarFichaRapida(ficha)">
+                <span class="quick-ticket-identity">
+                  <strong>{{ etiquetaUbicacion(ficha) }}</strong>
+                  @if (compacta) { <ng-container *ngTemplateOutlet="distintivoPreorden; context: { $implicit: ficha }" /> }
+                  <span>{{ ficha.cliente || 'Cliente no registrado' }}</span>
+                </span>
+                <span class="quick-ticket-meta">
+                  <span class="quick-ticket-wait" [class.wait-alert]="ficha.tiempo_espera_minutos >= 15">
+                    {{ ficha.tiempo_espera_minutos }} min
+                  </span>
+                  <span>{{ numeroVisualFicha(ficha) }} · {{ compacta ? 'Ver ficha' : 'Replegar' }}</span>
+                </span>
+              </button>
+            }
+            @if (!compacta) {
             @if (!ayuda && prioridadAsistenteServicio(ficha.id); as prioridad) { <div class="service-assistant-badge" [class.service-assistant-badge--now]="prioridad === 1">@if (prioridad === 1) { {{ tareaAsistenteParaFicha(ficha.id)?.titulo }} } @else { <span>SIGUE</span><b class="assistant-sequence-dots">{{ prioridad === 2 ? '··' : '···' }}</b> }</div> }
             <div class="ticket-head"><div class="ticket-number"><span>FICHA</span><h3>#{{ ficha.numero_orden }}@if (ficha.sufijo_ficha) { -{{ ficha.sufijo_ficha }} }</h3></div><div class="ticket-head-customer"><ng-container *ngTemplateOutlet="distintivoPreorden; context: { $implicit: ficha, conHorario: true }" /><strong>{{ ficha.cliente || 'Cliente no registrado' }}</strong><small>{{ etiquetaUbicacion(ficha) }}</small></div><div class="ticket-head-actions"><div class="ticket-corner-buttons"><button type="button" class="ticket-kitchen-tap" [class.is-sending]="procesando() === 'toque-cocina-' + (ficha.ficha_clave || ficha.id)" [disabled]="!!procesando() || ficha.estado === 'entregado'" aria-label="Dar toque a Cocina y Parrilla" title="Ubicar esta ficha en Cocina y Parrilla" (click)="darToqueCocina(ficha)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V5.5a1.5 1.5 0 0 1 3 0V10m0-4.5a1.5 1.5 0 0 1 3 0V10m0-3.5a1.5 1.5 0 0 1 3 0V11m0-2.5a1.5 1.5 0 0 1 3 0V14c0 4.4-2.6 7-7 7h-1.1a6 6 0 0 1-4.6-2.2L4.4 15a1.6 1.6 0 0 1 2.3-2.2L8 14"/></svg></button><button type="button" class="ticket-more-button" aria-label="Más acciones de la ficha" (click)="abrirAccionesFicha(ficha)">•••</button></div><div class="progress" [class.complete]="ficha.todo_listo" [style.--ticket-progress]="(ficha.total_items ? (ficha.listos / ficha.total_items) * 100 : 0) + '%'"><b>{{ ficha.listos }}/{{ ficha.total_items }}</b><small>listos</small></div></div>
             <div class="ticket-detail-meta"><span>Responsable: {{ ficha.mesero || 'Sin asignar' }}</span><span>{{ ficha.hora }}</span><span [class.wait-alert]="ficha.tiempo_espera_minutos >= 15">{{ formatearEspera(ficha.tiempo_espera_minutos) }} esperando</span></div>
             </div>
+            }
             @if (sesionSeleccionada(); as sesion) {
               @if (!ayuda && ficha.estado !== 'entregado' && ficha.mesero_id === sesion.user.id && ficha.cambios?.length) {
                 <app-service-ticket-changes [cambios]="ficha.cambios" [ficha]="claveFicha(ficha)" [mesero]="sesion.user.id" />
               }
             }
             <div class="ticket-attention">
-            @if(posicionesFicha(ficha).length) {<div class="ticket-station-positions" aria-label="Posición en las estaciones">@for(item of posicionesFicha(ficha);track item.estacion.id) {<button type="button" [class.is-next]="item.posicion===1" [class.is-complete]="item.posicion===null" (click)="abrirColaEstacion(item.estacion.id, ficha)"><span>{{item.estacion.nombre}}</span><strong>{{item.posicion===null ? 'Terminada' : item.posicion===1 ? (ficha.mesero_id===sesionSeleccionada()?.user?.id ? 'Tu ficha sigue' : 'Esta ficha sigue') : (item.posicion-1) + (item.posicion===2 ? ' ficha antes' : ' fichas antes')}}</strong>@if(item.bloqueada){<small>Espera otra estación</small>}</button>}</div>}
-            @if (sesionSeleccionada() && ficha.estado !== 'entregado' && esFichaDeMesa(ficha)) { <button type="button" class="ticket-cutlery-quick" [class.checked]="ficha.cubiertos_entregados" [disabled]="procesando() === 'cubiertos-' + ficha.id" (click)="alternarCubiertos(ficha)"><span class="cutlery-icon">🍴</span><span>{{ ficha.cubiertos_entregados ? 'Cubiertos entregados' : 'Marcar cubiertos' }}</span><b>{{ ficha.cubiertos_entregados ? '✓' : '' }}</b></button> }
+            @if(!compacta && posicionesFicha(ficha).length) {<div class="ticket-station-positions" aria-label="Posición en las estaciones">@for(item of posicionesFicha(ficha);track item.estacion.id) {<button type="button" [class.is-next]="item.posicion===1" [class.is-complete]="item.posicion===null" (click)="abrirColaEstacion(item.estacion.id, ficha)"><span>{{item.estacion.nombre}}</span><strong>{{item.posicion===null ? 'Terminada' : item.posicion===1 ? (ficha.mesero_id===sesionSeleccionada()?.user?.id ? 'Tu ficha sigue' : 'Esta ficha sigue') : (item.posicion-1) + (item.posicion===2 ? ' ficha antes' : ' fichas antes')}}</strong>@if(item.bloqueada){<small>Espera otra estación</small>}</button>}</div>}
+            @if (sesionSeleccionada() && ficha.estado !== 'entregado' && esFichaDeMesa(ficha) && (!compacta || !ficha.cubiertos_entregados)) { <button type="button" class="ticket-cutlery-quick" [class.checked]="ficha.cubiertos_entregados" [disabled]="procesando() === 'cubiertos-' + ficha.id" (click)="alternarCubiertos(ficha)"><span class="cutlery-icon">🍴</span><span>{{ ficha.cubiertos_entregados ? 'Cubiertos entregados' : 'Marcar cubiertos' }}</span><b>{{ ficha.cubiertos_entregados ? '✓' : '' }}</b></button> }
             @if (ficha.observaciones) { <aside class="order-general-comment"><strong>Comentario general</strong><p>{{ ficha.observaciones }}</p></aside> }
             @if (ficha.tipo_orden === 'delivery') {
               <div class="delivery-collection" [class.is-prepared]="ficha.delivery_cambio_preparado" [class.is-paid]="(ficha.saldo_pendiente ?? 0) <= 0">
@@ -228,8 +247,10 @@
             }
             </div>
             @let grupos = agruparDetalles(ficha);
+            @let categorias = agruparCategoriasFicha(grupos);
+            @let categoriasVisibles = compacta ? categoriasRapidas(categorias) : categorias;
             <div class="items" [style.--items-estimated-height]="(24 + grupos.length * 106) + 'px'">
-              @for (categoria of agruparCategoriasFicha(grupos); track categoria[0].categoriaId ?? categoria[0].categoria) {
+              @for (categoria of categoriasVisibles; track categoria[0].categoriaId ?? categoria[0].categoria) {
                 @let titulo = categoria[0];
                 @let claveEntrega = claveEntregaCategoria(ficha, titulo.categoriaId);
                 @let guia = destinoGuiaEntregaCategoria();
@@ -261,12 +282,12 @@
                   @for (grupo of categoria; track grupo.clave) {
                     @let detalle = grupo.detalles[0];
                     @let entregado = detalle.servido || ficha.estado === 'entregado';
-                    <button type="button" class="item" [class.ready]="entregado" [class.item--preparado]="grupo.listo && !entregado" [class.item--immediate]="esGrupoSalidaInmediataServicio(grupo, ficha)" [attr.aria-label]="ayuda ? (detalle.servido ? 'Corregir entrega de ' : 'Confirmar ayuda con ') + grupo.producto : null" [disabled]="!sesionSeleccionada() || ficha.estado === 'entregado' || confirmacionesPendientes().has(detalle.id) || (!!detalle.llevando_por_id && detalle.llevando_por_id !== sesionSeleccionada()?.user?.id) || (ayuda && !detalle.servido && !puedeMarcarAyuda(ficha, detalle))" (click)="confirmar(detalle.id, detalle.servido)">
+                    <button type="button" class="item" [class.ready]="entregado" [class.item--preparado]="grupo.listo && !entregado" [class.item--immediate]="esGrupoSalidaInmediataServicio(grupo, compacta ? undefined : ficha)" [attr.aria-label]="ayuda ? (detalle.servido ? 'Corregir entrega de ' : 'Confirmar ayuda con ') + grupo.producto : null" [disabled]="!sesionSeleccionada() || ficha.estado === 'entregado' || confirmacionesPendientes().has(detalle.id) || (!!detalle.llevando_por_id && detalle.llevando_por_id !== sesionSeleccionada()?.user?.id) || (ayuda && !detalle.servido && !puedeMarcarAyuda(ficha, detalle))" (click)="confirmar(detalle.id, detalle.servido)">
                       <span class="check">{{ entregado ? '✓' : '' }}</span>
-                      @if (grupo.imagenUrl) { <app-service-product-image [url]="grupo.imagenUrl" /> }<span class="item-copy"><b><em>{{ grupo.cantidad }}×</em> {{ grupo.producto }}</b>@if (grupo.opcionesEstilo.length) { <small class="modifier-compact-list">@for (opcion of grupo.opcionesEstilo; track $index) { <span>{{ opcion.nombre }}</span> }</small> }@if (grupo.nota) { <small class="item-note">Nota: {{ grupo.nota }}</small> }@if (grupo.detalles[0].entregado_por) { <small class="service-delivered-by">Entregado por {{ grupo.detalles[0].entregado_por }}</small> }</span>
-                      @if (grupo.precioUnitario > 0) { <span class="ticket-row-price">{{ formatearPrecio(grupo.precioUnitario) }}</span> }
+                      @if (!compacta && grupo.imagenUrl) { <app-service-product-image [url]="grupo.imagenUrl" /> }<span class="item-copy"><b><em>{{ grupo.cantidad }}×</em> {{ grupo.producto }}</b>@if (grupo.opcionesEstilo.length) { <small class="modifier-compact-list">@for (opcion of grupo.opcionesEstilo; track $index) { <span>{{ opcion.nombre }}</span> }</small> }@if (grupo.nota) { <small class="item-note">Nota: {{ grupo.nota }}</small> }@if (grupo.detalles[0].entregado_por) { <small class="service-delivered-by">Entregado por {{ grupo.detalles[0].entregado_por }}</small> }</span>
+                      @if (!compacta && grupo.precioUnitario > 0) { <span class="ticket-row-price">{{ formatearPrecio(grupo.precioUnitario) }}</span> }
                       <span class="item-progress">
-                        @if (!entregado && detalle.preparacion; as preparacion) {
+                        @if (!compacta && !entregado && detalle.preparacion; as preparacion) {
                           @if (preparacion.cocina !== null) {
                             <span class="station-badge station-badge--cocina" [class.station-badge--lista]="preparacion.cocina" [title]="preparacion.cocina ? 'Cocina lista' : 'Cocina en preparación'">Cocina</span>
                           }
@@ -276,10 +297,12 @@
                         }
                         @if (entregado) {
                           <span class="state">Entregado</span>
-                        } @else if (esGrupoSalidaInmediataServicio(grupo, ficha)) {
-                          <span class="state">Servir primero</span>
+                        } @else if (esGrupoSalidaInmediataServicio(grupo, compacta ? undefined : ficha)) {
+                          <span class="state">{{ compacta && grupo.listo ? 'Listo · Primero' : 'Servir primero' }}</span>
                         } @else if (detalle.llevando_por) {
                           <span class="state">{{ detalle.llevando_por }} lo lleva</span>
+                        } @else if (compacta) {
+                          <span class="state">{{ grupo.listo ? 'Listo' : 'En preparación' }}</span>
                         }
                       </span>
                     </button>
@@ -288,7 +311,10 @@
                 </section>
               }
             </div>
-            @if (sesionSeleccionada()) { <div class="ticket-footer-actions"><button type="button" class="ticket-add-product" (click)="abrirOrdenDesdeFicha(ficha)">＋ AGREGAR PRODUCTO</button>@if (ficha.estado !== 'entregado' && ficha.mesero_id === sesionSeleccionada()?.user?.id) { <button type="button" class="deliver" [disabled]="!ficha.todo_listo || faltanCubiertos(ficha) || tieneProductosEnCamino(ficha) || procesando() === 'entregar-' + ficha.id" [title]="faltanCubiertos(ficha) ? 'Marca los cubiertos como entregados' : !ficha.todo_listo ? 'Confirma todos los productos' : ''" (click)="entregar(ficha)">ENTREGAR</button> } @else if (ficha.estado !== 'entregado' && !ficha.mesero_id) { <button type="button" class="ticket-take" [disabled]="!!procesando()" (click)="tomar(ficha)">TOMAR FICHA</button> }</div> }
+            @if (compacta && !categoriasVisibles.length && !ficha.todo_listo) {
+              <p class="quick-ticket-waiting">Ver ficha para los demás productos.</p>
+            }
+            @if (sesionSeleccionada() && (!compacta || (ficha.todo_listo && !faltanCubiertos(ficha) && !tieneProductosEnCamino(ficha)))) { <div class="ticket-footer-actions">@if (!compacta) { <button type="button" class="ticket-add-product" (click)="abrirOrdenDesdeFicha(ficha)">＋ AGREGAR PRODUCTO</button> }@if (ficha.estado !== 'entregado' && ficha.mesero_id === sesionSeleccionada()?.user?.id) { <button type="button" class="deliver" [disabled]="!ficha.todo_listo || faltanCubiertos(ficha) || tieneProductosEnCamino(ficha) || procesando() === 'entregar-' + ficha.id" [title]="faltanCubiertos(ficha) ? 'Marca los cubiertos como entregados' : !ficha.todo_listo ? 'Confirma todos los productos' : ''" (click)="entregar(ficha)">ENTREGAR</button> } @else if (ficha.estado !== 'entregado' && !ficha.mesero_id) { <button type="button" class="ticket-take" [disabled]="!!procesando()" (click)="tomar(ficha)">TOMAR FICHA</button> }</div> }
           </article>
   </ng-template>
 
@@ -376,9 +402,19 @@
     } @else if (!sesionSeleccionada() && esAccesoPrincipal()) {
       <button type="button" class="signin-callout" (click)="iniciarSesionPrincipal()"><b>Entrar a Servicio</b><span>Tu sesión general continúa activa. No necesitas PIN.</span></button>
     } @else {
-      <div class="my-grid">
-        @for (ficha of misFichas(); track ficha.ficha_clave || ficha.id) {
-          <ng-container *ngTemplateOutlet="fichaServicio; context: { $implicit: ficha }" />
+      @if (sesionSeleccionada()) {
+        <div class="quick-service-toolbar">
+          <button type="button" role="switch" [attr.aria-checked]="modoRapidoServicio()"
+            (click)="cambiarModoRapidoServicio()">
+            <app-icon name="restaurant" [size]="17" aria-hidden="true" />
+            Modo rápido
+            <span class="quick-service-switch" aria-hidden="true"></span>
+          </button>
+        </div>
+      }
+      <div class="my-grid" [class.quick-service-grid]="modoRapidoServicio()">
+        @for (ficha of misFichasVisibles(); track ficha.ficha_clave || ficha.id) {
+          <ng-container *ngTemplateOutlet="fichaServicio; context: { $implicit: ficha, rapida: modoRapidoServicio() && esFichaDeMesa(ficha) }" />
         } @empty { <div class="empty-card">No tienes fichas en atención.</div> }
       </div>
     }
