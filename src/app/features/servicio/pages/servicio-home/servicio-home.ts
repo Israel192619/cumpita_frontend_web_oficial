@@ -77,8 +77,16 @@ export interface OfertaAsistenteMesero {
   detalle?: ServicioDetalle;
 }
 
+function destinoVisualFicha(ficha: ServicioFicha): 'mesa' | 'llevar' | 'delivery' | null {
+  if (ficha.destino_entrega) return ficha.destino_entrega;
+  if (ficha.tipo_orden === 'dine-in') return 'mesa';
+  if (ficha.tipo_orden === 'to-go') return 'llevar';
+  if (ficha.tipo_orden === 'delivery') return 'delivery';
+  return null;
+}
+
 function esFichaDeMesa(ficha: ServicioFicha): boolean {
-  return ficha.destino_entrega ? ficha.destino_entrega === 'mesa' : ficha.tipo_orden === 'dine-in';
+  return destinoVisualFicha(ficha) === 'mesa';
 }
 
 function faltanCubiertos(ficha: ServicioFicha): boolean {
@@ -2107,6 +2115,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   readonly esFichaDeMesa = esFichaDeMesa;
+  readonly destinoVisualFicha = destinoVisualFicha;
   readonly faltanCubiertos = faltanCubiertos;
 
   alternarCubiertos(ficha: ServicioFicha): void {

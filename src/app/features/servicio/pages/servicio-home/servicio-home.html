@@ -190,11 +190,12 @@
 
   <ng-template #fichaServicio let-ficha let-ayuda="ayuda" let-rapida="rapida">
           @let compacta = rapida && !fichasRapidasAbiertas().has(claveFicha(ficha));
+          @let destinoVisual = destinoVisualFicha(ficha);
           <article class="work-ticket" [class.work-ticket--compact]="compacta" [class.work-ticket--help]="ayuda" [class.has-fortress-frame]="nivelLogros()>0 && ficha.mesero_id===sesionSeleccionada()?.user?.id" [attr.id]="'servicio-ficha-' + (ficha.ficha_clave || ficha.id)"
             [class.ticket-confirmed-exit]="fichasSaliendo().has(ficha.ficha_clave || ficha.id)"
-            [class.work-ticket--mesa]="ficha.tipo_orden === 'dine-in'"
-            [class.work-ticket--llevar]="ficha.tipo_orden === 'to-go'"
-            [class.work-ticket--delivery]="ficha.tipo_orden === 'delivery'"
+            [class.work-ticket--mesa]="destinoVisual === 'mesa'"
+            [class.work-ticket--llevar]="destinoVisual === 'llevar'"
+            [class.work-ticket--delivery]="destinoVisual === 'delivery'"
             [class.work-ticket--assistant-now]="!ayuda && prioridadAsistenteServicio(ficha.id) === 1"
             [class.work-ticket--assistant-next]="!ayuda && prioridadAsistenteServicio(ficha.id) > 1">
             @if (ayuda) { <p class="help-ticket-label"><strong>AYUDANDO A {{ ficha.mesero }}</strong> · Ficha de un compañero</p> }
@@ -372,10 +373,11 @@
       <ng-container *ngTemplateOutlet="paginadorHistorial" />
       <div class="my-grid delivered-grid">
         @for (ficha of historialVisible().fichas; track ficha.ficha_clave || ficha.id) {
+          @let destinoVisual = destinoVisualFicha(ficha);
           <article class="work-ticket delivered-ticket" [class.has-fortress-frame]="nivelLogros()>0 && ficha.mesero_id===sesionSeleccionada()?.user?.id"
-            [class.work-ticket--mesa]="ficha.tipo_orden === 'dine-in'"
-            [class.work-ticket--llevar]="ficha.tipo_orden === 'to-go'"
-            [class.work-ticket--delivery]="ficha.tipo_orden === 'delivery'">
+            [class.work-ticket--mesa]="destinoVisual === 'mesa'"
+            [class.work-ticket--llevar]="destinoVisual === 'llevar'"
+            [class.work-ticket--delivery]="destinoVisual === 'delivery'">
             @if(nivelLogros()>0 && ficha.mesero_id===sesionSeleccionada()?.user?.id){<app-service-fortress-frame [level]="nivelLogros()" />}
             <div class="ticket-head">
               <div><span>FICHA ENTREGADA</span><ng-container *ngTemplateOutlet="distintivoPreorden; context: { $implicit: ficha }" /><h3>#{{ ficha.numero_orden }}@if (ficha.sufijo_ficha) { -{{ ficha.sufijo_ficha }} }</h3><small class="ticket-table">{{ etiquetaUbicacion(ficha) }}</small></div>

@@ -61,6 +61,11 @@
   cursor: pointer;
 }
 
+.service-page .work-ticket--compact .quick-ticket-header {
+  border-inline-start: 4px solid var(--ticket-accent);
+  background: color-mix(in srgb, var(--ticket-accent) 10%, var(--color-surface));
+}
+
 .quick-ticket-header:focus-visible, .quick-service-toolbar button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
