@@ -476,8 +476,8 @@ export class DeliveryBoard {
       try {
         const aceptado = await firstValueFrom(this.dialogo.confirm({
           title: '¿Desactivar Última vez?',
-          message: 'Las fichas que se acomodaron automáticamente hoy volverán a Sin ubicación. '
-            + 'Las fichas que moviste a mano se quedan donde las pusiste.',
+          message: 'Este cambio se aplica a todo el tablero. Las fichas acomodadas automáticamente hoy volverán a Sin ubicación. '
+            + 'Las que se movieron a mano mantienen su lugar.',
           confirmText: 'Desactivar',
           cancelText: 'Cancelar',
         }).pipe(takeUntilDestroyed(this.destroyRef)), { defaultValue: false });

@@ -15,7 +15,7 @@
       }
       @if (errorPago()) { <p class="split-context split-context--notice" role="alert">{{ errorPago() }}</p> }
       @if (!efectivoHabilitado()) {
-        <p class="split-context split-context--notice">La caja de delivery no está disponible. Puedes registrar el pago por QR.</p>
+        <p class="split-context split-context--notice">Para cobrar en efectivo, Administración debe configurar un responsable de caja de delivery con una caja abierta. Puedes registrar pagos por QR.</p>
       }
       <div class="payment-mode-switch" *ngIf="!isRefundMode()">
         <button type="button" [class.active]="!modoPagoDividido()" (click)="activarPagoDividido(false)" [disabled]="isProcessing()">Pago único</button>
