@@ -380,7 +380,7 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   private esSopa(detalle: ServicioDetalle): boolean {
-    const texto = `${detalle.categoria || ''} ${detalle.producto || ''}`
+    const texto = `${detalle.categoria || ''} ${detalle.categoria_directa || ''} ${detalle.producto || ''}`
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     return /\bsopas?\b/.test(texto);
   }
@@ -456,6 +456,13 @@ export class ServicioHome implements OnInit, OnDestroy {
       .filter(({ grupos, prioridad }) => grupos.length && prioridad < 3)
       .sort((a, b) => a.prioridad - b.prioridad)
       .map(({ grupos }) => grupos);
+  }
+
+  bebidasMarcadasRapidas(ficha: ServicioFicha): { detalles: ServicioDetalle[]; cantidad: number } {
+    const detalles = ficha.detalles.filter(detalle => detalle.servido && !this.esSopa(detalle)
+      && esProductoSalidaInmediata(`${detalle.categoria ?? ''} ${detalle.categoria_directa ?? ''}`, detalle.producto));
+    const cantidad = detalles.reduce((total, detalle) => total + Number(detalle.cantidad || 1), 0);
+    return { detalles, cantidad };
   }
 
   seleccionarPestanaServicio(vista: PestanaServicioMovil): void {

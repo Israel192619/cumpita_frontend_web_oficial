@@ -315,6 +315,29 @@
             @if (compacta && !categoriasVisibles.length && !ficha.todo_listo) {
               <p class="quick-ticket-waiting">Ver ficha para los demás productos.</p>
             }
+            @if (compacta) {
+              @let bebidasMarcadas = bebidasMarcadasRapidas(ficha);
+              @if (bebidasMarcadas.cantidad) {
+                <details class="quick-ticket-served-drinks">
+                  <summary>Bebidas · {{ bebidasMarcadas.cantidad }} {{ bebidasMarcadas.cantidad === 1 ? 'marcada' : 'marcadas' }} <span aria-hidden="true">✓</span></summary>
+                  <ul>
+                    @for (bebida of bebidasMarcadas.detalles; track bebida.id) {
+                      <li>
+                        <span><strong>{{ bebida.cantidad }}× {{ bebida.producto }}</strong>
+                          @if ((bebida.opciones_resumen ?? bebida.opciones).length) {
+                            <small>{{ (bebida.opciones_resumen ?? bebida.opciones).join(' · ') }}</small>
+                          }
+                          @if (bebida.nota) { <small>{{ bebida.nota }}</small> }
+                        </span>
+                        <button type="button" [attr.aria-label]="'Desmarcar ' + bebida.producto"
+                          [disabled]="!sesionSeleccionada() || ficha.estado === 'entregado' || confirmacionesPendientes().has(bebida.id) || (!!bebida.llevando_por_id && bebida.llevando_por_id !== sesionSeleccionada()?.user?.id)"
+                          (click)="confirmar(bebida.id, true)">Desmarcar</button>
+                      </li>
+                    }
+                  </ul>
+                </details>
+              }
+            }
             @if (sesionSeleccionada() && (!compacta || (ficha.todo_listo && !faltanCubiertos(ficha) && !tieneProductosEnCamino(ficha)))) { <div class="ticket-footer-actions">@if (!compacta) { <button type="button" class="ticket-add-product" (click)="abrirOrdenDesdeFicha(ficha)">＋ AGREGAR PRODUCTO</button> }@if (ficha.estado !== 'entregado' && ficha.mesero_id === sesionSeleccionada()?.user?.id) { <button type="button" class="deliver" [disabled]="!ficha.todo_listo || faltanCubiertos(ficha) || tieneProductosEnCamino(ficha) || procesando() === 'entregar-' + ficha.id" [title]="faltanCubiertos(ficha) ? 'Marca los cubiertos como entregados' : !ficha.todo_listo ? 'Confirma todos los productos' : ''" (click)="entregar(ficha)">ENTREGAR</button> } @else if (ficha.estado !== 'entregado' && !ficha.mesero_id) { <button type="button" class="ticket-take" [disabled]="!!procesando()" (click)="tomar(ficha)">TOMAR FICHA</button> }</div> }
           </article>
   </ng-template>
