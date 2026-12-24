@@ -256,10 +256,12 @@
           (pointermove)="moveModifierCopy($event)"
           (pointerup)="finishModifierCopy($event)"
           (pointercancel)="cancelModifierCopy()">
-          <span class="modifier-chip" *ngFor="let mod of (item.modificadores || [])" [ngStyle]="modifierChipStyle(item, mod)">
-            {{ mod.opcion_nombre }}
-            <span class="modifier-price" *ngIf="mod.precio_extra > 0">+{{ formatPrice(mod.precio_extra) }}</span>
-          </span>
+          @for (mod of cartModifierChips(item); track $index) {
+            <span class="modifier-chip" [ngStyle]="modifierChipStyle(item, mod)">
+              {{ mod.opcion_nombre }}
+              <span class="modifier-price" *ngIf="mod.precio_extra > 0">+{{ formatPrice(mod.precio_extra) }}</span>
+            </span>
+          }
         </div>
         <ng-template #modifierPlaceholder>
           <span *ngIf="hasProductModifiers(item)" class="modifier-empty">Sin adicionales</span>

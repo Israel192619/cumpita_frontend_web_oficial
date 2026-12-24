@@ -24,6 +24,59 @@ function crearComponente(renderizar = false) {
   return TestBed.createComponent(CartPanelComponent);
 }
 
+describe('Resumen de guarniciones en Caja', () => {
+  it.each(['Pescado grande', 'Pollo de una presa'])('muestra Normal solo con la selección completa de %s', nombre => {
+    const fixture = crearComponente(true);
+    const opciones: ModificadorOpcion[] = ['Mote', 'Yuca', 'Ensalada', 'Papa hervida', 'Arroz'].map((opcion, index) => ({
+      id: index + 1, nombre: opcion, activo: true, predeterminado: index < 4, precio_extra: 0,
+    }));
+    const grupo: ModificadorEstructurado = {
+      id: 20, nombre: 'Guarniciones', tipo: 'multiple', requerido: false, activo: true, opciones,
+    };
+    const guarniciones = opciones.map(opcion => ({
+      modificador_id: grupo.id, opcion_id: opcion.id, opcion_nombre: opcion.nombre, precio_extra: 0,
+    }));
+    const otro = { modificador_id: 30, opcion_id: 31, opcion_nombre: 'Pecho', precio_extra: 0 };
+    const item: CartItem = {
+      id: 1, cantidad: 1, precio_unitario: 45, subtotal: 45,
+      producto: { id: 7, categoria_id: 1, nombre, precio: 45, activo: true, maneja_stock: false, modificadores: [grupo] },
+    };
+    const etiquetas = (modificadores: NonNullable<CartItem['modificadores']>) => {
+      fixture.componentRef.setInput('items', [{ ...item, modificadores }]);
+      fixture.detectChanges();
+      const chips: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.modifier-chip'));
+      return chips.map(chip => chip.textContent?.trim());
+    };
+
+    expect(etiquetas([...guarniciones.slice(0, 4).reverse(), otro])).toEqual(['Normal', 'Pecho']);
+    expect(etiquetas([...guarniciones.slice(1, 4), otro])).toEqual(['Yuca', 'Ensalada', 'Papa hervida', 'Pecho']);
+    expect(etiquetas(guarniciones.slice(1, 5))).toEqual(['Yuca', 'Ensalada', 'Papa hervida', 'Arroz']);
+    fixture.componentRef.setInput('operationMode', 'preorden');
+    expect(etiquetas(guarniciones.slice(0, 4))).toEqual(['Mote', 'Yuca', 'Ensalada', 'Papa hervida']);
+    fixture.destroy();
+  });
+
+  it('usa la combinación predeterminada configurada cuando difiere de las opciones marcadas como predeterminadas', () => {
+    const fixture = crearComponente();
+    const mote = { id: 1, nombre: 'Mote', activo: true, predeterminado: true, precio_extra: 0 };
+    const yuca = { id: 2, nombre: 'Yuca', activo: true, predeterminado: false, precio_extra: 2 };
+    const item: CartItem = {
+      id: 1, cantidad: 1, precio_unitario: 45, subtotal: 47,
+      producto: {
+        id: 7, categoria_id: 1, nombre: 'Pescado', precio: 45, activo: true, maneja_stock: false,
+        modificadores: [{ id: 20, nombre: 'Guarniciones', tipo: 'multiple', requerido: false, activo: true, opciones: [mote, yuca] }],
+        combinaciones: [{ id: 3, nombre: 'Normal', activo: true, predeterminada: true, orden: 1, opciones: [yuca] }],
+      },
+      modificadores: [{ modificador_id: 20, opcion_id: yuca.id, opcion_nombre: yuca.nombre, precio_extra: 2 }],
+    };
+    expect(fixture.componentInstance.cartModifierChips(item)).toEqual([
+      { modificador_id: 20, opcion_id: yuca.id, opcion_nombre: 'Normal', precio_extra: 2 },
+    ]);
+    expect(item.modificadores?.[0].opcion_nombre).toBe('Yuca');
+    fixture.destroy();
+  });
+});
+
 describe('Scroll del modal de modificadores', () => {
   it.each([
     { producto: 'Pescado', grupo: 'Guarniciones', opcion: 'Yuca', predeterminado: true, manejaStock: false },

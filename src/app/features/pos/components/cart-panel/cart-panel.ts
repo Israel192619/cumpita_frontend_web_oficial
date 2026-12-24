@@ -8,6 +8,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { orderCreatorLabel } from '../../services/order-creator';
 import { agruparCarrito } from '../../services/cart-groups';
+import { esGrupoGuarniciones, getDefaultCartModifiers } from '../../services/cart-default-modifiers';
 import { Component, computed, untracked, DestroyRef, effect, ElementRef, inject, input, output, signal } from '@angular/core';
 import { ConfiguracionService } from '@app/core/services/configuracion-service';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -51,6 +52,33 @@ export class CartPanelComponent {
   modifierChipStyle(item: CartItem, modificador: CartItemModificador): Record<string, string> | null {
     const color = (item.producto.modificadores || []).find(group => group.id === modificador.modificador_id)?.color_fondo;
     return modifierColorStyle(color);
+  }
+
+  cartModifierChips(item: CartItem): CartItemModificador[] {
+    const seleccionados = item.modificadores ?? [];
+    const producto = item.producto;
+    if (this.operationMode() !== 'pos' || !/\b(?:pescados?|pollos?)\b/i.test(
+      `${producto.nombre} ${producto.categoria?.nombre ?? ''}`
+    )) return seleccionados;
+
+    const grupos = (producto.modificadores ?? []).filter(esGrupoGuarniciones);
+    if (!grupos.length) return seleccionados;
+    const idsGrupos = new Set(grupos.map(grupo => grupo.id));
+    const idsOpciones = new Set(grupos.flatMap(grupo => (grupo.opciones ?? []).map(opcion => opcion.id)));
+    const esGuarnicion = (mod: CartItemModificador) => idsGrupos.has(mod.modificador_id) || idsOpciones.has(mod.opcion_id);
+    const guarniciones = seleccionados.filter(esGuarnicion);
+    const normales = getDefaultCartModifiers(producto).filter(esGuarnicion);
+    const idsElegidos = new Set(guarniciones.map(mod => mod.opcion_id));
+    if (!normales.length || guarniciones.length !== normales.length || !normales.every(mod => idsElegidos.has(mod.opcion_id))) {
+      return seleccionados;
+    }
+
+    const etiqueta = {
+      ...normales[0],
+      opcion_nombre: 'Normal',
+      precio_extra: guarniciones.reduce((total, mod) => total + Number(mod.precio_extra), 0),
+    };
+    return seleccionados.flatMap(mod => mod === guarniciones[0] ? [etiqueta] : esGuarnicion(mod) ? [] : [mod]);
   }
   stockAdjusted = output<void>();
   restockOption = signal<ModificadorOpcion | null>(null);
@@ -1702,7 +1730,7 @@ export class CartPanelComponent {
     if (!item || combinaciones.length === 0) return;
 
     const gruposGuarniciones = new Set((item.producto.modificadores ?? [])
-      .filter(grupo => grupo.nombre.trim().toLowerCase() === 'guarniciones')
+      .filter(esGrupoGuarniciones)
       .map(grupo => grupo.id));
     const seleccionadas = new Set(modificadores
       .filter(mod => gruposGuarniciones.has(mod.modificador_id))
