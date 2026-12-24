@@ -67,18 +67,29 @@ export class CartPanelComponent {
     const idsOpciones = new Set(grupos.flatMap(grupo => (grupo.opciones ?? []).map(opcion => opcion.id)));
     const esGuarnicion = (mod: CartItemModificador) => idsGrupos.has(mod.modificador_id) || idsOpciones.has(mod.opcion_id);
     const guarniciones = seleccionados.filter(esGuarnicion);
+    if (!guarniciones.length) return seleccionados;
+
     const normales = getDefaultCartModifiers(producto).filter(esGuarnicion);
     const idsElegidos = new Set(guarniciones.map(mod => mod.opcion_id));
-    if (!normales.length || guarniciones.length !== normales.length || !normales.every(mod => idsElegidos.has(mod.opcion_id))) {
-      return seleccionados;
-    }
+    const coincide = (ids: number[]) => ids.length === guarniciones.length
+      && new Set(ids).size === idsElegidos.size && ids.every(id => idsElegidos.has(id));
+    const alternativa = (producto.combinaciones ?? []).find(combinacion => combinacion.activo
+      && ['alternativo', 'alternativa'].includes(combinacion.nombre.trim().toLowerCase())
+      && coincide((combinacion.opciones ?? []).map(opcion => opcion.id).filter(id => idsOpciones.has(id))));
+    const esNormal = coincide(normales.map(mod => mod.opcion_id));
+    if (!esNormal && !alternativa) return seleccionados;
+
+    const nombre = alternativa && (!esNormal || alternativa.id === item.combinacion_id) ? 'Alternativo' : 'Normal';
+    const primera = guarniciones[0];
 
     const etiqueta = {
-      ...normales[0],
-      opcion_nombre: 'Normal',
+      ...primera,
+      modificador_id: grupos.find(grupo => grupo.opciones?.some(opcion => opcion.id === primera.opcion_id))?.id
+        ?? primera.modificador_id,
+      opcion_nombre: nombre,
       precio_extra: guarniciones.reduce((total, mod) => total + Number(mod.precio_extra), 0),
     };
-    return seleccionados.flatMap(mod => mod === guarniciones[0] ? [etiqueta] : esGuarnicion(mod) ? [] : [mod]);
+    return seleccionados.flatMap(mod => mod === primera ? [etiqueta] : esGuarnicion(mod) ? [] : [mod]);
   }
   stockAdjusted = output<void>();
   restockOption = signal<ModificadorOpcion | null>(null);
