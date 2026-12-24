@@ -31,6 +31,8 @@ export class CheckoutModalComponent implements OnChanges {
   titulo = input<string | null>(null);
   anotacionDelivery = input<{ monto: number; comentarios: string[] } | null>(null);
   efectivoHabilitado = input(true);
+  avisoEfectivo = input<string | null>(null);
+  cajaEfectivo = input<{ id: number; responsable: string | null } | null>(null);
   errorPago = input('');
   items = input<CartItem[]>([]);
   total = input<number>(0);

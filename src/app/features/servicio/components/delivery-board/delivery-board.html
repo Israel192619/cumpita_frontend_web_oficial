@@ -446,7 +446,8 @@
   <app-checkout-modal cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
     [titulo]="'Cobrar pedido #' + pago.tarjeta.numero_orden"
     [items]="pago.items" [total]="pago.detalle.total" [remainingAmount]="pago.detalle.saldo"
-    [efectivoHabilitado]="pago.detalle.efectivo_habilitado" [errorPago]="errorPago()"
+    [efectivoHabilitado]="pago.detalle.efectivo_habilitado" [avisoEfectivo]="pago.detalle.aviso_efectivo ?? null"
+    [cajaEfectivo]="pago.detalle.caja_efectivo ?? null" [errorPago]="errorPago()"
     [isOpen]="true" [isProcessing]="procesandoPago()" orderType="delivery" [anotacionDelivery]="pagoAnotado()"
     (checkoutConfirmed)="confirmarCobro($event)" (checkoutCancelled)="cobro.set(null)" />
 }
