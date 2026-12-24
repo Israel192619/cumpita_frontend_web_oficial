@@ -56,6 +56,33 @@ describe('Resumen de guarniciones en Caja', () => {
     fixture.destroy();
   });
 
+  it('muestra Alternativo solo si coinciden todas las guarniciones de la combinación', () => {
+    const fixture = crearComponente(true);
+    const opciones: ModificadorOpcion[] = ['Mote', 'Yuca', 'Ensalada', 'Papa hervida'].map((nombre, index) => ({
+      id: index + 1, nombre, activo: true, predeterminado: index !== 3, precio_extra: 0,
+    }));
+    const guarniciones = opciones.map(opcion => ({
+      modificador_id: 20, opcion_id: opcion.id, opcion_nombre: opcion.nombre, precio_extra: 0,
+    }));
+    const termino = { modificador_id: 30, opcion_id: 31, opcion_nombre: 'Al carbón', precio_extra: 0 };
+    const item: CartItem = {
+      id: 1, cantidad: 1, precio_unitario: 45, subtotal: 45, combinacion_id: 4,
+      producto: {
+        id: 7, categoria_id: 1, nombre: 'Pescado', precio: 45, activo: true, maneja_stock: false,
+        modificadores: [{ id: 20, nombre: 'Guarniciones', tipo: 'multiple', requerido: false, activo: true, opciones }],
+        combinaciones: [{ id: 4, nombre: 'ALTERNATIVO', activo: true, predeterminada: false, orden: 2, opciones: opciones.slice(1) }],
+      },
+    };
+    fixture.componentRef.setInput('items', [{ ...item, modificadores: [...guarniciones.slice(1).reverse(), termino] }]);
+    fixture.detectChanges();
+    const chips = () => Array.from(fixture.nativeElement.querySelectorAll('.modifier-chip'), (chip: HTMLElement) => chip.textContent?.trim());
+    expect(chips()).toEqual(['Alternativo', 'Al carbón']);
+    fixture.componentRef.setInput('items', [{ ...item, modificadores: [...guarniciones.slice(1, 3), termino] }]);
+    fixture.detectChanges();
+    expect(chips()).toEqual(['Yuca', 'Ensalada', 'Al carbón']);
+    fixture.destroy();
+  });
+
   it('usa la combinación predeterminada configurada cuando difiere de las opciones marcadas como predeterminadas', () => {
     const fixture = crearComponente();
     const mote = { id: 1, nombre: 'Mote', activo: true, predeterminado: true, precio_extra: 0 };
