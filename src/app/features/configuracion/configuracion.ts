@@ -1,5 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
-import { AsignacionMesero, ConfiguracionService } from '../../core/services/configuracion-service';
+import { AsignacionMesero, CajaDeliveryAbierta, ConfiguracionService } from '../../core/services/configuracion-service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, catchError, exhaustMap, filter, interval, merge } from 'rxjs';
+import { ReverbService } from '../../core/services/reverb-service';
 import { LocationMap, MapLocation } from '../../shared/components/location-map/location-map';
 
 type CampoAsignacion = Exclude<keyof AsignacionMesero, 'id'>;
@@ -54,18 +57,27 @@ type CampoAsignacion = Exclude<keyof AsignacionMesero, 'id'>;
         </div>
         <div class="save-location"><button type="button" [disabled]="cargando() || guardandoDelivery() || !asignacionesEditadas().size" (click)="guardarMeserosDelivery()">{{ guardandoDelivery() ? 'Guardando…' : 'Guardar asignaciones' }}</button></div>
         @if (mensajeAsignaciones()) { <p role="status">{{ mensajeAsignaciones() }}</p> }
-        <div class="setting">
-          <label>
-            <strong>Caja para efectivo de delivery</strong>
-            <select class="delivery-cash-owner" [disabled]="cargando() || guardandoCajaDelivery()"
-              (change)="guardarCajaDelivery($any($event.target))">
-              <option value="" [selected]="config.cajaDeliveryResponsableId() === null">Sin caja · Solo QR</option>
-              @for (cajero of config.responsablesCajaDelivery(); track cajero.id) {
-                <option [value]="cajero.id" [selected]="cajero.id === config.cajaDeliveryResponsableId()">{{ cajero.name }}</option>
-              }
-            </select>
-            <small>Los cobros en efectivo se registran en la caja abierta de este responsable. El mesero debe entregar el efectivo a esa caja.</small>
-          </label>
+        <div class="setting delivery-cash-setting">
+          <div>
+            <strong id="delivery-cash-title">Caja para efectivo de Delivery</strong>
+            @if (cargando()) {
+              <small>Buscando cajas abiertas…</small>
+            } @else if (config.cajasDeliveryAbiertas().length === 1) {
+              <p><strong>{{ nombreCajaDelivery(config.cajasDeliveryAbiertas()[0]) }}</strong> · Automática</p>
+              <small>Es la única caja abierta. Aquí se registrarán los cobros en efectivo.</small>
+            } @else if (config.cajasDeliveryAbiertas().length > 1) {
+              <select class="delivery-cash-owner" aria-labelledby="delivery-cash-title"
+                [disabled]="guardandoCajaDelivery()" (change)="guardarCajaDelivery($any($event.target))">
+                <option value="" disabled [selected]="!config.cajaDeliveryId()">Elige una caja abierta</option>
+                @for (caja of config.cajasDeliveryAbiertas(); track caja.id) {
+                  <option [value]="caja.id" [selected]="caja.id === config.cajaDeliveryId()">{{ nombreCajaDelivery(caja) }}</option>
+                }
+              </select>
+              @if (!config.cajaDeliveryId()) { <small>Elige dónde se registrarán los cobros en efectivo. Mientras tanto, puedes cobrar por QR.</small> }
+            } @else {
+              <small>No hay cajas abiertas. El tablero permite cobrar por QR.</small>
+            }
+          </div>
         </div>
         @if (mensajeCajaDelivery()) { <p role="status">{{ mensajeCajaDelivery() }}</p> }
       </section>
@@ -100,7 +112,16 @@ export class Configuracion {
   readonly asignaciones = signal<ReadonlyMap<number, AsignacionMesero>>(new Map());
   readonly asignacionesEditadas = signal<ReadonlySet<number>>(new Set());
   readonly mensajeAsignaciones = signal('');
-  constructor() { this.cargar(); }
+  constructor() {
+    const reverb = inject(ReverbService);
+    merge(reverb.escucharCanal('canal-caja', '.CajaActualizada'), interval(30_000)).pipe(
+      filter(() => document.visibilityState === 'visible' && !this.cargando()
+        && !this.guardandoCajaDelivery() && !this.guardandoDelivery()),
+      exhaustMap(() => this.config.cargar().pipe(catchError(() => EMPTY))),
+      takeUntilDestroyed(),
+    ).subscribe();
+    this.cargar();
+  }
   cargar() {
     this.cargando.set(true); this.error.set('');
     this.config.cargar().subscribe({
@@ -179,8 +200,13 @@ export class Configuracion {
     });
   }
 
+  nombreCajaDelivery(caja: CajaDeliveryAbierta): string {
+    return caja.responsable ? `Caja #${caja.id} · ${caja.responsable}` : `Caja #${caja.id}`;
+  }
+
   guardarCajaDelivery(control: HTMLSelectElement): void {
-    const id = control.value ? Number(control.value) : null;
+    const id = Number(control.value);
+    if (!id) return;
     this.guardandoCajaDelivery.set(true);
     this.mensajeCajaDelivery.set('Guardando caja…');
     this.config.guardarCajaDelivery(id).subscribe({
@@ -189,7 +215,8 @@ export class Configuracion {
         this.mensajeCajaDelivery.set('Caja de delivery guardada.');
       },
       error: error => {
-        control.value = String(this.config.cajaDeliveryResponsableId() ?? '');
+        control.value = String(this.config.cajaDeliveryId() ?? '');
+        this.config.cargar().pipe(catchError(() => EMPTY)).subscribe();
         this.guardandoCajaDelivery.set(false);
         this.mensajeCajaDelivery.set(error?.error?.message || 'No se pudo guardar la caja de delivery.');
       },

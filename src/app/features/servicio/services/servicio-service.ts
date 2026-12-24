@@ -108,6 +108,8 @@ export interface ReciboDelivery {
 }
 export interface DetalleCobroDelivery {
   total: number; saldo: number; efectivo_habilitado: boolean;
+  caja_efectivo?: { id: number; responsable: string | null } | null;
+  aviso_efectivo?: string | null;
   productos: { id: number; producto: string; cantidad: number; precio: number; descuento: number }[];
 }
 type ResultadoCobroDelivery = { saldo_pendiente: number; cambio_devuelto?: number; pagos?: { cambio_devuelto: number | string }[] };
@@ -150,13 +152,13 @@ export class ServicioService {
   productosDelivery(id: number, token?: string) {
     return this.http.get<ProductosDelivery>(this.api + '/delivery/tarjetas/' + id + '/productos', this.opciones(token));
   }
-  cobrarDelivery(id: number, saldo: number, pago: { metodo_pago: 'efectivo' | 'qr'; monto_recibido: number }, token?: string, revision_anotacion?: string) {
+  cobrarDelivery(id: number, saldo: number, pago: { metodo_pago: 'efectivo' | 'qr'; monto_recibido: number }, token?: string, revision_anotacion?: string, caja_esperada_id?: number) {
     return this.http.post<ResultadoCobroDelivery>(this.api + '/delivery/tarjetas/' + id + '/cobro',
-      { saldo_esperado: saldo, ...pago, revision_anotacion }, this.opciones(token));
+      { saldo_esperado: saldo, ...pago, revision_anotacion, caja_esperada_id }, this.opciones(token));
   }
-  cobrarDeliveryDividido(id: number, saldo: number, pagos: { metodo_pago: 'efectivo' | 'qr'; monto_aplicado: number; monto_recibido: number }[], token?: string, revision_anotacion?: string) {
+  cobrarDeliveryDividido(id: number, saldo: number, pagos: { metodo_pago: 'efectivo' | 'qr'; monto_aplicado: number; monto_recibido: number }[], token?: string, revision_anotacion?: string, caja_esperada_id?: number) {
     return this.http.post<ResultadoCobroDelivery>(this.api + '/delivery/tarjetas/' + id + '/cobro-dividido',
-      { saldo_esperado: saldo, pagos, revision_anotacion }, this.opciones(token));
+      { saldo_esperado: saldo, pagos, revision_anotacion, caja_esperada_id }, this.opciones(token));
   }
   tomar(id: number, destino: 'mesa' | 'llevar' | 'delivery' | undefined, token?: string) { return this.http.post<{ message: string; orden_id: number; recomendacion?: string | null }>(`${this.api}/fichas/${id}/tomar`, { destino_entrega: destino }, this.opciones(token)); }
   darToqueCocina(id: number, destino: 'mesa' | 'llevar' | 'delivery', token?: string) { return this.http.post<{ message: string }>(`${this.api}/fichas/${id}/toque-cocina`, { destino_entrega: destino }, this.opciones(token)); }

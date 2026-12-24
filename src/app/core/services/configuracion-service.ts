@@ -21,6 +21,8 @@ interface MeseroDeliveryAutomatico {
   llevar?: boolean;
   tablero_delivery?: boolean;
 }
+export interface CajaDeliveryAbierta { id: number; responsable: string | null; }
+
 interface Configuracion {
   pos: { editar_fecha_trabajo: boolean };
   parrilla?: { voz_habilitada: boolean };
@@ -28,8 +30,8 @@ interface Configuracion {
   servicio: {
     modo_logros?: boolean;
     meseros_delivery: MeseroDeliveryAutomatico[];
-    caja_delivery_responsable_id?: number | null;
-    responsables_caja_delivery?: { id: number; name: string }[];
+    caja_delivery_efectivo_id?: number | null;
+    cajas_delivery_abiertas?: CajaDeliveryAbierta[];
   };
 }
 
@@ -42,8 +44,8 @@ export class ConfiguracionService {
   readonly modoLogrosHabilitado = signal(false);
   readonly vozParrillaHabilitada = signal(false);
   readonly meserosDelivery = signal<MeseroDeliveryAutomatico[]>([]);
-  readonly responsablesCajaDelivery = signal<{ id: number; name: string }[]>([]);
-  readonly cajaDeliveryResponsableId = signal<number | null>(null);
+  readonly cajasDeliveryAbiertas = signal<CajaDeliveryAbierta[]>([]);
+  readonly cajaDeliveryId = signal<number | null>(null);
   constructor() {
     inject(ReverbService).escucharCanal('canal-configuracion', '.ConfiguracionActualizada').pipe(
       switchMap(() => this.cargar().pipe(catchError(() => EMPTY))),
@@ -55,8 +57,7 @@ export class ConfiguracionService {
       this.permiteFechaTrabajo.set(data.pos?.editar_fecha_trabajo ?? false);
       this.ubicacionRestaurante.set(data.restaurante);
       this.meserosDelivery.set(data.servicio?.meseros_delivery ?? []);
-      this.responsablesCajaDelivery.set(data.servicio?.responsables_caja_delivery ?? []);
-      this.cajaDeliveryResponsableId.set(data.servicio?.caja_delivery_responsable_id ?? null);
+      this.aplicarCajasDelivery(data);
       this.modoLogrosHabilitado.set(data.servicio?.modo_logros ?? false);
       this.vozParrillaHabilitada.set(data.parrilla?.voz_habilitada ?? false);
     }));
@@ -81,8 +82,13 @@ export class ConfiguracionService {
     return this.http.put<Configuracion>(this.url, { servicio: { asignaciones_meseros: asignaciones } })
       .pipe(tap(data => this.meserosDelivery.set(data.servicio.meseros_delivery)));
   }
-  guardarCajaDelivery(id: number | null) {
-    return this.http.put<Configuracion>(this.url, { servicio: { caja_delivery_responsable_id: id } })
-      .pipe(tap(data => this.cajaDeliveryResponsableId.set(data.servicio.caja_delivery_responsable_id ?? null)));
+  guardarCajaDelivery(id: number) {
+    return this.http.put<Configuracion>(this.url, { servicio: { caja_delivery_efectivo_id: id } })
+      .pipe(tap(data => this.aplicarCajasDelivery(data)));
+  }
+
+  private aplicarCajasDelivery(data: Configuracion): void {
+    this.cajasDeliveryAbiertas.set(data.servicio?.cajas_delivery_abiertas ?? []);
+    this.cajaDeliveryId.set(data.servicio?.caja_delivery_efectivo_id ?? null);
   }
 }

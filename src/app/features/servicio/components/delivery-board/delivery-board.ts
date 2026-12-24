@@ -930,11 +930,12 @@ export class DeliveryBoard {
     const sesion = this.sesion();
     const token = sesion.token;
     const revision = cobro.tarjeta.anotacion_cobro?.revision;
+    const cajaEsperada = cobro.detalle.caja_efectivo?.id;
     const solicitud = datos.pagosDivididos
       ? this.servicio.cobrarDeliveryDividido(cobro.tarjeta.id, cobro.detalle.saldo, datos.pagosDivididos.map(pago => ({
         metodo_pago: pago.metodoPago, monto_aplicado: pago.montoAplicado, monto_recibido: pago.montoRecibido,
-      })), token, revision)
-      : this.servicio.cobrarDelivery(cobro.tarjeta.id, cobro.detalle.saldo, { metodo_pago: datos.metodoPago, monto_recibido: monto }, token, revision);
+      })), token, revision, cajaEsperada)
+      : this.servicio.cobrarDelivery(cobro.tarjeta.id, cobro.detalle.saldo, { metodo_pago: datos.metodoPago, monto_recibido: monto }, token, revision, cajaEsperada);
     solicitud.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: respuesta => {
         const saldo = respuesta.saldo_pendiente;
