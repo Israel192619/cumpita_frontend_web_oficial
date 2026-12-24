@@ -246,6 +246,31 @@ describe('Asistente de Servicio', () => {
     } as any)).toBe(true);
   });
 
+  it('mantiene visibles los hervidos en modo rápido aunque todavía no estén listos', () => {
+    const detalle = (id: number, producto: string, categoria: string, categoria_directa: string, categoria_directa_id: number, extra = {}) =>
+      ({ id, cantidad: 1, producto, categoria, categoria_directa, categoria_directa_id,
+        opciones: [], listo: false, servido: false, ...extra });
+    const pedido = ficha({ detalles: [
+      detalle(1, 'AJONJOLÍ GRANDE', 'Bebidas', 'Hervidos', 3),
+      detalle(2, 'Mocochinchi pequeño', 'Bebidas', 'Hervidos', 3),
+      detalle(3, 'Tamarindo', 'Bebidas', 'Naturales', 10),
+      detalle(4, 'Té de canela', 'Hervidos', 'Hervidos', 3),
+      detalle(5, 'Sopa de maní', 'Platillos', 'Sopa de maní', 9),
+      detalle(6, 'Pollo doble presa', 'Platillos', 'Pollos', 6),
+      detalle(7, 'Papa hervida', 'Extras', 'Guarniciones', 12),
+    ] });
+    const component = Object.assign(Object.create(ServicioHome.prototype), { categoriasPorGrupos: new WeakMap() }) as ServicioHome;
+    const grupos = component.agruparDetalles(pedido);
+    const visibles = component.categoriasRapidas(component.agruparCategoriasFicha(grupos)).flat();
+    expect(visibles.map(g => g.producto)).toEqual(['Sopa de maní', 'AJONJOLÍ GRANDE', 'Mocochinchi pequeño', 'Té de canela', 'Tamarindo']);
+    expect(component.esGrupoSalidaInmediataServicio(grupos.find(g => g.producto === 'AJONJOLÍ GRANDE')!, pedido)).toBe(true);
+    expect(component.esGrupoSalidaInmediataServicio(grupos.find(g => g.producto === 'AJONJOLÍ GRANDE')!, { ...pedido, tipo_orden: 'to-go' })).toBe(false);
+
+    const servido = ficha({ detalles: [{ ...pedido.detalles[0], servido: true }] });
+    expect(component.categoriasRapidas(component.agruparCategoriasFicha(component.agruparDetalles(servido)))).toEqual([]);
+    expect(component.bebidasMarcadasRapidas(servido).cantidad).toBe(1);
+  });
+
   it('nombra exactamente sopa, bebida o ambas y oculta la señal al servirlas', () => {
     const component = Object.create(ServicioHome.prototype) as ServicioHome;
     const pedido = ficha({ detalles: [

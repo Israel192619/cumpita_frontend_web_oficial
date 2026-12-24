@@ -365,8 +365,11 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   esGrupoSalidaInmediataServicio(grupo: GrupoDetalleServicio, ficha?: ServicioFicha): boolean {
-    return (!ficha || ficha.tipo_orden === 'dine-in') && esProductoSalidaInmediata(grupo.categoria, grupo.producto)
-      && grupo.detalles.some(detalle => !detalle.servido && !detalle.llevando_por_id);
+    // The group displays the direct subcategory (e.g. Hervidos), but the
+    // parent category (Bebidas) determines whether it is immediate service.
+    return (!ficha || ficha.tipo_orden === 'dine-in') && grupo.detalles.some(detalle =>
+      !detalle.servido && !detalle.llevando_por_id
+      && esProductoSalidaInmediata(`${detalle.categoria ?? ''} ${detalle.categoria_directa ?? grupo.categoria}`, detalle.producto || grupo.producto));
   }
 
   tieneSalidaInmediataServicio(ficha: ServicioFicha): boolean {
