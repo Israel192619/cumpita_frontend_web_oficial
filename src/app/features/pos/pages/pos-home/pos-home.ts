@@ -1,3 +1,4 @@
+import { getDefaultCartModifiers } from '../../services/cart-default-modifiers';
 import { PreorderClock } from '../../components/preorder-clock/preorder-clock';
 import { DEFAULT_PREORDER_DELAY, normalizePreorderTime, preorderInMinutes, preorderLocalTime, preorderTimeError } from '../../components/preorder-clock/preorder-time';
 import { ServiceMobileNav, PestanaServicioMovil, VistaServicioMovil, vistaServicioMovil } from '../../../servicio/components/service-mobile-nav/service-mobile-nav';
@@ -1295,7 +1296,7 @@ export class PosHome implements OnInit, OnDestroy {
       } else {
         const modificadores = modifierProblem
           ? this.getAvailableDefaultModifiers(producto, cantidad)
-          : this.getDefaultModifiers(producto);
+          : getDefaultCartModifiers(producto);
         const precio = parseFloat(producto.precio.toString());
         const extras = modificadores.reduce((sum, mod) => sum + parseFloat(mod.precio_extra.toString()), 0);
         const newItem: CartItem = {
@@ -1334,30 +1335,8 @@ export class PosHome implements OnInit, OnDestroy {
     }
   }
 
-  private getDefaultModifiers(producto: Producto): CartItemModificador[] {
-    const modificadores: CartItemModificador[] = [];
-    const combinacionPredeterminada = (producto.combinaciones ?? []).find(combinacion => combinacion.activo && combinacion.predeterminada);
-    const idsCombinacion = combinacionPredeterminada
-      ? new Set((combinacionPredeterminada.opciones ?? []).map(opcion => opcion.id))
-      : null;
-    (producto.modificadores || []).forEach(grupo => {
-      const usaCombinacion = idsCombinacion && grupo.nombre.trim().toLowerCase() === 'guarniciones';
-      grupo.opciones?.forEach(opcion => {
-        if ((usaCombinacion ? idsCombinacion.has(opcion.id) : opcion.predeterminado) && opcion.activo !== false) {
-          modificadores.push({
-            modificador_id: grupo.id,
-            opcion_id: opcion.id,
-            opcion_nombre: opcion.nombre,
-            precio_extra: parseFloat(opcion.precio_extra.toString()),
-          });
-        }
-      });
-    });
-    return modificadores;
-  }
-
   private getAvailableDefaultModifiers(producto: Producto, quantity: number): CartItemModificador[] {
-    return this.getDefaultModifiers(producto).filter(mod => {
+    return getDefaultCartModifiers(producto).filter(mod => {
       const option = this.modifierOption(producto, mod.opcion_id);
       if (!option || option.stock_disponible == null) return true;
       const capacity = this.effectiveModifierStock(mod.opcion_id, Number(option.stock_disponible));
@@ -1379,7 +1358,7 @@ export class PosHome implements OnInit, OnDestroy {
 
   private getDefaultModifierStockProblem(producto: Producto, pendingQuantity: number): string | null {
     const counts = new Map<number, number>();
-    const predeterminados = this.getDefaultModifiers(producto);
+    const predeterminados = getDefaultCartModifiers(producto);
     predeterminados.forEach(mod => counts.set(mod.opcion_id, (counts.get(mod.opcion_id) || 0) + 1));
     for (const [opcionId, count] of counts) {
       const option = this.modifierOption(producto, opcionId);
