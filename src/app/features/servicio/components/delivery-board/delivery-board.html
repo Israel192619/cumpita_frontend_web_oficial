@@ -4,7 +4,7 @@
       <button type="button" class="back-link" (click)="cerrar.emit()" [disabled]="procesandoPago()"><app-icon name="arrow-left" [size]="17" /> Servicio</button>
       <h2 id="delivery-board-title">Delivery</h2>
       @if (tablero(); as datos) {
-        <p>{{ datos.pedidos.length }} {{ datos.pedidos.length === 1 ? 'pedido asignado' : 'pedidos asignados' }}</p>
+        <p>{{ datos.pedidos.length }} {{ datos.pedidos.length === 1 ? 'pedido' : 'pedidos' }}</p>
       }
     </div>
     @if (tablero()) {

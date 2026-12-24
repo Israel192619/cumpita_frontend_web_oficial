@@ -6,7 +6,21 @@ import { ReverbService } from './reverb-service';
 import { environment } from '../../../environments/environment';
 
 export interface UbicacionRestaurante { latitud: number; longitud: number; }
-export interface MeseroDeliveryAutomatico { id: number; nombre: string; seleccionado: boolean; }
+export interface AsignacionMesero {
+  id: number;
+  mesa: boolean;
+  llevar: boolean;
+  delivery: boolean;
+  tablero_delivery: boolean;
+}
+interface MeseroDeliveryAutomatico {
+  id: number;
+  nombre: string;
+  seleccionado: boolean;
+  mesa?: boolean;
+  llevar?: boolean;
+  tablero_delivery?: boolean;
+}
 interface Configuracion {
   pos: { editar_fecha_trabajo: boolean };
   parrilla?: { voz_habilitada: boolean };
@@ -63,8 +77,8 @@ export class ConfiguracionService {
     return this.http.put<Configuracion>(this.url, { restaurante: value })
       .pipe(tap(data => this.ubicacionRestaurante.set(data.restaurante)));
   }
-  guardarMeserosDelivery(ids: number[]) {
-    return this.http.put<Configuracion>(this.url, { servicio: { meseros_delivery_ids: ids } })
+  guardarAsignacionesMeseros(asignaciones: AsignacionMesero[]) {
+    return this.http.put<Configuracion>(this.url, { servicio: { asignaciones_meseros: asignaciones } })
       .pipe(tap(data => this.meserosDelivery.set(data.servicio.meseros_delivery)));
   }
   guardarCajaDelivery(id: number | null) {
