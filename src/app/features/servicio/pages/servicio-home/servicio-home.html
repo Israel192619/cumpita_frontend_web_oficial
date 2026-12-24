@@ -216,6 +216,20 @@
                   <span>{{ numeroVisualFicha(ficha) }} · {{ compacta ? 'Ver ficha' : 'Replegar' }}</span>
                 </span>
               </button>
+              @let utensilios = estimarUtensiliosServicio(ficha);
+              <div class="quick-ticket-utensils" aria-label="Cantidades aproximadas para la mesa">
+                <div>
+                  <span class="quick-ticket-utensil-label">Cubiertos aprox.</span>
+                  <strong>{{ utensilios.cubiertos }} {{ utensilios.cubiertos === 1 ? 'cubierto' : 'cubiertos' }}</strong>
+                  @if (utensilios.cucharas > 0) {
+                    <small>+ {{ utensilios.cucharas }} {{ utensilios.cucharas === 1 ? 'cuchara' : 'cucharas' }}</small>
+                  }
+                </div>
+                <div>
+                  <span class="quick-ticket-utensil-label">Vasos aprox.</span>
+                  <strong>{{ utensilios.vasos }} {{ utensilios.vasos === 1 ? 'vaso' : 'vasos' }}</strong>
+                </div>
+              </div>
             }
             @if (!compacta) {
             @if (!ayuda && prioridadAsistenteServicio(ficha.id); as prioridad) { <div class="service-assistant-badge" [class.service-assistant-badge--now]="prioridad === 1">@if (prioridad === 1) { {{ tareaAsistenteParaFicha(ficha.id)?.titulo }} } @else { <span>SIGUE</span><b class="assistant-sequence-dots">{{ prioridad === 2 ? '··' : '···' }}</b> }</div> }

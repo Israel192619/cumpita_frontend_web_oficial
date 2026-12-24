@@ -94,6 +94,38 @@
   color: var(--color-warning);
 }
 
+.quick-ticket-utensils {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 6px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.quick-ticket-utensils > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ticket-accent) 8%, var(--color-bg));
+  color: var(--color-text);
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+.quick-ticket-utensil-label {
+  flex: 0 0 100%;
+  font-size: .72rem;
+  font-weight: 650;
+  color: var(--color-text-secondary);
+}
+.quick-ticket-utensils strong { font-size: .94rem; }
+.quick-ticket-utensils small { font-size: .79rem; color: var(--color-text); }
+
+
 .service-page .work-ticket--compact .items {
   margin: 0;
   padding: 0 10px 8px;

@@ -93,6 +93,46 @@ function faltanCubiertos(ficha: ServicioFicha): boolean {
   return esFichaDeMesa(ficha) && !ficha.cubiertos_entregados;
 }
 
+function textoProductoServicio(detalle: ServicioDetalle): string {
+  return `${detalle.categoria || ''} ${detalle.categoria_directa || ''} ${detalle.producto || ''}`
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function esSopaServicio(detalle: ServicioDetalle): boolean {
+  return /\bsopas?\b/.test(textoProductoServicio(detalle));
+}
+
+/** Estimate tableware per ordered serving, never per side or chicken piece. */
+export function estimarUtensiliosServicio(ficha: ServicioFicha): { cubiertos: number; cucharas: number; vasos: number } {
+  let cubiertos = 0;
+  let cucharas = 0;
+  if (esFichaDeMesa(ficha) && ficha.estado !== 'cancelado') {
+    for (const detalle of ficha.detalles) {
+      if (detalle.destino_entrega && detalle.destino_entrega !== 'mesa') continue;
+      const cantidad = Number(detalle.cantidad);
+      if (!Number.isFinite(cantidad) || cantidad <= 0) continue;
+      const porciones = Math.ceil(cantidad);
+      if (esSopaServicio(detalle)) {
+        cucharas += porciones;
+        continue;
+      }
+
+      const categoria = `${detalle.categoria ?? ''} ${detalle.categoria_directa ?? ''}`
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      // Platillos is the parent category supplied by ServicioController.
+      // Extras and drinks are not additional diners, even if ordered separately.
+      if (/\b(extras?|guarnicion(es)?|acompanamientos?|bebidas?)\b/.test(categoria)
+        || esProductoSalidaInmediata(categoria, '')) continue;
+      if (/\b(platillos?|platos?|pescados?|pollos?|fideos?)\b/.test(categoria)
+        || ((!categoria.trim() || categoria.trim() === 'sin categoria')
+          && /\b(pescados?|pollos?|pacu|fideos?)\b/.test(textoProductoServicio(detalle)))) {
+        cubiertos += porciones;
+      }
+    }
+  }
+  return { cubiertos, cucharas, vasos: cubiertos + cucharas };
+}
+
 export function construirColaAsistenteServicio(
   misFichas: ServicioFicha[],
   disponibles: ServicioFicha[],
@@ -380,10 +420,10 @@ export class ServicioHome implements OnInit, OnDestroy {
   }
 
   private esSopa(detalle: ServicioDetalle): boolean {
-    const texto = `${detalle.categoria || ''} ${detalle.categoria_directa || ''} ${detalle.producto || ''}`
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    return /\bsopas?\b/.test(texto);
+    return esSopaServicio(detalle);
   }
+
+  readonly estimarUtensiliosServicio = estimarUtensiliosServicio;
   misEntregadas = signal<ServicioFicha[]>([]);
   viendoEntregadas = signal(false);
   viendoTodas = signal(false);
