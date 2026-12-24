@@ -131,6 +131,7 @@ export class PosHome implements OnInit, OnDestroy {
   private reservationIdentityTimer?: ReturnType<typeof setTimeout>;
   private readonly reservationInstanceId = this.createClientUuid();
   private readonly draftMaxAgeMs = 24 * 60 * 60 * 1000;
+  private readonly posDraftOwnerId: number | null;
   private draftPersistenceReady = signal(false);
   categorias = signal<Categoria[]>([]);
   productos = signal<Producto[]>([]);
@@ -573,6 +574,7 @@ export class PosHome implements OnInit, OnDestroy {
   ) {
     this.fichaServicioEditada = this.route.snapshot.queryParamMap.get('numeroFicha');
     this.operationMode = this.route.snapshot.data['mode'] === 'preorden' ? 'preorden' : 'pos';
+    this.posDraftOwnerId = this.operationMode === 'pos' ? this.auth.usuarioActual()?.id ?? null : null;
     this.isPhoneOrderMode = this.operationMode === 'preorden' && this.route.snapshot.queryParamMap.get('origen') === 'llamada';
     this.isServiceEditMode = this.operationMode === 'preorden' && this.route.snapshot.queryParamMap.get('origen') === 'servicio';
     effect(() => {
@@ -914,6 +916,10 @@ export class PosHome implements OnInit, OnDestroy {
   private leavePos(): void {
     if (this.isCajero()) {
       this.leaveAlreadyConfirmed = true;
+      this.draftPersistenceReady.set(false);
+      if (this.operationMode === 'pos' && !this.isEditingOrder() && !this.route.snapshot.queryParamMap.get('orderId')) {
+        this.discardSavedDraft();
+      }
       this.liberarReservas();
       this.auth.logout().subscribe({ error: () => undefined });
       return;
@@ -2578,11 +2584,18 @@ export class PosHome implements OnInit, OnDestroy {
     return this.reservationSessionId;
   }
 
-  private draftStorageKey(): string {
+  private draftStorageKey(): string | null {
+    if (this.operationMode === 'pos') {
+      return this.posDraftOwnerId === null ? null : `tonito-order-draft-v2:pos:${this.posDraftOwnerId}`;
+    }
     return `tonito-order-draft-v2:${this.isPhoneOrderMode ? 'phone' : this.operationMode}`;
   }
 
   private legacyDraftStorageKeys(): string[] {
+    if (this.operationMode === 'pos') {
+      // Las copias compartidas del dispositivo no tienen un titular verificable.
+      return this.posDraftOwnerId === null ? [] : [`tonito-order-draft-v1:${this.posDraftOwnerId}:pos`];
+    }
     const prefix = 'tonito-order-draft-v1:';
     const suffix = `:${this.isPhoneOrderMode ? 'phone' : this.operationMode}`;
     return Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
@@ -2601,6 +2614,7 @@ export class PosHome implements OnInit, OnDestroy {
 
   private persistCurrentDraft(): void {
     const storageKey = this.draftStorageKey();
+    if (!storageKey) return;
     if (!this.hasDraftContent()) {
       this.discardSavedDraft();
       return;
@@ -2637,7 +2651,9 @@ export class PosHome implements OnInit, OnDestroy {
 
     try {
       const usuario = this.isPhoneOrderMode ? this.usuarioServicioPos() : null;
-      const storageKey = usuario ? null : [this.draftStorageKey(), ...this.legacyDraftStorageKeys()]
+      const currentKey = this.draftStorageKey();
+      if (!currentKey) return;
+      const storageKey = usuario ? null : [currentKey, ...this.legacyDraftStorageKeys()]
         .find(key => localStorage.getItem(key) !== null);
       const draft = usuario ? this.borradoresServicio.read<SavedPosDraft>(usuario.id)
         : storageKey ? JSON.parse(localStorage.getItem(storageKey) ?? 'null') as Partial<SavedPosDraft> : null;
@@ -2655,7 +2671,7 @@ export class PosHome implements OnInit, OnDestroy {
       this.preorderDate.set(normalizePreorderTime(draft.preorderDate));
       this.orderComment.set(draft.comment ?? '');
       if (!usuario) {
-        this.legacyDraftStorageKeys().forEach(key => localStorage.removeItem(key));
+        if (this.operationMode !== 'pos') this.legacyDraftStorageKeys().forEach(key => localStorage.removeItem(key));
         this.toastr.info('Se recuperó el pedido que estaba en proceso.');
       }
     } catch {
@@ -2671,8 +2687,9 @@ export class PosHome implements OnInit, OnDestroy {
       return;
     }
     try {
-      [this.draftStorageKey(), ...this.legacyDraftStorageKeys()]
-        .forEach(key => localStorage.removeItem(key));
+      const key = this.draftStorageKey();
+      if (!key) return;
+      for (const draftKey of [key, ...this.legacyDraftStorageKeys()]) localStorage.removeItem(draftKey);
     } catch {
       // No se debe bloquear el cierre de una venta por almacenamiento local.
     }
