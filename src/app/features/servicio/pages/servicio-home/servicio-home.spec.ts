@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import { Producto } from '../../../../core/models/producto';
-import { construirColaAsistenteServicio, seleccionarOfertaAsistenteMesero, ServicioHome, preordenLlegadaVencida } from './servicio-home';
+import { construirColaAsistenteServicio, seleccionarOfertaAsistenteMesero, ServicioHome, preordenLlegadaVencida, estimarUtensiliosServicio } from './servicio-home';
 
 describe('Asistente de Servicio', () => {
   const ficha = (cambios: any = {}) => ({
@@ -18,6 +18,35 @@ describe('Asistente de Servicio', () => {
     cubiertos_entregados: false,
     created_at: '2026-09-25T12:00:00-04:00',
     ...cambios,
+  });
+
+  it('estima tres cubiertos, una cuchara y cuatro vasos para tres platos y una sopa', () => {
+    const detalle = (producto: string, categoria: string, categoria_directa: string, cantidad: number, extra = {}) =>
+      ({ id: 1, producto, categoria, categoria_directa, cantidad, opciones: [], listo: false, ...extra });
+    const pedido = ficha({ detalles: [
+      detalle('Pescado mediano', 'Platillos', 'Pescados', 2, { servido: true }),
+      detalle('Pollo doble presa', 'Platillos', 'Pollos', 1, { opciones: ['Pierna', 'Pecho', 'Arroz'] }),
+      detalle('Sopa de maní', 'Platillos', 'Sopa de maní', 1),
+      detalle('Coca-Cola', 'Bebidas', 'Gaseosas', 2),
+      detalle('Papa frita extra', 'Extras', 'Extras', 2),
+      detalle('Pescado grande', 'Platillos', 'Pescados', 2, { destino_entrega: 'llevar' }),
+    ] });
+    expect(estimarUtensiliosServicio(pedido)).toEqual({ cubiertos: 3, cucharas: 1, vasos: 4 });
+    // The estimate reflects the full table, not only pending items or current preparation.
+    pedido.detalles[2].cantidad = 2;
+    expect(estimarUtensiliosServicio(pedido)).toEqual({ cubiertos: 3, cucharas: 2, vasos: 5 });
+  });
+
+  it('estima cucharas y vasos para sopas sin platos y no duplica bebidas ni extras', () => {
+    const pedido = ficha({ detalles: [
+      { id: 1, cantidad: 2, producto: 'Sopa de maní', categoria: 'Extras', listo: false, opciones: [] },
+      { id: 2, cantidad: 4, producto: 'Refresco', categoria: 'Bebidas', listo: true, opciones: [] },
+      { id: 3, cantidad: 1, producto: 'Arroz extra', categoria: 'Extras', listo: false, opciones: [] }
+    ] });
+    expect(estimarUtensiliosServicio(pedido)).toEqual({ cubiertos: 0, cucharas: 2, vasos: 2 });
+    expect(estimarUtensiliosServicio({ ...pedido, destino_entrega: 'llevar' })).toEqual({ cubiertos: 0, cucharas: 0, vasos: 0 });
+    expect(estimarUtensiliosServicio({ ...pedido, estado: 'cancelado' })).toEqual({ cubiertos: 0, cucharas: 0, vasos: 0 });
+    expect(estimarUtensiliosServicio(ficha({ detalles: [{ id: 1, cantidad: 1, producto: 'Pescado', listo: false, opciones: [] }] }))).toEqual({ cubiertos: 1, cucharas: 0, vasos: 1 });
   });
 
   it('solo vuelve a agrupar los productos de la ficha modificada', () => {
