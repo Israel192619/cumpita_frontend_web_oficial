@@ -27,6 +27,12 @@ export class ReporteHome implements OnInit {
 
   constructor(route: ActivatedRoute, private reportes: ReporteService, private categoriasService: CategoriaService, private productosService: ProductoService) {
     this.tipo = route.snapshot.data['tipo'] as TipoReporte;
+    const fechaSeleccionada = route.snapshot.queryParamMap.get('fecha');
+    if (this.tipo === 'ventas' && fechaSeleccionada && /^\d{4}-\d{2}-\d{2}$/.test(fechaSeleccionada)
+      && new Date(fechaSeleccionada).toJSON()?.slice(0, 10) === fechaSeleccionada) {
+      this.periodo.set('personalizado');
+      this.rango.set({ from: fechaSeleccionada, to: fechaSeleccionada, includeTime: false });
+    }
   }
   ngOnInit(): void {
     if (this.tipo === 'productos' || this.tipo === 'rentabilidad') forkJoin([this.categoriasService.listarCategorias(), this.productosService.listarProductos()]).subscribe(([categorias, productos]) => {

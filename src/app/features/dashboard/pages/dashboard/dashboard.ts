@@ -10,11 +10,13 @@ import { CategoriaService } from '../../../categorias/services/categoria-service
 import { Categoria } from '../../../../core/models/categoria';
 import { ReverbService } from '../../../../core/services/reverb-service';
 
+import { DashboardActivity } from '../../components/dashboard-activity/dashboard-activity';
+
 type Periodo = 'hoy' | 'ayer' | 'ultimos_7' | 'mes' | 'personalizado';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [AppCurrencyPipe, Icon, Button, InputForm, Select],
+  imports: [AppCurrencyPipe, Icon, Button, InputForm, Select, DashboardActivity],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
@@ -24,6 +26,7 @@ export class Dashboard implements OnInit, OnDestroy {
     { label: 'Últimos 7 días', value: 'ultimos_7' }, { label: 'Este mes', value: 'mes' },
     { label: 'Personalizado', value: 'personalizado' },
   ];
+  readonly actividadVersion = signal(0);
   readonly periodo = signal<Periodo>('hoy');
   readonly desde = signal(this.formatearFecha(new Date()));
   readonly hasta = signal(this.formatearFecha(new Date()));
@@ -49,7 +52,7 @@ export class Dashboard implements OnInit, OnDestroy {
     private reverbService: ReverbService
   ) {}
 
-  private readonly reconnectDashboard = () => this.cargar();
+  private readonly reconnectDashboard = () => this.actualizar();
 
   ngOnInit(): void {
     window.addEventListener('tonito:reconnected', this.reconnectDashboard);
@@ -68,7 +71,7 @@ export class Dashboard implements OnInit, OnDestroy {
     const solicitarActualizacion = () => this.refrescarTiempoReal.next();
 
     this.subscriptions.push(
-      this.refrescarTiempoReal.pipe(debounceTime(180)).subscribe(() => this.cargar()),
+      this.refrescarTiempoReal.pipe(debounceTime(180)).subscribe(() => this.actualizar()),
       this.reverbService.escucharCanal('canal-caja', '.CajaActualizada').subscribe(solicitarActualizacion),
       this.reverbService.escucharCanal('canal-ordenes', '.OrdenCreada').subscribe(solicitarActualizacion),
       this.reverbService.escucharCanal('canal-ordenes', '.OrdenCocinaActualizada').subscribe(solicitarActualizacion),
@@ -106,6 +109,11 @@ export class Dashboard implements OnInit, OnDestroy {
 
   actualizarDesde(value: string | number | null): void { this.desde.set(String(value ?? '')); }
   actualizarHasta(value: string | number | null): void { this.hasta.set(String(value ?? '')); }
+
+  actualizar(): void {
+    this.cargar();
+    this.actividadVersion.update(value => value + 1);
+  }
 
   cargar(): void {
     if (!this.periodoValido()) { this.error.set('La fecha inicial no puede ser posterior a la fecha final.'); return; }
