@@ -8,7 +8,7 @@
         <app-input-form label="Hasta" type="date" [value]="hasta()" [min]="desde()" (valueChange)="actualizarHasta($event)" />
         <app-button text="Aplicar" [disabled]="!periodoValido()" [loading]="cargando()" (buttonClick)="cargar()" />
       }
-      <app-button text="Actualizar" color="secondary" [loading]="cargando()" (buttonClick)="cargar()" />
+      <app-button text="Actualizar" color="secondary" [loading]="cargando()" (buttonClick)="actualizar()" />
     </div>
   </header>
 
@@ -29,6 +29,8 @@
       <article class="kpi-card neutral"><span class="kpi-icon"><app-icon name="shopping-cart" size="21" /></span><div><p>Cantidad de órdenes</p><strong>{{ dashboard.kpis.cantidad_ordenes }}</strong></div></article>
       <article class="kpi-card warning"><span class="kpi-icon"><app-icon name="credit-card" size="21" /></span><div><p>Ticket promedio</p><strong>{{ dashboard.kpis.ticket_promedio | appCurrency }}</strong></div></article>
     </div>
+
+    <app-dashboard-activity [refresh]="actividadVersion()" />
 
     <div class="dashboard-grid">
       <article class="dashboard-panel">

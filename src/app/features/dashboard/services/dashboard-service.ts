@@ -16,10 +16,22 @@ export interface DashboardData {
   productos_mas_vendidos: Array<{ id: number; nombre: string; cantidad: number }>;
 }
 
+export interface DashboardActivityDay {
+  fecha: string;
+  ordenes: number;
+  movimientos: number;
+  vendido: number;
+  saldo_actual: number;
+  cobrado: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
   private readonly url = `${environment.apiUrl}/dashboard`;
   constructor(private http: HttpClient) {}
+  actividad(mes: string) {
+    return this.http.get<{ hoy: string; dias: DashboardActivityDay[] }>(`${this.url}/actividad`, { params: { mes } });
+  }
   obtener(desde: string, hasta: string, categoriaId?: number | null, subcategoriaId?: number | null) {
     let params = new HttpParams().set('desde', desde).set('hasta', hasta);
     if (categoriaId != null) params = params.set('categoria_id', categoriaId);
