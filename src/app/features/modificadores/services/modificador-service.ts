@@ -10,6 +10,8 @@ export interface ModificadorOpcion {
   id?: number;
   nombre: string;
   precio_extra: number;
+  hereda_costo?: boolean;
+  costo_unitario?: string | null;
   activo?: boolean;
   maneja_stock?: boolean;
   stock?: number | null;
@@ -79,6 +81,13 @@ export class ModificadorService {
     const formData = this.toFormData(data);
     formData.append('_method', 'PUT');
     return this.http.post<{ modificadores: Modificador }>(`${this.apiUrl}/modificadores/${id}`, formData);
+  }
+
+  guardarCostoOpcion(id: number, hereda: boolean, costo: number | null) {
+    return this.http.put<{ hereda_costo: boolean; costo_unitario: string | null }>(
+      `${this.apiUrl}/modificador-opciones/${id}/costo`,
+      { hereda_costo: hereda, costo_unitario: hereda ? null : costo },
+    );
   }
 
   eliminarModificador(id: number): Observable<void> {

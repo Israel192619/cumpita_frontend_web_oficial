@@ -285,7 +285,9 @@
               <span>Costo guardado</span>
               <strong>{{
                 p.metodo === 'opciones'
-                  ? 'Por sabor o variante'
+                  ? p.costo_unitario === null
+                    ? 'Sin costo base'
+                    : (p.costo_unitario | appCurrency)
                   : p.costo_unitario === null
                     ? 'Sin costo registrado'
                     : (p.costo_unitario | appCurrency)
@@ -318,7 +320,7 @@
                   En el producto · costo por unidad
                 </option>
                 <option value="opciones" [disabled]="!opciones.length">
-                  En cada sabor o variante
+                  Costo base y variantes
                 </option>
                 <option value="receta">En una receta · costo por porción</option>
               </select></label
@@ -384,18 +386,24 @@
                 ><strong>{{ costoReceta | appCurrency }} por porción</strong>
               </div>
             } @else {
-              <p>
-                Usa el costo del sabor o la variante con inventario que se elige al vender. Guarda
-                el método para configurar sus costos.
-              </p>
+              <label
+                >Costo base por unidad (Bs)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.0001"
+                  inputmode="decimal"
+                  [(ngModel)]="costoBase"
+                  placeholder="Costo para las variantes que heredan"
+                />
+              </label>
+              <p>Las variantes con costo propio conservan su importe.</p>
             }
-            @if (metodo !== 'opciones' || p.metodo !== metodo) {
-              <div class="actions">
-                <button type="button" (click)="guardarConfiguracion()">
-                  {{ metodo === 'opciones' ? 'Guardar método' : 'Guardar costo' }}
-                </button>
-              </div>
-            }
+            <div class="actions">
+              <button type="button" (click)="guardarConfiguracion()">
+                {{ metodo === 'opciones' ? 'Guardar costo base' : 'Guardar costo' }}
+              </button>
+            </div>
           </fieldset>
           @if (p.metodo === 'promedio' || p.metodo === 'opciones') {
             <p>
@@ -412,9 +420,10 @@
               Usa el costo de tu inventario anterior. El precio de esta compra se ingresa en el
               carrito.
             </p>
-            @if (
-              puedeValorarLinea(p, linea)
-            ) {
+            @if (linea.opcionId !== null && heredaCosto) {
+              <p>Guardar aquí establecerá un costo propio para esta variante.</p>
+            }
+            @if (puedeValorarLinea(p, linea)) {
               <label
                 >Costo anterior por unidad (Bs)
                 <input
@@ -512,11 +521,16 @@
                     <span
                       >{{ variante.nombre }}<small>{{ variante.grupo }}</small></span
                     >
-                    <strong>{{
-                      variante.costo_unitario === null
-                        ? 'Sin costo'
-                        : (variante.costo_unitario | appCurrency)
-                    }}</strong>
+                    <strong>
+                      {{
+                        costoVisibleOpcion(variante) === null
+                          ? 'Sin costo'
+                          : (costoVisibleOpcion(variante) | appCurrency)
+                      }}
+                      <small>{{
+                        variante.hereda_costo ? 'Hereda costo base' : 'Costo propio'
+                      }}</small>
+                    </strong>
                   </button>
                 }
               </div>
@@ -532,13 +546,37 @@
                 </div>
               } @else {
                 <label
-                  >Costo actual por unidad (Bs)
-                  <input type="number" min="0" step="0.0001" [(ngModel)]="costoInicial"
-                /></label>
+                  >Origen del costo
+                  <select [(ngModel)]="heredaCosto">
+                    <option [ngValue]="true">Heredar costo base</option>
+                    <option [ngValue]="false">Costo propio</option>
+                  </select>
+                </label>
+                @if (heredaCosto) {
+                  <p>
+                    Costo heredado
+                    {{
+                      p.costo_unitario === null
+                        ? 'sin configurar'
+                        : (p.costo_unitario | appCurrency)
+                    }}.
+                  </p>
+                } @else {
+                  <label
+                    >Costo propio por unidad (Bs)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.0001"
+                      inputmode="decimal"
+                      [(ngModel)]="costoInicial"
+                    />
+                  </label>
+                }
                 <div class="actions">
                   <button
                     type="button"
-                    [disabled]="!costoInicialValido()"
+                    [disabled]="!heredaCosto && !costoInicialValido()"
                     (click)="guardarCostoOpcion()"
                   >
                     Guardar costo de opción

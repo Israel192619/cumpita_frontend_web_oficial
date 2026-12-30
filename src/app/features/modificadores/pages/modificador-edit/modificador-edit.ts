@@ -23,6 +23,7 @@ export class ModificadorEdit {
   error = signal<string | null>(null);
   loading = signal(false);
   modificador = signal<Modificador | null>(null);
+  costoGuardando = signal<number | null>(null);
   estaciones = signal<EstacionTrabajo[]>([]);
 
   constructor(
@@ -76,6 +77,8 @@ export class ModificadorEdit {
             this.opcionesForm.push(
               this.fb.group({
                 id: [opcion.id],
+                hereda_costo: [opcion.hereda_costo ?? (opcion.costo_unitario == null)],
+                costo_unitario: [opcion.costo_unitario == null ? null : Number(opcion.costo_unitario)],
                 nombre: [opcion.nombre, Validators.required],
                 precio_extra: [opcion.precio_extra, [Validators.required, Validators.min(0)]],
                 activo: [opcion.activo], maneja_stock: [opcion.maneja_stock ?? false], stock: [opcion.stock ?? null], stock_minimo: [opcion.stock_minimo ?? null],
@@ -95,6 +98,7 @@ export class ModificadorEdit {
 
   agregarOpcion() {
     const opcionForm = this.fb.group({
+      id: [null], hereda_costo: [true], costo_unitario: [null],
       nombre: ['', Validators.required],
       precio_extra: [0, [Validators.required, Validators.min(0)]],
       activo: [true], maneja_stock: [false], stock: [null], stock_minimo: [null],
@@ -145,7 +149,34 @@ export class ModificadorEdit {
     this.getOpcionControl(index, 'eliminar_imagen').setValue(false);
   }
 
+  costoOpcionValido(index: number): boolean {
+    const valor = this.getOpcionControl(index, 'costo_unitario').value;
+    return this.getOpcionControl(index, 'hereda_costo').value ||
+      (typeof valor === 'number' && valor >= 0 && valor <= 10_000_000 &&
+        Number(valor.toFixed(4)) === valor);
+  }
+
+  guardarCostoOpcion(index: number): void {
+    const id = this.getOpcionControl(index, 'id').value;
+    if (!id || !this.costoOpcionValido(index) || this.costoGuardando() !== null || this.loading()) return;
+    const hereda = this.getOpcionControl(index, 'hereda_costo').value;
+    const costo = this.getOpcionControl(index, 'costo_unitario').value;
+    this.error.set(null);
+    this.costoGuardando.set(id);
+    this.modificadorService.guardarCostoOpcion(id, hereda, costo).subscribe({
+      next: () => {
+        this.costoGuardando.set(null);
+        this.toastr.success('Costo de la variante guardado.');
+      },
+      error: err => {
+        this.costoGuardando.set(null);
+        this.error.set(err?.error?.message || 'No se pudo guardar el costo de la variante.');
+      },
+    });
+  }
+
   guardarModificador(onSuccess: () => void) {
+    if (this.costoGuardando() !== null) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
