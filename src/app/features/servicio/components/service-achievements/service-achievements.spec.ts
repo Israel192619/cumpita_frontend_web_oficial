@@ -211,6 +211,17 @@ describe('Insignias personales de Servicio',()=>{
    ['El endoesqueleto T-800', 'endoesqueleto-t800', 'destello'],
    ['El monolito de 2001', 'monolito-2001', 'tiempo'],
   ]],
+  ['2026-12-31', [
+   ['El teléfono satelital del Espinosaurio', 'telefono-espinosaurio', 'destello'],
+   ['La peonza de El origen', 'peonza-origen', 'tiempo'],
+   ['Jar Jar Binks', 'arte-pendiente', 'vuelo'],
+   ['La máquina FLDSMDFR', 'arte-pendiente', 'energia'],
+   ['Isidorito Cañones', 'isidorito-canones', 'suave'],
+   ['La pistola del Depredador', 'pistola-depredador', 'termica'],
+   ['El brazo de Cobra', 'brazo-cobra', 'energia'],
+   ['El disco de identidad de Tron', 'disco-tron', 'tiempo'],
+   ['La mano del Terminator', 'mano-terminator', 'humo'],
+  ]],
  ] as const)('usa los objetos y fondos del %s en la ficha y la celebración', (fecha, cinema) => {
   vi.setSystemTime(new Date(fecha + 'T16:00:00Z'));
   const metas = cinema.map(([nombre], index) => ({ nombre, cantidad: (index + 1) * 5 }));
