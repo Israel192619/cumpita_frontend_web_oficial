@@ -1,131 +1,1085 @@
 <section class="cost-page" [class.cost-page--embedded]="productoFijo() !== null">
   @if (productoFijo() === null) {
-    <header>
-      <div><p class="eyebrow">Inventario</p><h1>{{ esCompras ? 'Compras recibidas' : 'Costos de productos' }}</h1></div>
-      <a [routerLink]="esCompras ? '/app/costos-productos' : '/app/reportes/rentabilidad'">{{ esCompras ? 'Configurar costos' : 'Ver rentabilidad' }}</a>
-    </header>
+    @if (esCompras) {
+      <header id="titulo-compras">
+        <h1>
+          {{ formularioAbierto() ? (editando ? 'Editar compra' : 'Nueva compra') : 'Compras' }}
+        </h1>
+        @if (formularioAbierto()) {
+          <button class="secondary" [disabled]="guardando()" (click)="volverALista()">
+            Volver a la lista
+          </button>
+        } @else {
+          <button (click)="nuevaCompra()">+ Nueva compra</button>
+        }
+      </header>
+      @if (!panel()) {
+        @if (error()) {
+          <p role="alert" class="cost-error">{{ error() }}</p>
+        }
+        @if (mensaje()) {
+          <p role="status" class="cost-success">{{ mensaje() }}</p>
+        }
+      }
+    } @else {
+      <header>
+        <div>
+          <p class="eyebrow">Inventario</p>
+          <h1>Costos de productos</h1>
+        </div>
+        <a routerLink="/app/reportes/rentabilidad">Ver rentabilidad</a>
+      </header>
+    }
   }
-  <section class="cost-card">
-    @if (productoFijo() === null) {
+  @if (esCompras && !formularioAbierto() && pedidos()?.resumen; as resumen) {
+    <div class="overview" aria-label="Resumen de compras por búsqueda y fechas">
+      <div>
+        Comprado<strong>{{ resumen.comprado | appCurrency }}</strong>
+      </div>
+      <div>
+        Por pagar<strong>{{ resumen.saldo | appCurrency }}</strong>
+      </div>
+      <div>
+        Por recibir<strong>{{ resumen.pendientes }}</strong>
+      </div>
+      <div>
+        Recibidos<strong>{{ resumen.recibidos }}</strong>
+      </div>
+    </div>
+  }
+  @if (!esCompras || formularioAbierto()) {
+    <section class="cost-card" id="editor-compra">
+      @if (editando) {
+        <p>Editando #{{ editando.id.slice(0, 8) }}</p>
+      }
       @if (esCompras) {
-        <div class="purchase-product-picker" (focusout)="cerrarBusquedaAlSalir($event)" (keydown.escape)="$event.preventDefault(); buscando.set(false)">
-          <label for="purchase-product-search">Producto</label>
-          <div class="purchase-product-search">
-            <app-icon name="search" [size]="18" />
-            <input #purchaseSearch id="purchase-product-search" type="search" placeholder="Nombre o código SKU"
-              autocomplete="off" aria-controls="purchase-product-results" [disabled]="guardando()"
-              [value]="buscando() ? busqueda() : nombreSeleccionado()"
-              (focus)="abrirBusqueda(purchaseSearch)" (click)="!buscando() && abrirBusqueda(purchaseSearch)"
-              (input)="busqueda.set(purchaseSearch.value); buscando.set(true)" (keydown.enter)="confirmarBusqueda()">
-            @if ((buscando() ? busqueda() : nombreSeleccionado()) || seleccionado() !== null) {
-              <button type="button" class="purchase-search-clear" aria-label="Limpiar búsqueda de productos"
-                [disabled]="guardando()" (click)="limpiarBusqueda(purchaseSearch)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" aria-hidden="true">
-                  <path d="m6 6 12 12M18 6 6 18"/>
-                </svg>
-              </button>
-            }
-          </div>
-          <div id="purchase-product-results" class="purchase-product-results" [hidden]="!buscando() || guardando()">
-            @if (buscando() && !guardando()) {
-              @for (resultado of coincidencias(); track resultado.id) {
-                <button type="button" class="purchase-product-result" [attr.aria-pressed]="resultado.id === seleccionado()"
-                  (click)="purchaseSearch.focus(); elegirProducto(resultado.id)">
-                  <strong>{{ resultado.nombre }}</strong>
-                  @if (resultado.sku) { <small>{{ resultado.sku }}</small> }
-                </button>
+        <a routerLink="/app/costos-productos">Configurar costos</a>
+      }
+      @if (productoFijo() === null) {
+        @if (esCompras) {
+          <div class="purchase-supplier">
+            <div class="proveedor-input">
+              <label for="proveedor-compra">Proveedor</label>
+              <input
+                id="proveedor-compra"
+                type="search"
+                placeholder="Buscar proveedor"
+                autocomplete="off"
+                maxlength="120"
+                [value]="proveedorTexto()"
+                [disabled]="guardando() || cargandoProveedores()"
+                [matAutocomplete]="listaProveedores"
+                [attr.aria-describedby]="proveedorPorElegir() ? 'proveedor-ayuda' : null"
+                (input)="buscarProveedor($event.target.value)"
+              />
+            </div>
+            <mat-autocomplete
+              #listaProveedores="matAutocomplete"
+              class="supplier-options"
+              [displayWith]="mostrarProveedor"
+              (optionSelected)="seleccionarProveedor($event.option.value)"
+            >
+              @for (proveedor of coincidenciasProveedor(); track proveedor.id) {
+                <mat-option [value]="proveedor">{{ proveedor.nombre }}</mat-option>
               } @empty {
-                <p role="status">No se encontraron productos.</p>
+                @if (proveedorSinCoincidencias()) {
+                  <mat-option disabled>Sin coincidencias</mat-option>
+                }
+              }
+            </mat-autocomplete>
+            <button
+              type="button"
+              class="supplier-add"
+              [class.supplier-add--highlight]="proveedorSinCoincidencias()"
+              aria-label="Nuevo proveedor"
+              title="Nuevo proveedor"
+              [disabled]="guardando() || cargandoProveedores()"
+              (click)="crearProveedor()"
+            >
+              <span aria-hidden="true">+</span>
+            </button>
+          </div>
+          @if (proveedorPorElegir()) {
+            <small class="supplier-help" id="proveedor-ayuda">
+              {{
+                proveedorSinCoincidencias()
+                  ? 'Usa + para crear este proveedor.'
+                  : 'Selecciona un proveedor o borra la búsqueda.'
+              }}
+            </small>
+          }
+          @if (errorProveedores()) {
+            <p role="alert">
+              No se pudo cargar la lista de proveedores.
+              <button type="button" class="secondary" (click)="cargarProveedores()">
+                Reintentar
+              </button>
+            </p>
+          }
+          <div
+            class="purchase-product-picker"
+            (focusout)="cerrarBusquedaAlSalir($event)"
+            (keydown.escape)="$event.preventDefault(); buscando.set(false)"
+          >
+            @if (hayHabituales()) {
+              <div class="purchase-catalog-filter" role="group" aria-label="Catálogo de compra">
+                <button
+                  type="button"
+                  class="secondary"
+                  [attr.aria-pressed]="!verTodosProductos()"
+                  [disabled]="guardando()"
+                  (click)="cambiarCatalogoCompra(false)"
+                >
+                  Habituales
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  [attr.aria-pressed]="verTodosProductos()"
+                  [disabled]="guardando()"
+                  (click)="cambiarCatalogoCompra(true)"
+                >
+                  Ver todos
+                </button>
+              </div>
+            }
+            <label for="purchase-product-search">Producto</label>
+            <div class="purchase-product-search">
+              <app-icon name="search" [size]="18" />
+              <input
+                #purchaseSearch
+                id="purchase-product-search"
+                type="search"
+                placeholder="Nombre o código SKU"
+                autocomplete="off"
+                aria-controls="purchase-product-results"
+                [disabled]="guardando()"
+                [value]="buscando() ? busqueda() : nombreSeleccionado()"
+                (focus)="abrirBusqueda(purchaseSearch)"
+                (click)="!buscando() && abrirBusqueda(purchaseSearch)"
+                (input)="busqueda.set(purchaseSearch.value); buscando.set(true)"
+                (keydown.enter)="confirmarBusqueda()"
+              />
+              @if ((buscando() ? busqueda() : nombreSeleccionado()) || seleccionado() !== null) {
+                <button
+                  type="button"
+                  class="purchase-search-clear"
+                  aria-label="Limpiar búsqueda de productos"
+                  [disabled]="guardando()"
+                  (click)="limpiarBusqueda(purchaseSearch)"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.7"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg>
+                </button>
+              }
+            </div>
+            <div
+              id="purchase-product-results"
+              class="purchase-product-results"
+              [hidden]="!buscando() || guardando()"
+            >
+              @if (buscando() && !guardando()) {
+                @for (resultado of coincidencias(); track resultado.id) {
+                  <button
+                    type="button"
+                    class="purchase-product-result"
+                    (click)="purchaseSearch.focus(); elegirProducto(resultado.id)"
+                  >
+                    <img
+                      class="purchase-thumb"
+                      [src]="imagenProducto(resultado.imagen_url) || '/images/no-image.png'"
+                      alt=""
+                      width="48"
+                      height="48"
+                      loading="lazy"
+                      (error)="usarImagenDeRespaldo($event)"
+                    />
+                    <span class="purchase-product-copy">
+                      <strong>{{ resultado.nombre }}</strong>
+                      @if (resultado.sku) {
+                        <small>{{ resultado.sku }}</small>
+                      }
+                    </span>
+                    <span class="purchase-stock">
+                      @if (resultado.stock != null) {
+                        Stock <b>{{ resultado.stock }}</b>
+                      } @else if (resultado.metodo === 'opciones') {
+                        Stock por opción
+                      } @else {
+                        Sin control de stock
+                      }
+                    </span>
+                    <span class="purchase-product-add" aria-hidden="true">+</span>
+                  </button>
+                } @empty {
+                  <p role="status">
+                    {{
+                      hayHabituales() && !verTodosProductos()
+                        ? 'Sin coincidencias entre los habituales. Puedes buscar en Ver todos.'
+                        : 'No se encontraron productos.'
+                    }}
+                  </p>
+                }
+              }
+            </div>
+          </div>
+        } @else {
+          <app-select
+            label="Producto"
+            placeholder="Selecciona un producto"
+            [options]="productos()"
+            [value]="seleccionado()"
+            [disabled]="guardando()"
+            (valueChange)="seleccionar($event)"
+          />
+        }
+      }
+      @if (cargando()) {
+        <p role="status">Cargando costo del producto…</p>
+      }
+      @if (!esCompras && error()) {
+        <p class="cost-error" role="alert">{{ error() }}</p>
+      }
+      @if (!esCompras && mensaje()) {
+        <p class="cost-success" role="status">{{ mensaje() }}</p>
+      }
+      @if (producto(); as p) {
+        @if (!esCompras && calculadoraAbierta()) {
+          <app-calculadora
+            [producto]="p"
+            [guardando]="guardando()"
+            (guardar)="guardarCalculo($event)"
+            (cerrar)="calculadoraAbierta.set(false); error.set(null)"
+          />
+        } @else if (!esCompras) {
+          <div class="actions">
+            @if (p.calculo) {
+              <span>Último cálculo · {{ calculado() | appCurrency }}</span>
+            }
+            <button
+              type="button"
+              [disabled]="guardando()"
+              (click)="calculadoraAbierta.set(true); mensaje.set(null); error.set(null)"
+            >
+              {{ p.calculo ? 'Editar cálculo' : 'Calcular costo' }}
+            </button>
+          </div>
+          <fieldset [disabled]="guardando()">
+            <legend>Cómo se calcula el costo</legend>
+            <label
+              >Método
+              <select [(ngModel)]="metodo">
+                <option value="promedio" [disabled]="!p.maneja_stock">
+                  Costo promedio por unidad
+                </option>
+                <option value="opciones" [disabled]="!opciones.length">
+                  Costo promedio por opción o sabor
+                </option>
+                <option value="receta">Costo por receta o porción</option>
+              </select></label
+            >
+            @if (metodo === 'promedio') {
+              <p>
+                Stock actual: <strong>{{ p.stock ?? 0 }}</strong
+                >. Ingresa cuánto cuesta cada unidad del stock actual para empezar o corregir su
+                valoración.
+              </p>
+              <label
+                >Costo actual por unidad (Bs)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.0001"
+                  [(ngModel)]="costoInicial"
+                  placeholder="Sin costo registrado"
+              /></label>
+            } @else if (metodo === 'receta') {
+              <p>
+                Indica cuánto cuesta cada preparación o compra y cuántas porciones vendibles rinde.
+                Para un costo por unidad, indica una porción.
+              </p>
+              @for (parte of receta; track parte; let i = $index) {
+                <div class="recipe-row">
+                  <label
+                    >Ingrediente o componente
+                    <input
+                      [(ngModel)]="parte.nombre"
+                      maxlength="90"
+                      placeholder="Ej. Pescado limpio"
+                  /></label>
+                  <label
+                    >Costo (Bs)
+                    <input type="number" [(ngModel)]="parte.costo" min="0" step="0.0001"
+                  /></label>
+                  <label
+                    >Porciones
+                    <input type="number" [(ngModel)]="parte.porciones" min="0.0001" step="0.0001"
+                  /></label>
+                  <button
+                    type="button"
+                    class="secondary"
+                    [disabled]="receta.length === 1"
+                    [attr.aria-label]="'Quitar componente ' + (i + 1)"
+                    (click)="receta.splice(i, 1)"
+                  >
+                    Quitar
+                  </button>
+                </div>
+              }
+              <div class="actions">
+                <button
+                  type="button"
+                  class="secondary"
+                  [disabled]="receta.length >= 30"
+                  (click)="agregarComponente()"
+                >
+                  + Ingrediente</button
+                ><strong>{{ costoReceta | appCurrency }} por porción</strong>
+              </div>
+            } @else {
+              <p>
+                Usa el costo del sabor o la variante con inventario que se elige al vender. Guarda
+                el método para configurar sus costos.
+              </p>
+            }
+            <div class="actions">
+              <button type="button" (click)="guardarConfiguracion()">Guardar configuración</button>
+            </div>
+          </fieldset>
+          @if (p.metodo === 'promedio' || p.metodo === 'opciones') {
+            <p>
+              <a routerLink="/app/compras" [queryParams]="{ producto: p.id }"
+                >Registrar una compra de este producto</a
+              >
+            </p>
+          }
+        } @else if (
+          (p.metodo !== 'promedio' && p.metodo !== 'opciones') ||
+          (p.metodo === 'promedio' && (!p.maneja_stock || p.stock === null))
+        ) {
+          <p>
+            Configura el costo promedio del producto o de sus opciones para registrar una compra de
+            inventario.
+          </p>
+          <a [routerLink]="['/app/productos/edit', p.id]">Abrir ficha del producto</a>
+        }
+
+        @if (!calculadoraAbierta() && metodo === 'opciones' && p.metodo === metodo) {
+          <fieldset [disabled]="guardando()">
+            <legend>{{ esCompras ? 'Variante para el pedido' : 'Costo de cada opción' }}</legend>
+            <app-select
+              label="Opción o sabor"
+              placeholder="Selecciona una opción"
+              [options]="opciones"
+              [value]="opcionId"
+              [disabled]="guardando()"
+              (valueChange)="seleccionarOpcion($event)"
+            />
+            @if (opcion; as o) {
+              <p>
+                Stock actual: <strong>{{ o.stock }}</strong
+                >.
+              </p>
+              @if (esCompras) {
+                <div class="actions">
+                  <button type="button" (click)="anadirLinea()">Añadir al carrito</button>
+                </div>
+              } @else {
+                <label
+                  >Costo actual por unidad (Bs)
+                  <input type="number" min="0" step="0.0001" [(ngModel)]="costoInicial"
+                /></label>
+                <div class="actions">
+                  <button
+                    type="button"
+                    [disabled]="costoInicial === null"
+                    (click)="guardarCostoOpcion()"
+                  >
+                    Guardar costo de opción
+                  </button>
+                </div>
               }
             }
-          </div>
-        </div>
-      } @else {
-        <app-select label="Producto" placeholder="Selecciona un producto" [options]="productos()" [value]="seleccionado()" [disabled]="guardando()" (valueChange)="seleccionar($event)" />
+          </fieldset>
+        }
       }
+    </section>
+
+    @if (esCompras) {
+      <section class="cost-card purchase-cart" aria-labelledby="purchase-cart-title">
+        <header>
+          <h2 id="purchase-cart-title">Carrito de compra</h2>
+          @if (lineasPedido().length) {
+            <span class="purchase-count">{{ lineasPedido().length }}</span>
+          }
+        </header>
+        @if (lineasPedido().length) {
+          <ul class="purchase-items">
+            @for (linea of lineasPedido(); track linea; let indice = $index) {
+              <li>
+                <div class="purchase-line-head">
+                  <img
+                    class="purchase-thumb"
+                    [src]="linea.imagenUrl || '/images/no-image.png'"
+                    alt=""
+                    width="48"
+                    height="48"
+                    loading="lazy"
+                    (error)="usarImagenDeRespaldo($event)"
+                  />
+                  <div class="purchase-product-copy">
+                    <strong>{{ linea.nombre }}</strong>
+                    @let stock = stockLinea(linea);
+                    @if (stock !== null) {
+                      <small>Stock actual · {{ stock }}</small>
+                    }
+                  </div>
+                  <div class="purchase-line-actions">
+                    <div class="purchase-quantity">
+                      <button
+                        type="button"
+                        class="quantity-minus"
+                        [disabled]="guardando() || (linea.cantidad ?? 0) <= 1"
+                        [attr.aria-label]="'Reducir cantidad de ' + linea.nombre"
+                        (click)="cambiarCantidad(linea, -1)"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        min="1"
+                        max="1000000"
+                        step="1"
+                        inputmode="numeric"
+                        [attr.aria-label]="'Unidades de ' + linea.nombre"
+                        [(ngModel)]="linea.cantidad"
+                        [disabled]="guardando()"
+                      />
+                      <button
+                        type="button"
+                        class="quantity-plus"
+                        [disabled]="guardando() || (linea.cantidad ?? 0) >= 1000000"
+                        [attr.aria-label]="'Aumentar cantidad de ' + linea.nombre"
+                        (click)="cambiarCantidad(linea, 1)"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      class="purchase-remove"
+                      [disabled]="guardando()"
+                      [attr.aria-label]="'Quitar ' + linea.nombre"
+                      (click)="quitarLinea(indice)"
+                    >
+                      <app-icon name="trash" [size]="17" />
+                    </button>
+                  </div>
+                </div>
+                <div class="purchase-line-importes">
+                  <label
+                    >Costo por unidad (Bs)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.0001"
+                      inputmode="decimal"
+                      placeholder="0,00"
+                      [(ngModel)]="linea.costo"
+                      [disabled]="guardando()"
+                    />
+                  </label>
+                  <label
+                    >Subtotal (Bs)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputmode="decimal"
+                      placeholder="0,00"
+                      [(ngModel)]="linea.subtotal"
+                      [disabled]="guardando()"
+                    />
+                  </label>
+                </div>
+                @if (linea.costoEstimado !== null) {
+                  <button
+                    type="button"
+                    class="secondary purchase-estimate"
+                    [disabled]="guardando()"
+                    (click)="linea.costo = linea.costoEstimado"
+                  >
+                    Usar costo calculado · {{ linea.costoEstimado | appCurrency }}
+                  </button>
+                }
+                @if (linea.requiereCostoInicial) {
+                  <small class="purchase-stock-hint"
+                    ><a [routerLink]="['/app/productos/edit', linea.productoId]"
+                      >Registra el costo del stock actual</a
+                    >
+                    antes de recibir.</small
+                  >
+                }
+              </li>
+            }
+          </ul>
+          <label
+            >Factura o referencia (opcional)
+            <input [(ngModel)]="referenciaPedido" maxlength="180" [disabled]="guardando()"
+          /></label>
+          <div class="purchase-cart-footer">
+            <div class="purchase-cart-total">
+              <span>Total del pedido</span><strong>{{ totalPedido | appCurrency }}</strong>
+            </div>
+            <div class="actions">
+              <label
+                >Recepción
+                <select
+                  [(ngModel)]="destino"
+                  [disabled]="guardando() || editando?.estado === 'recibido'"
+                >
+                  <option value="pendiente">Pendiente</option>
+                  <option value="recibido">Recibido</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                [disabled]="guardando() || !pedidoValido || proveedorPorElegir()"
+                (click)="guardarPedido()"
+              >
+                {{
+                  editando
+                    ? 'Revisar cambios'
+                    : destino === 'recibido'
+                      ? 'Registrar como recibido'
+                      : 'Guardar pedido pendiente'
+                }}
+              </button>
+            </div>
+          </div>
+        } @else {
+          <div class="purchase-cart-empty">
+            <app-icon name="shopping-cart" [size]="24" />
+            <p>Busca un producto para agregarlo al carrito.</p>
+          </div>
+        }
+      </section>
     }
-    @if (cargando()) { <p role="status">Cargando costo del producto…</p> }
-    @if (error()) { <p class="cost-error" role="alert">{{ error() }}</p> }
-    @if (mensaje()) { <p class="cost-success" role="status">{{ mensaje() }}</p> }
-    @if (producto(); as p) {
-      @if (!esCompras) {
-      <fieldset [disabled]="guardando()">
-        <legend>Cómo se calcula el costo</legend>
-        <label>Método <select [(ngModel)]="metodo">
-          <option value="promedio" [disabled]="!p.maneja_stock">Costo promedio por unidad</option>
-          <option value="opciones" [disabled]="!opciones.length">Costo promedio por opción o sabor</option>
-          <option value="receta">Costo por receta o porción</option>
-        </select></label>
-        @if (metodo === 'promedio') {
-          <p>Stock actual: <strong>{{ p.stock ?? 0 }}</strong>. Ingresa cuánto cuesta cada unidad del stock actual para empezar o corregir su valoración.</p>
-          <label>Costo actual por unidad (Bs) <input type="number" min="0" step="0.0001" [(ngModel)]="costoInicial" placeholder="Sin costo registrado"></label>
-        } @else if (metodo === 'receta') {
-          <p>Indica cuánto cuesta cada preparación o compra y cuántas porciones vendibles rinde. Para un costo por unidad, indica una porción.</p>
-          @for (parte of receta; track parte; let i = $index) {
-            <div class="recipe-row">
-              <label>Ingrediente o componente <input [(ngModel)]="parte.nombre" maxlength="90" placeholder="Ej. Pescado limpio"></label>
-              <label>Costo (Bs) <input type="number" [(ngModel)]="parte.costo" min="0" step="0.0001"></label>
-              <label>Porciones <input type="number" [(ngModel)]="parte.porciones" min="0.0001" step="0.0001"></label>
-              <button type="button" class="secondary" [disabled]="receta.length === 1" [attr.aria-label]="'Quitar componente ' + (i + 1)" (click)="receta.splice(i, 1)">Quitar</button>
+  }
+  @if (esCompras) {
+    @if (!formularioAbierto()) {
+      <section class="cost-card order-list" aria-label="Pedidos de compra">
+        <form class="filters" (ngSubmit)="cargarPedidos()">
+          <input
+            type="search"
+            name="q"
+            aria-label="Buscar compras"
+            placeholder="Proveedor, producto o factura"
+            [(ngModel)]="filtros.q"
+          />
+          <button type="submit">Buscar</button>
+          <select
+            name="estado"
+            aria-label="Estado del pedido"
+            [ngModel]="estadoPedido()"
+            (ngModelChange)="cargarPedidos($event)"
+          >
+            @for (estado of estadosPedido; track estado.id) {
+              <option [value]="estado.id">{{ estado.nombre }}</option>
+            }
+          </select>
+          <select
+            name="pago"
+            aria-label="Estado del pago"
+            [(ngModel)]="filtros.pago"
+            (change)="cargarPedidos()"
+          >
+            <option value="">Todos los pagos</option>
+            <option value="sin_pagar">Sin pagar</option>
+            <option value="parcial">Parcial</option>
+            <option value="pagado">Pagado</option>
+            <option value="favor">A favor o por devolver</option>
+          </select>
+          <button
+            type="button"
+            class="secondary"
+            [attr.aria-expanded]="mostrarFechas"
+            (click)="mostrarFechas = !mostrarFechas"
+          >
+            {{ filtros.desde || filtros.hasta ? 'Fecha •' : 'Fecha' }}
+          </button>
+          @if (mostrarFechas) {
+            <div class="rango">
+              <label>Desde<input type="date" name="desde" [(ngModel)]="filtros.desde" /></label>
+              <label>Hasta<input type="date" name="hasta" [(ngModel)]="filtros.hasta" /></label>
+              <button
+                type="button"
+                class="secondary"
+                (click)="filtros.desde = ''; filtros.hasta = ''; cargarPedidos()"
+              >
+                Limpiar fechas
+              </button>
             </div>
           }
-          <div class="actions"><button type="button" class="secondary" [disabled]="receta.length >= 30" (click)="agregarComponente()">+ Ingrediente</button><strong>{{ costoReceta | appCurrency }} por porción</strong></div>
-        } @else {
-          <p>Usa el costo del sabor o la variante con inventario que se elige al vender. Guarda el método para configurar sus costos.</p>
-        }
-        <div class="actions"><button type="button" (click)="guardarConfiguracion()">Guardar configuración</button></div>
-      </fieldset>
-      @if (p.metodo === 'promedio' || p.metodo === 'opciones') {
-        <p><a routerLink="/app/compras" [queryParams]="{ producto: p.id }">Registrar una compra de este producto</a></p>
-      }
-      } @else if (p.metodo !== 'promedio' && p.metodo !== 'opciones') {
-        <p>Configura el costo promedio del producto o de sus opciones para registrar una compra de inventario.</p>
-        <a [routerLink]="['/app/productos/edit', p.id]">Abrir ficha del producto</a>
-      }
-
-      @if (metodo === 'opciones' && p.metodo === metodo) {
-        <fieldset [disabled]="guardando()">
-          <legend>{{ esCompras ? 'Opción que recibiste' : 'Costo de cada opción' }}</legend>
-          <app-select label="Opción o sabor" placeholder="Selecciona una opción" [options]="opciones" [value]="opcionId" [disabled]="guardando()" (valueChange)="seleccionarOpcion($event)" />
-          @if (opcion; as o) {
-            <p>Stock actual: <strong>{{ o.stock }}</strong>.</p>
-            @if (!esCompras) {
-              <label>Costo actual por unidad (Bs) <input type="number" min="0" step="0.0001" [(ngModel)]="costoInicial"></label>
-              <div class="actions"><button type="button" [disabled]="costoInicial === null" (click)="guardarCostoOpcion()">Guardar costo de opción</button></div>
-            }
+        </form>
+        @if (cargandoPedidos()) {
+          <p role="status">Cargando pedidos…</p>
+        } @else if (pedidos(); as pagina) {
+          @if (pagina.data.length) {
+            <div class="columnas" aria-hidden="true">
+              <span>Proveedor</span><span>Fecha</span><span>Recepción</span><span>Pago</span
+              ><span>Total</span><span>Saldo</span>
+            </div>
           }
-        </fieldset>
-      }
-
-      @if (esCompras && (p.metodo === 'promedio' || (p.metodo === 'opciones' && opcion))) {
-        <fieldset [disabled]="guardando()">
-          <legend>Registrar una compra recibida</legend>
-          <p>La entrada aumenta el inventario y actualiza el costo promedio.</p>
-          @if (p.metodo === 'promedio') { <p>Stock actual <strong>{{ p.stock ?? 0 }}</strong> · Costo promedio {{ p.costo_unitario == null ? 'Sin costo registrado' : (p.costo_unitario | appCurrency) }}</p> }
-          @let stockSinCosto = p.metodo === 'opciones' ? (opcion?.stock ?? 0) > 0 && opcion?.costo_unitario == null : (p.stock ?? 0) > 0 && p.costo_unitario == null;
-          @if (stockSinCosto) { <p><a [routerLink]="['/app/productos/edit', p.id]">Registra el costo del stock actual</a> para poder ingresar la compra.</p> }
-          <div class="receipt-row">
-            <label>Unidades recibidas <input type="number" min="1" step="1" [(ngModel)]="cantidad"></label>
-            <label>Costo por unidad (Bs) <input type="number" min="0" step="0.0001" [(ngModel)]="costoCompra"></label>
-            <label>Proveedor o referencia (opcional) <input [(ngModel)]="referencia" maxlength="180"></label>
-          </div>
-          <div class="actions"><button type="button" [disabled]="stockSinCosto || !cantidad || costoCompra === null" (click)="recibirCompra()">Registrar compra</button></div>
-        </fieldset>
-      }
+          @for (p of pagina.data; track p.id) {
+            @let abierto = expandido() === p.id;
+            <article class="pedido">
+              <div class="fila">
+                <button
+                  class="resumen-fila"
+                  [attr.aria-expanded]="abierto"
+                  [attr.aria-controls]="'detalle-' + p.id"
+                  (click)="expandido.set(abierto ? null : p.id)"
+                >
+                  <strong class="proveedor">{{ p.proveedor_nombre || 'Sin proveedor' }}</strong>
+                  <small class="fecha"
+                    >{{ p.created_at | date: 'dd/MM/yy' : '-0400' }} · #{{
+                      p.id.slice(0, 8)
+                    }}</small
+                  >
+                  <span class="badges">
+                    <span [attr.data-state]="p.estado">{{ etiquetas[p.estado] }}</span>
+                    @if (p.pago !== 'anulado') {
+                      <span [attr.data-state]="p.pago">{{ etiquetas[p.pago] }}</span>
+                    } @else {
+                      <span class="solo-tabla">—</span>
+                    }
+                  </span>
+                  <strong class="importe">{{ p.total | appCurrency }}</strong>
+                  <span class="deuda" [class.solo-tabla]="!p.favor && p.pago !== 'parcial'">
+                    @if (p.favor) {
+                      A favor
+                    } @else {
+                      <span class="solo-movil">Saldo </span>
+                    }
+                    {{ p.favor || p.saldo | appCurrency }}
+                  </span>
+                </button>
+                <details
+                  class="menu"
+                  name="acciones-pedido"
+                  #menu
+                  (keydown.escape)="menu.open = false"
+                  (focusout)="!menu.contains($any($event.relatedTarget)) && (menu.open = false)"
+                >
+                  <summary aria-label="Opciones de compra">⋮</summary>
+                  <div (click)="menu.open = false">
+                    <button class="secondary" (click)="abrir(p, 'historial')">Historial</button>
+                    @if (p.editable) {
+                      @if (!tieneDevoluciones(p)) {
+                        <button class="secondary" (click)="editar(p)">Editar</button>
+                      }
+                      @if (p.estado === 'recibido') {
+                        <button class="secondary" (click)="abrir(p, 'devolver')">
+                          Devolver producto
+                        </button>
+                      }
+                      @if (!tieneDevoluciones(p)) {
+                        <button class="secondary danger" (click)="abrir(p, 'cancelado')">
+                          Anular pedido
+                        </button>
+                      }
+                    }
+                  </div>
+                </details>
+              </div>
+              <div class="desglose" [id]="'detalle-' + p.id" [hidden]="!abierto">
+                @if (abierto) {
+                  <small
+                    >{{ p.created_at | date: 'dd/MM/yy HH:mm' : '-0400' }} · {{ unidades(p) }} uds.
+                    @if (p.referencia) {
+                      · {{ p.referencia }}
+                    }
+                  </small>
+                  <div class="balances">
+                    <div>
+                      {{ p.estado === 'cancelado' ? 'Anulado' : 'Total'
+                      }}<strong>{{ p.total | appCurrency }}</strong>
+                    </div>
+                    <div>
+                      Pagado<strong>{{ p.pagado | appCurrency }}</strong>
+                    </div>
+                    <div>
+                      {{ p.favor ? 'A favor' : 'Saldo'
+                      }}<strong>{{ p.favor || p.saldo | appCurrency }}</strong>
+                    </div>
+                  </div>
+                  @if (p.estado === 'recibido') {
+                    <small>{{
+                      tieneDevoluciones(p)
+                        ? 'Recepción protegida por devolución'
+                        : p.editable
+                          ? 'Editable hasta ' + (p.vence_en | date: 'dd/MM/yy HH:mm' : '-0400')
+                          : p.vence_en
+                            ? 'Plazo de 30 días vencido'
+                            : 'Recepción sin historial verificable'
+                    }}</small>
+                  }
+                  <div class="products">
+                    @if (p.recibido_en) {
+                      <small
+                        >Recibido el {{ p.recibido_en | date: 'dd/MM/yy HH:mm' : '-0400' }}</small
+                      >
+                    }
+                    <ul class="pedido-lineas">
+                      @for (l of p.lineas; track $index) {
+                        <li>
+                          <img
+                            [src]="foto(l)"
+                            alt=""
+                            loading="lazy"
+                            (error)="usarImagenDeRespaldo($event)"
+                            width="40"
+                            height="40"
+                          />
+                          <div>
+                            {{ l.nombre
+                            }}<small
+                              >{{ l.cantidad }} × {{ costoTexto(l.costo_unitario) }}
+                              @if (l.devueltos) {
+                                · Devueltos {{ l.devueltos }}
+                              }
+                            </small>
+                          </div>
+                          <strong>{{
+                            l.subtotal ?? calcularSubtotal(l.cantidad, l.costo_unitario)
+                              | appCurrency
+                          }}</strong>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                  <div class="actions">
+                    @if (p.estado === 'pendiente') {
+                      <button class="secondary" (click)="abrir(p, 'recibido')">
+                        Marcar recibido
+                      </button>
+                    }
+                    @if (p.saldo > 0) {
+                      <button (click)="abrir(p, 'pago')">Registrar pago</button>
+                    }
+                    @if (p.favor > 0) {
+                      <button (click)="abrir(p, 'reembolso')">Registrar reembolso</button>
+                    }
+                  </div>
+                }
+              </div>
+            </article>
+          } @empty {
+            <p>No hay compras con estos filtros.</p>
+          }
+          @if (pagina.last_page > 1) {
+            <div class="actions">
+              <button
+                class="secondary"
+                [disabled]="pagina.current_page <= 1"
+                (click)="cargarPedidos(estadoPedido(), pagina.current_page - 1)"
+              >
+                Anterior
+              </button>
+              {{ pagina.current_page }} / {{ pagina.last_page }}
+              <button
+                class="secondary"
+                [disabled]="pagina.current_page >= pagina.last_page"
+                (click)="cargarPedidos(estadoPedido(), pagina.current_page + 1)"
+              >
+                Siguiente
+              </button>
+            </div>
+          }
+        }
+      </section>
+      <footer>
+        <a routerLink="/app/costos-productos">Configurar costos</a
+        ><button class="secondary" (click)="cargarPedidos()">Actualizar</button>
+      </footer>
     }
-  </section>
-
-  @if (esCompras) {
-  <section class="cost-card">
-    <h2>Compras recientes</h2>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Fecha</th><th>Producto u opción</th><th>Unidades</th><th>Costo de compra</th><th>Nuevo promedio</th></tr></thead>
-      <tbody>
-        @for (compra of compras(); track compra.id) {
-          <tr><td>{{ compra.fecha | date:'dd/MM/yyyy HH:mm' }}</td><td><strong>{{ compra.nombre }}</strong><small>{{ compra.motivo }}</small></td><td>{{ compra.cantidad }}</td><td>{{ compra.costo | appCurrency }}</td><td>{{ compra.promedio | appCurrency }}</td></tr>
-        } @empty { <tr><td colspan="5">Todavía no hay compras con costo registrado.</td></tr> }
-      </tbody>
-    </table></div>
-  </section>
+    <dialog
+      id="dialogo-compra"
+      aria-labelledby="compra-titulo"
+      (cancel)="$event.preventDefault(); cerrarPanel()"
+    >
+      @if (panel(); as p) {
+        <header>
+          <h2 id="compra-titulo">
+            {{
+              accion === 'historial'
+                ? 'Historial'
+                : accion === 'pago'
+                  ? 'Registrar pago'
+                  : accion === 'reembolso'
+                    ? 'Registrar reembolso'
+                    : accion === 'devolver'
+                      ? 'Devolver al proveedor'
+                      : accion === 'cancelado'
+                        ? 'Anular pedido'
+                        : accion === 'recibido'
+                          ? 'Confirmar recepción'
+                          : 'Revisar cambios'
+            }}
+          </h2>
+          <button
+            class="secondary"
+            aria-label="Cerrar"
+            [disabled]="guardando()"
+            (click)="cerrarPanel()"
+          >
+            ×
+          </button>
+        </header>
+        <p>{{ p.proveedor_nombre }} · #{{ p.id.slice(0, 8) }}</p>
+        @if (error()) {
+          <p class="cost-error" role="alert">{{ error() }}</p>
+        }
+        @if (accion === 'historial') {
+          @for (h of historial(); track $index) {
+            <section class="timeline">
+              <small>{{ h.fecha }} · {{ h.usuario }}</small>
+              <strong
+                >{{ h.accion }}
+                @if (h.monto) {
+                  · {{ h.monto | appCurrency }} · {{ etiquetas[h.metodo] }}
+                }
+              </strong>
+              {{ h.motivo }}
+              @if (h.datos.producto) {
+                <div>
+                  {{ h.datos.producto }} × {{ h.datos.cantidad }} ·
+                  {{ h.datos.abono | appCurrency }}
+                </div>
+              }
+              @if (h.datos.ahora) {
+                <details>
+                  <summary>Detalle</summary>
+                  @if (h.datos.antes) {
+                    <b>Antes</b>
+                    @for (l of h.datos.antes.lineas; track $index) {
+                      <div>
+                        {{ l.nombre }} · {{ l.cantidad }} × {{ costoTexto(l.costo_unitario) }}
+                      </div>
+                    }
+                    <b>Después</b>
+                  }
+                  @for (l of h.datos.ahora; track $index) {
+                    <div>
+                      {{ l.nombre }} · {{ l.cantidad }} × {{ costoTexto(l.costo_unitario) }}
+                    </div>
+                  }
+                  @for (c of h.datos.cambios; track $index) {
+                    <p>
+                      {{ c.nombre }} · Stock {{ c.stock }} → {{ c.nuevo_stock }} · Costo
+                      {{ costoTexto(c.costo) }} → {{ costoTexto(c.nuevo_costo) }}
+                    </p>
+                  }
+                </details>
+              }
+            </section>
+          } @empty {
+            <p>Sin movimientos para mostrar.</p>
+          }
+        } @else {
+          <form ngNativeValidate (ngSubmit)="procesar(p)">
+            @if (accion === 'pago' || accion === 'reembolso') {
+              @let limite = accion === 'pago' ? p.saldo : p.favor;
+              <div class="balances">
+                <div>
+                  Total<strong>{{ p.total | appCurrency }}</strong>
+                </div>
+                <div>
+                  Pagado<strong>{{ p.pagado | appCurrency }}</strong>
+                </div>
+                <div>
+                  Saldo<strong>{{ limite | appCurrency }}</strong>
+                </div>
+              </div>
+              <label
+                >Importe (Bs)<input
+                  type="number"
+                  name="monto"
+                  [(ngModel)]="monto"
+                  min="0.01"
+                  [max]="limite"
+                  step="0.01"
+                  inputmode="decimal"
+                  required
+              /></label>
+              <button type="button" class="secondary" (click)="monto = limite">
+                Usar saldo completo
+              </button>
+              <label
+                >Método<select name="metodo" [(ngModel)]="metodoPago" required>
+                  <option value="">Selecciona un método</option>
+                  <option value="caja" [disabled]="!cajas().length">
+                    Efectivo de caja {{ cajas().length ? '' : '· Sin caja disponible' }}
+                  </option>
+                  @if (creditos().length) {
+                    <option value="credito">Crédito del proveedor</option>
+                  }
+                  <option value="externo">Efectivo externo</option>
+                  <option value="transferencia">Transferencia</option>
+                  <option value="qr">QR</option>
+                </select></label
+              >
+              @if (metodoPago === 'credito') {
+                <label
+                  >Saldo a favor<select name="origen" [(ngModel)]="origen" required>
+                    <option value="">Selecciona un crédito</option>
+                    @for (c of creditos(); track c.id) {
+                      <option [value]="c.id">
+                        #{{ c.id.slice(0, 8) }} · {{ c.favor | appCurrency }}
+                      </option>
+                    }
+                  </select></label
+                >
+              }
+              @if (metodoPago === 'caja') {
+                <label
+                  >Caja<select name="caja" [(ngModel)]="caja" required>
+                    <option [ngValue]="null">Elige una caja</option>
+                    @for (c of cajas(); track c.id) {
+                      <option [ngValue]="c.id">{{ c.nombre }} · #{{ c.id }}</option>
+                    }
+                  </select></label
+                >
+              }
+              <label
+                >Referencia opcional<input name="motivo" [(ngModel)]="motivo" maxlength="240"
+              /></label>
+            } @else if (vista(); as v) {
+              @if (accion === 'editar') {
+                <b>Antes</b>
+                @for (l of v.antes; track $index) {
+                  <div>{{ l.nombre }} · {{ l.cantidad }} × {{ costoTexto(l.costo_unitario) }}</div>
+                }
+                <b>Después</b>
+                @for (l of v.despues; track $index) {
+                  <div>{{ l.nombre }} · {{ l.cantidad }} × {{ costoTexto(l.costo_unitario) }}</div>
+                }
+              }
+              @for (c of v.cambios; track $index) {
+                <section class="timeline">
+                  <strong>{{ c.nombre }}</strong>
+                  <div>Stock {{ c.stock }} → {{ c.nuevo_stock }}</div>
+                  <div>
+                    Costo promedio {{ costoTexto(c.costo) }} → {{ costoTexto(c.nuevo_costo) }}
+                  </div>
+                  @if (c.ventas.length) {
+                    <small>{{ c.ventas.length }} valoraciones de venta ajustadas</small>
+                  }
+                </section>
+              }
+              <p>
+                Total {{ p.total | appCurrency }} →
+                {{ (accion === 'cancelado' ? 0 : v.total) | appCurrency }}
+              </p>
+              <strong
+                >{{ v.favor ? etiquetas[resolucion] : 'Saldo' }} ·
+                {{ v.favor || v.saldo | appCurrency }}</strong
+              >
+              <button type="button" class="secondary" (click)="vista.set(null)">Volver</button>
+            } @else {
+              @if (accion === 'devolver') {
+                <label
+                  >Producto<select name="indice" [(ngModel)]="indice">
+                    @for (l of p.lineas; track $index) {
+                      <option [ngValue]="$index">
+                        {{ l.nombre }} · {{ l.cantidad - (l.devueltos || 0) }} disponibles
+                      </option>
+                    }
+                  </select></label
+                >
+                <label
+                  >Unidades<input
+                    type="number"
+                    name="cantidad"
+                    [(ngModel)]="cantidadDevolver"
+                    required
+                    min="1"
+                    [max]="p.lineas[indice].cantidad - (p.lineas[indice].devueltos || 0)"
+                /></label>
+                <small
+                  >Se descontarán unidades del stock actual y su importe del saldo. La recepción
+                  original quedará protegida.</small
+                >
+              }
+              @if (accion === 'recibido') {
+                @for (l of p.lineas; track $index) {
+                  <div>{{ l.nombre }} · {{ l.cantidad }} × {{ costoTexto(l.costo_unitario) }}</div>
+                }
+                <p>
+                  Confirma que llegaron todas las unidades. Revisa el inventario antes de guardar.
+                </p>
+              }
+              @if (accion === 'cancelado') {
+                <p>
+                  El pedido se conservará en el historial. Los pagos se resolverán por separado.
+                </p>
+              }
+              @if (accion === 'cancelado' || accion === 'devolver' || p.estado === 'recibido') {
+                <label
+                  >Motivo<input name="motivo" [(ngModel)]="motivo" maxlength="240" required
+                /></label>
+              }
+              @if (p.pagado > 0 && accion !== 'recibido') {
+                <label
+                  >Si queda dinero a favor<select name="resolucion" [(ngModel)]="resolucion">
+                    <option value="reembolso_pendiente">Reembolso pendiente</option>
+                    @if (p.proveedor_id) {
+                      <option value="favor">Saldo a favor</option>
+                    }
+                  </select></label
+                >
+              }
+            }
+            <button
+              type="submit"
+              [disabled]="
+                guardando() ||
+                ((accion === 'pago' || accion === 'reembolso') &&
+                  (!metodoPago ||
+                    !monto ||
+                    monto <= 0 ||
+                    monto > (accion === 'pago' ? p.saldo : p.favor) ||
+                    (metodoPago === 'caja' && !caja)))
+              "
+            >
+              {{
+                guardando()
+                  ? 'Procesando…'
+                  : accion === 'pago'
+                    ? 'Registrar pago'
+                    : accion === 'reembolso'
+                      ? 'Registrar reembolso'
+                      : accion === 'devolver'
+                        ? 'Confirmar devolución'
+                        : vista()
+                          ? accion === 'cancelado'
+                            ? 'Confirmar anulación'
+                            : 'Confirmar cambios'
+                          : 'Revisar cambios'
+              }}
+            </button>
+          </form>
+        }
+      }
+    </dialog>
   }
 </section>

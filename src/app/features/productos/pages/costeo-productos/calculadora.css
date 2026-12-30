@@ -1,0 +1,39 @@
+:host { display:block; container-type:inline-size; }
+fieldset { border:0; margin:18px 0 0; padding:0; min-width:0; }
+header, footer, small { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+footer { flex-wrap:wrap; justify-content:flex-end; margin-top:16px; }
+h2 { font-size:1.12rem; margin:0; }
+h3 { margin:20px 0 8px; font-size:.95rem; }
+p, small { color:var(--color-text-secondary); font-size:.84rem; line-height:1.5; }
+small { margin-top:8px; }
+nav, .row, .quantities, .yield, section { display:grid; gap:10px; align-items:end; }
+nav, .quantities { grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:12px; }
+.yield, section { grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)); }
+.row { grid-template-columns: minmax(0,2fr) minmax(0,1fr) auto; }
+article { border:1px solid var(--color-border); padding:12px; margin-bottom:10px; border-radius:14px; }
+label { display:grid; gap:5px; font-size:.8rem; min-width:0; }
+input, select, button { background:var(--color-bg); color:inherit; font:inherit; border-radius:9px; padding:8px; min-height:42px; border:1px solid var(--color-border); box-sizing:border-box; }
+input, select { width:100%; min-width:0; font-size:1rem; }
+button { font-size:.85rem; font-weight:650; cursor:pointer; }
+button:disabled { opacity:.5; cursor:default; }
+button[aria-pressed=true], section { background:color-mix(in srgb,var(--color-primary) 11%,var(--color-surface)); border-color:var(--color-primary); }
+button.primary { background:var(--color-primary); color:var(--color-on-primary,#fff); }
+section { border-radius:14px; padding:16px; font-size:.8rem; }
+strong { display:block; margin-top:5px; font-size:1.12rem; overflow-wrap:anywhere; }
+.danger { color:var(--color-danger); }
+.row button { width:38px; font-size:1.2rem; }
+@container (max-width: 520px) {
+  .yield, section { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  nav, .quantities, .row { gap:5px; }
+  article { padding:8px; }
+  .row { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto; }
+  footer button { flex:1 1 110px; }
+}
+nav { align-items:stretch; }
+nav button { line-height:1.15; }
+p { margin:10px 0 14px; }
+footer .danger { margin-right:auto; }
+article:focus-within { border-color:var(--color-primary); }
+input:focus-visible, select:focus-visible, button:focus-visible { outline:2px solid var(--color-primary); outline-offset:2px; }
+.plantillas { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
+.plantillas button { min-height:40px; }

@@ -54,8 +54,8 @@ export class Sidebar implements OnInit {
       { label: 'Productos', route: '/app/productos' }, { label: 'Categorías', route: '/app/categorias' },
       { label: 'Modificadores', route: '/app/modificadores' }, { label: 'Ajustes de stock', route: '/app/ajustes-stock' }, { label: 'Costos de productos', route: '/app/costos-productos' }
     ]},
-    { key: 'compras', label: 'Compras', icon: 'shopping-cart', children: [{ label: 'Compras recibidas', route: '/app/compras' }] },
-    { key: 'contactos', label: 'Contactos', icon: 'users', children: [{ label: 'Clientes', route: '/app/clientes' }] },
+    { key: 'compras', label: 'Compras', icon: 'shopping-cart', children: [{ label: 'Compras a proveedores', route: '/app/compras' }] },
+    { key: 'contactos', label: 'Contactos', icon: 'users', children: [{ label: 'Clientes', route: '/app/clientes' }, { label: 'Proveedores', route: '/app/proveedores' }] },
     { key: 'usuarios', label: 'Administración', icon: 'settings', children: [{ label: 'Usuarios', route: '/app/users' }, { label: 'Configuración', route: '/app/configuracion' }, { label: 'Logros de meseros', route: '/app/logros-servicio' }, { label: 'Diagnóstico', route: '/app/diagnostico' }] },
     { key: 'reportes', label: 'Reportes', icon: 'report', children: [
       { label: 'Ventas', route: '/app/reportes/ventas' }, { label: 'Productos', route: '/app/reportes/productos' }, { label: 'Rentabilidad', route: '/app/reportes/rentabilidad' }, { label: 'Caja', route: '/app/reportes/caja' }
