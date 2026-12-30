@@ -1,6 +1,14 @@
 <section class="dashboard-page">
   <header class="dashboard-header">
-    <div><h1>Dashboard</h1></div>
+    <div class="dashboard-title">
+      <h1>Dashboard</h1>
+      <button type="button" class="money-visibility"
+        [attr.aria-label]="mostrarMontos() ? 'Ocultar montos' : 'Mostrar montos'"
+        [attr.title]="mostrarMontos() ? 'Ocultar montos' : 'Mostrar montos'"
+        (click)="mostrarMontos.set(!mostrarMontos())">
+        <app-icon [name]="mostrarMontos() ? 'eye-off' : 'eye'" size="21" aria-hidden="true" />
+      </button>
+    </div>
     <div class="period-filter">
       <app-select label="" [options]="periodOptions" [value]="periodo()" (valueChange)="cambiarPeriodo($event)" />
       @if (periodo() === 'personalizado') {
@@ -12,6 +20,35 @@
     </div>
   </header>
 
+  <article class="dashboard-panel profit-card" aria-labelledby="ganancia-hoy">
+    <span class="kpi-icon" aria-hidden="true"><app-icon name="coin" size="21" /></span>
+    <div class="profit-body">
+      <h2 id="ganancia-hoy">Ganancia bruta de hoy</h2>
+      @if (!mostrarMontos()) {
+        <strong class="profit-amount" aria-label="Monto oculto">Bs ****</strong>
+      } @else if (rentabilidad(); as resumen) {
+        @if (resumen.ganancia !== null) {
+          <strong class="profit-amount" [class.loss]="resumen.ganancia < 0">{{ resumen.ganancia | appCurrency }}</strong>
+        } @else {
+          <strong class="profit-status">{{ resumen.unidades_vendidas ? 'Faltan costos para calcularla' : 'Todavía no hay ventas' }}</strong>
+        }
+        @if (resumen.unidades_sin_costo > 0) {
+          <small class="profit-missing">
+            {{ resumen.unidades_sin_costo === 1 ? '1 unidad vendida sin costo registrado' : resumen.unidades_sin_costo + ' unidades vendidas sin costo registrado' }}
+          </small>
+        }
+        @if (errorRentabilidad()) {
+          <small class="profit-missing">Datos sin actualizar</small>
+        }
+      } @else {
+        <strong class="profit-status">{{ errorRentabilidad() ? 'No se pudo consultar' : 'Consultando…' }}</strong>
+      }
+    </div>
+    @if (mostrarMontos()) {
+      <a routerLink="/app/reportes/rentabilidad" [queryParams]="{ fecha: fechaRentabilidad() }">Ver rentabilidad</a>
+    }
+  </article>
+
   @if (error()) {
     <div class="dashboard-alert" role="alert"><span>{{ error() }}</span><app-button text="Reintentar" color="secondary" size="small" (buttonClick)="cargar()" /></div>
   }
@@ -22,15 +59,15 @@
     </div>
   } @else if (datos(); as dashboard) {
     <div class="kpi-grid">
-      <article class="kpi-card handover"><span class="kpi-icon"><app-icon name="banknote" size="21" /></span><div><p>Total a recibir</p><strong>{{ dashboard.kpis.total_caja_qr | appCurrency }}</strong><small class="kpi-context">Caja {{ dashboard.kpis.efectivo_esperado | appCurrency }} + QR neto {{ dashboard.kpis.qr | appCurrency }}</small></div></article>
-      <article class="kpi-card sales"><span class="kpi-icon"><app-icon name="wallet" size="21" /></span><div><p>Venta total</p><strong>{{ dashboard.kpis.venta_total | appCurrency }}</strong><small class="kpi-context">Efectivo {{ dashboard.kpis.cobros_efectivo | appCurrency }} + QR {{ dashboard.kpis.cobros_qr | appCurrency }} − devoluciones {{ dashboard.kpis.devoluciones_total | appCurrency }}</small></div></article>
-      <article class="kpi-card info"><span class="kpi-icon"><app-icon name="coin" size="21" /></span><div><p>Efectivo esperado</p><strong>{{ dashboard.kpis.efectivo_esperado | appCurrency }}</strong><small class="kpi-context">Apertura {{ dashboard.kpis.monto_apertura | appCurrency }} + cobros {{ dashboard.kpis.cobros_efectivo | appCurrency }} − devoluciones {{ dashboard.kpis.devoluciones_efectivo | appCurrency }} + ingresos {{ dashboard.kpis.ingresos_caja | appCurrency }} − retiros {{ dashboard.kpis.retiros_caja | appCurrency }} − gastos {{ dashboard.kpis.gastos_caja | appCurrency }}</small></div></article>
-      <article class="kpi-card success"><span class="kpi-icon"><app-icon name="qrcode" size="21" /></span><div><p>QR / Yape</p><strong>{{ dashboard.kpis.qr | appCurrency }}</strong><small class="kpi-context">Cobros {{ dashboard.kpis.cobros_qr | appCurrency }} − devoluciones {{ dashboard.kpis.devoluciones_qr | appCurrency }}</small></div></article>
+      <article class="kpi-card handover"><span class="kpi-icon"><app-icon name="banknote" size="21" /></span><div><p>Total a recibir</p><strong>{{ mostrarMontos() ? (dashboard.kpis.total_caja_qr | appCurrency) : 'Bs ****' }}</strong>@if (mostrarMontos()) { <small class="kpi-context">Caja {{ dashboard.kpis.efectivo_esperado | appCurrency }} + QR neto {{ dashboard.kpis.qr | appCurrency }}</small> }</div></article>
+      <article class="kpi-card sales"><span class="kpi-icon"><app-icon name="wallet" size="21" /></span><div><p>Venta total</p><strong>{{ mostrarMontos() ? (dashboard.kpis.venta_total | appCurrency) : 'Bs ****' }}</strong>@if (mostrarMontos()) { <small class="kpi-context">Efectivo {{ dashboard.kpis.cobros_efectivo | appCurrency }} + QR {{ dashboard.kpis.cobros_qr | appCurrency }} − devoluciones {{ dashboard.kpis.devoluciones_total | appCurrency }}</small> }</div></article>
+      <article class="kpi-card info"><span class="kpi-icon"><app-icon name="coin" size="21" /></span><div><p>Efectivo esperado</p><strong>{{ mostrarMontos() ? (dashboard.kpis.efectivo_esperado | appCurrency) : 'Bs ****' }}</strong>@if (mostrarMontos()) { <small class="kpi-context">Apertura {{ dashboard.kpis.monto_apertura | appCurrency }} + cobros {{ dashboard.kpis.cobros_efectivo | appCurrency }} − devoluciones {{ dashboard.kpis.devoluciones_efectivo | appCurrency }} + ingresos {{ dashboard.kpis.ingresos_caja | appCurrency }} − retiros {{ dashboard.kpis.retiros_caja | appCurrency }} − gastos {{ dashboard.kpis.gastos_caja | appCurrency }}</small> }</div></article>
+      <article class="kpi-card success"><span class="kpi-icon"><app-icon name="qrcode" size="21" /></span><div><p>QR / Yape</p><strong>{{ mostrarMontos() ? (dashboard.kpis.qr | appCurrency) : 'Bs ****' }}</strong>@if (mostrarMontos()) { <small class="kpi-context">Cobros {{ dashboard.kpis.cobros_qr | appCurrency }} − devoluciones {{ dashboard.kpis.devoluciones_qr | appCurrency }}</small> }</div></article>
       <article class="kpi-card neutral"><span class="kpi-icon"><app-icon name="shopping-cart" size="21" /></span><div><p>Cantidad de órdenes</p><strong>{{ dashboard.kpis.cantidad_ordenes }}</strong></div></article>
-      <article class="kpi-card warning"><span class="kpi-icon"><app-icon name="credit-card" size="21" /></span><div><p>Ticket promedio</p><strong>{{ dashboard.kpis.ticket_promedio | appCurrency }}</strong></div></article>
+      <article class="kpi-card warning"><span class="kpi-icon"><app-icon name="credit-card" size="21" /></span><div><p>Ticket promedio</p><strong>{{ mostrarMontos() ? (dashboard.kpis.ticket_promedio | appCurrency) : 'Bs ****' }}</strong></div></article>
     </div>
 
-    <app-dashboard-activity [refresh]="actividadVersion()" />
+    <app-dashboard-activity [refresh]="actividadVersion()" [showAmounts]="mostrarMontos()" />
 
     <div class="dashboard-grid">
       <article class="dashboard-panel">
