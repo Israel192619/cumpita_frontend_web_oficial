@@ -95,6 +95,11 @@ export const routes: Routes = [
         ]
       },
       {
+        path: 'proveedores',
+        canActivate: [moduleAccessGuard], data: { access: 'admin' },
+        loadComponent: () => import('./features/proveedores/proveedores').then(m => m.Proveedores),
+      },
+      {
         path: 'clientes',
         canActivate: [moduleAccessGuard], data: { access: 'admin' },
         children: [

@@ -1,0 +1,90 @@
+<fieldset [disabled]="guardando">
+  <header><h2>Calcular costo</h2><button type="button" (click)="cerrar.emit()">Cancelar</button></header>
+  <nav aria-label="Tipo de cálculo">
+    @for (tipo of tipos; track tipo.id) {
+      <button type="button" [attr.aria-pressed]="datos.tipo === tipo.id" (click)="cambiar(tipo.id)">{{ tipo.nombre }}</button>
+    }
+  </nav>
+  @let bebida = datos.tipo === 'bebida';
+  @let unidades = datos.tipo === 'unidad';
+  @let resultadoActual = resultado;
+  <div (input)="confirmar = null" (change)="confirmar = null">
+    <h3>{{ unidades ? 'Costo de la compra' : 'Ingredientes y gastos de la preparación' }}</h3>
+    <p>{{ unidades ? 'Para una caja, ingresa su precio y abajo indica cuántas unidades trae.' : 'Si conoces el costo total, usa una sola fila. Para compras a granel, usa la misma medida en compra y uso.' }}</p>
+    @if (!unidades && !bebida) {
+      <div class="plantillas" role="group" aria-label="Añadir conceptos sugeridos">
+        @for (plantilla of plantillas; track plantilla.nombre) {
+          <button type="button" [disabled]="datos.partes.length >= 30"
+            [attr.aria-label]="'Añadir conceptos de ' + plantilla.nombre"
+            (click)="agregarPlantilla(plantilla)">+ {{ plantilla.nombre }}</button>
+        }
+      </div>
+    }
+    @for (p of datos.partes; track p; let i = $index) {
+      <article>
+        <div class="row">
+          <label>Concepto<input [(ngModel)]="p.nombre" maxlength="90" placeholder="Azúcar, gas, pescado…"></label>
+          <label>Precio (Bs)<input type="number" step="0.0001" min="0" [(ngModel)]="p.precio" placeholder="0,00"></label>
+          @if (datos.partes.length > 1) {
+            <button type="button" class="danger" [attr.aria-label]="'Quitar fila ' + (i + 1)" (click)="datos.partes.splice(i, 1); confirmar = null">×</button>
+          }
+        </div>
+        @if (!unidades || p.compra !== 1 || p.uso !== 1) {
+          <div class="quantities">
+            <label>Medida<select [(ngModel)]="p.unidad">
+              @for (u of ['ud','g','kg','ml','L','porción']; track u) { <option [value]="u">{{ u }}</option> }
+            </select></label>
+            <label>Comprado<input type="number" step="0.0001" min="0.0001" [(ngModel)]="p.compra"></label>
+            <label>Usado<input type="number" step="0.0001" min="0.0001" [(ngModel)]="p.uso"></label>
+          </div>
+          <small>Usado en la preparación <b>{{ subtotal(p) === null ? '—' : (subtotal(p) | appCurrency) }}</b></small>
+        }
+      </article>
+    }
+    <button type="button" [disabled]="datos.partes.length >= 30" (click)="agregar(); confirmar = null">+ Añadir costo</button>
+    <h3>Rendimiento</h3>
+    <div class="yield">
+      <label>{{ bebida ? 'Litros preparados' : unidades ? 'Unidades por caja' : 'Porciones preparadas' }}
+        <input type="number" [(ngModel)]="datos.rinde" min="0.0001" [step]="bebida ? 0.0001 : 1"></label>
+      <label>{{ bebida ? 'Merma (L)' : unidades ? 'Unidades perdidas' : 'Porciones descartadas' }}
+        <input type="number" [(ngModel)]="datos.merma" min="0" [step]="bebida ? 0.0001 : 1"></label>
+      @if (bebida) {
+        <label>Vaso o jarra (ml)<input type="number" [(ngModel)]="datos.ml" min="1" step="1"></label>
+      }
+      <label>Envase por venta (Bs)<input type="number" [(ngModel)]="datos.envase" min="0" step="0.0001"></label>
+    </div>
+  </div>
+  @if (resultadoActual; as r) {
+    <p>Total {{ r.total | appCurrency }} @if (bebida) { · {{ r.base | appCurrency }} por litro vendible }</p>
+    <section aria-live="polite">
+      <div>Vigente<strong>{{ producto.metodo === 'opciones' ? 'Por opción' : producto.costo_unitario == null ? 'Sin costo' : (producto.costo_unitario | appCurrency) }}</strong></div>
+      <div>Calculado<strong>Bs {{ r.costo | number:'1.2-4' }}</strong></div>
+      <div>Precio de venta<strong>{{ precio | appCurrency }}</strong></div>
+      <div>Ganancia bruta<strong [class.danger]="precio < r.costo">{{ (precio - r.costo) | appCurrency }}</strong></div>
+    </section>
+    @if (!completo) { <p>Escribe el nombre de cada concepto.</p> }
+  } @else {
+    <p>Completa los precios y usa cantidades positivas con hasta 4 decimales.
+      @if (bebida) { Revisa que el vaso o la jarra quepa en los litros disponibles. }
+      @else { Usa unidades enteras para el rendimiento y la merma. }
+      La merma debe ser menor al rendimiento.</p>
+  }
+  @if (producto.metodo && producto.metodo !== 'receta') {
+    <p>Guarda el cálculo para usarlo en Compras. El promedio se actualiza al registrar la entrada.</p>
+  }
+  @if (confirmar) {
+    <p role="alert">{{ confirmar === 'quitar' ? '¿Eliminar solo el cálculo guardado? Se conserva el costo vigente.' : '¿Guardar el cálculo y usar el costo por receta en ventas futuras? Se reemplazará cualquier receta anterior. Las compras con promedio requieren otro método.' }}</p>
+    <footer>
+      <button type="button" (click)="confirmar = null">Volver</button>
+      <button type="button" class="primary" (click)="enviar(confirmar)">{{ confirmar === 'quitar' ? 'Sí, quitar' : 'Sí, aplicar' }}</button>
+    </footer>
+  } @else {
+    <footer>
+      @if (producto.calculo) { <button type="button" class="danger" (click)="enviar('quitar')">Quitar cálculo</button> }
+      <button type="button" [disabled]="!resultadoActual || !completo" (click)="enviar('guardar')">Guardar solo cálculo</button>
+      @if (!producto.metodo || producto.metodo === 'receta') {
+        <button type="button" class="primary" [disabled]="!resultadoActual?.costo || !completo" (click)="enviar('aplicar')">Aplicar costo</button>
+      }
+    </footer>
+  }
+</fieldset>
