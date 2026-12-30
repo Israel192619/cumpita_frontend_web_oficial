@@ -59,7 +59,7 @@ const LOGROS_CINE = [
  { nombre: 'Jar Jar Binks', archivo: 'arte-pendiente', efecto: 'vuelo', escalon: 3 },
  { nombre: 'La máquina FLDSMDFR', archivo: 'arte-pendiente', efecto: 'energia', escalon: 4 },
  { nombre: 'Isidorito Cañones', archivo: 'isidorito-canones', efecto: 'suave', escalon: 5 },
- { nombre: 'La pistola del Depredador', archivo: 'pistola-depredador', efecto: 'termica', escalon: 6 },
+ { nombre: 'Pistola trofeo', subtitulo: '(Predator 1990)', archivo: 'pistola-depredador', efecto: 'termica', escalon: 6 },
  { nombre: 'El brazo de Cobra', archivo: 'brazo-cobra', efecto: 'energia', escalon: 7 },
  { nombre: 'El disco de identidad de Tron', archivo: 'disco-tron', efecto: 'tiempo', escalon: 8 },
  { nombre: 'La mano del Terminator', archivo: 'mano-terminator', efecto: 'humo', escalon: 9 },

@@ -176,3 +176,6 @@
  .cine-reveal[data-efecto] .cine-reveal__effect { animation: none; }
  .cine-reveal__effect { display: none; }
 }
+
+.material-subtitle { font-size: calc(10px * var(--service-text-scale,1)); font-weight: 500; line-height: 1.25; color: #fff3dc; }
+.achievement-celebration--cine .celebration-subtitle { font-weight: 600; }

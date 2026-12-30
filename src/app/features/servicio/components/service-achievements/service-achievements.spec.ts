@@ -217,7 +217,7 @@ describe('Insignias personales de Servicio',()=>{
    ['Jar Jar Binks', 'arte-pendiente', 'vuelo'],
    ['La máquina FLDSMDFR', 'arte-pendiente', 'energia'],
    ['Isidorito Cañones', 'isidorito-canones', 'suave'],
-   ['La pistola del Depredador', 'pistola-depredador', 'termica'],
+   ['Pistola trofeo', 'pistola-depredador', 'termica'],
    ['El brazo de Cobra', 'brazo-cobra', 'energia'],
    ['El disco de identidad de Tron', 'disco-tron', 'tiempo'],
    ['La mano del Terminator', 'mano-terminator', 'humo'],
@@ -249,6 +249,10 @@ describe('Insignias personales de Servicio',()=>{
    if (file === 'anillo-portales') {
     expect(panel.textContent).not.toContain(name);
     expect(fixture.componentInstance.current()?.cantidad).toBe(40);
+   }
+   if (file === 'pistola-depredador') {
+    expect(panel.querySelector('.material-subtitle')?.textContent?.trim()).toBe('(Predator 1990)');
+    expect(panel.querySelector('.celebration-subtitle')?.textContent?.trim()).toBe('(Predator 1990)');
    }
    if (file === 'tars') expect(fixture.componentInstance.current()?.cantidad).toBe(30);
    if (file === 'estrella-muerte') {
