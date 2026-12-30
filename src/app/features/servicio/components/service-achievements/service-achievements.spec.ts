@@ -213,7 +213,7 @@ describe('Insignias personales de Servicio',()=>{
   ]],
   ['2026-12-31', [
    ['El teléfono satelital del Espinosaurio', 'telefono-espinosaurio', 'destello'],
-   ['La peonza de El origen', 'peonza-origen', 'tiempo'],
+   ['Tótem de El origen', 'peonza-origen', 'tiempo'],
    ['Jar Jar Binks', 'arte-pendiente', 'vuelo'],
    ['La máquina FLDSMDFR', 'arte-pendiente', 'energia'],
    ['Isidorito Cañones', 'isidorito-canones', 'suave'],

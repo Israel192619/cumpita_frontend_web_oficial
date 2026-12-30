@@ -55,7 +55,7 @@ const LOGROS_CINE = [
  { nombre: 'El endoesqueleto T-800', archivo: 'endoesqueleto-t800', efecto: 'destello', escalon: 8 },
  { nombre: 'El monolito de 2001', archivo: 'monolito-2001', efecto: 'tiempo', escalon: 9 },
  { nombre: 'El teléfono satelital del Espinosaurio', archivo: 'telefono-espinosaurio', efecto: 'destello', escalon: 1 },
- { nombre: 'La peonza de El origen', archivo: 'peonza-origen', efecto: 'tiempo', escalon: 2 },
+ { nombre: 'Tótem de El origen', archivo: 'peonza-origen', efecto: 'tiempo', escalon: 2 },
  { nombre: 'Jar Jar Binks', archivo: 'arte-pendiente', efecto: 'vuelo', escalon: 3 },
  { nombre: 'La máquina FLDSMDFR', archivo: 'arte-pendiente', efecto: 'energia', escalon: 4 },
  { nombre: 'Isidorito Cañones', archivo: 'isidorito-canones', efecto: 'suave', escalon: 5 },
