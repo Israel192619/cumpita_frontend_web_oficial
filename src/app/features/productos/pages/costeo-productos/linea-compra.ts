@@ -15,7 +15,7 @@ export class LineaCompra {
     readonly imagenUrl: string | null,
     readonly stock: number | null,
     readonly costoEstimado: number | null,
-    readonly requiereCostoInicial: boolean,
+    public requiereCostoInicial: boolean,
   ) {}
 
   get cantidadValida(): boolean {

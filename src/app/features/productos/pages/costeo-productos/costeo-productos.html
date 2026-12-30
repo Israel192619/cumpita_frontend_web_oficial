@@ -53,13 +53,20 @@
         <p>Editando #{{ editando.id.slice(0, 8) }}</p>
       }
       @if (esCompras) {
-        <a routerLink="/app/costos-productos">Configurar costos</a>
+        <div class="purchase-section-title">
+          <h2>Proveedor y productos</h2>
+          @if (lineasPedido().length) {
+            <button type="button" class="secondary" (click)="irAlCarrito()">
+              Ver carrito · {{ lineasPedido().length }}
+            </button>
+          }
+        </div>
       }
       @if (productoFijo() === null) {
         @if (esCompras) {
           <div class="purchase-supplier">
             <div class="proveedor-input">
-              <label for="proveedor-compra">Proveedor</label>
+              <label for="proveedor-compra">Proveedor (opcional)</label>
               <input
                 id="proveedor-compra"
                 type="search"
@@ -143,7 +150,7 @@
                 </button>
               </div>
             }
-            <label for="purchase-product-search">Producto</label>
+            <label for="purchase-product-search">Añadir producto</label>
             <div class="purchase-product-search">
               <app-icon name="search" [size]="18" />
               <input
@@ -223,7 +230,7 @@
                   <p role="status">
                     {{
                       hayHabituales() && !verTodosProductos()
-                        ? 'Sin coincidencias entre los habituales. Puedes buscar en Ver todos.'
+                        ? 'Sin coincidencias entre los habituales. Busca en Ver todos.'
                         : 'No se encontraron productos.'
                     }}
                   </p>
@@ -232,6 +239,16 @@
             </div>
           </div>
         } @else {
+          <label class="cost-search"
+            >Buscar por nombre o código
+            <input
+              type="search"
+              [ngModel]="buscarCosto()"
+              (ngModelChange)="buscarCosto.set($event)"
+              [disabled]="guardando()"
+              placeholder="Ej. Agua 500 ml"
+            />
+          </label>
           <app-select
             label="Producto"
             placeholder="Selecciona un producto"
@@ -240,6 +257,9 @@
             [disabled]="guardando()"
             (valueChange)="seleccionar($event)"
           />
+          @if (!productos().length && buscarCosto()) {
+            <p role="status">No se encontraron productos.</p>
+          }
         }
       }
       @if (cargando()) {
@@ -260,6 +280,23 @@
             (cerrar)="calculadoraAbierta.set(false); error.set(null)"
           />
         } @else if (!esCompras) {
+          <div class="cost-current">
+            <div>
+              <span>Costo guardado</span>
+              <strong>{{
+                p.metodo === 'opciones'
+                  ? 'Por sabor o variante'
+                  : p.costo_unitario === null
+                    ? 'Sin costo registrado'
+                    : (p.costo_unitario | appCurrency)
+              }}</strong>
+            </div>
+            @if (p.maneja_stock && p.stock !== null) {
+              <div>
+                <span>Stock actual</span><strong>{{ p.stock }} uds.</strong>
+              </div>
+            }
+          </div>
           <div class="actions">
             @if (p.calculo) {
               <span>Último cálculo · {{ calculado() | appCurrency }}</span>
@@ -273,24 +310,26 @@
             </button>
           </div>
           <fieldset [disabled]="guardando()">
-            <legend>Cómo se calcula el costo</legend>
+            <legend>Configurar costo</legend>
             <label
-              >Método
+              >¿Dónde se calcula el costo?
               <select [(ngModel)]="metodo">
                 <option value="promedio" [disabled]="!p.maneja_stock">
-                  Costo promedio por unidad
+                  En el producto · costo por unidad
                 </option>
                 <option value="opciones" [disabled]="!opciones.length">
-                  Costo promedio por opción o sabor
+                  En cada sabor o variante
                 </option>
-                <option value="receta">Costo por receta o porción</option>
+                <option value="receta">En una receta · costo por porción</option>
               </select></label
             >
             @if (metodo === 'promedio') {
               <p>
-                Stock actual: <strong>{{ p.stock ?? 0 }}</strong
-                >. Ingresa cuánto cuesta cada unidad del stock actual para empezar o corregir su
-                valoración.
+                {{
+                  p.stock
+                    ? 'Ingresa cuánto te costó cada unidad que ya tienes.'
+                    : 'Puedes registrar el precio ahora o dejar que la primera compra recibida fije el costo.'
+                }}
               </p>
               <label
                 >Costo actual por unidad (Bs)
@@ -350,9 +389,13 @@
                 el método para configurar sus costos.
               </p>
             }
-            <div class="actions">
-              <button type="button" (click)="guardarConfiguracion()">Guardar configuración</button>
-            </div>
+            @if (metodo !== 'opciones' || p.metodo !== metodo) {
+              <div class="actions">
+                <button type="button" (click)="guardarConfiguracion()">
+                  {{ metodo === 'opciones' ? 'Guardar método' : 'Guardar costo' }}
+                </button>
+              </div>
+            }
           </fieldset>
           @if (p.metodo === 'promedio' || p.metodo === 'opciones') {
             <p>
@@ -361,28 +404,123 @@
               >
             </p>
           }
+        } @else if (lineaPorValorar; as linea) {
+          <fieldset class="purchase-next" [disabled]="guardando()">
+            <legend>Costo de las unidades que ya tienes</legend>
+            <strong>{{ linea.nombre }}</strong>
+            <p>
+              Usa el costo de tu inventario anterior. El precio de esta compra se ingresa en el
+              carrito.
+            </p>
+            @if (
+              puedeValorarLinea(p, linea)
+            ) {
+              <label
+                >Costo anterior por unidad (Bs)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.0001"
+                  inputmode="decimal"
+                  [(ngModel)]="costoInicial"
+                />
+              </label>
+              <div class="actions">
+                <button type="button" class="secondary" (click)="seleccionar(null)">
+                  Ahora no
+                </button>
+                <button
+                  type="button"
+                  [disabled]="!costoInicialValido()"
+                  (click)="guardarCostoInicialCompra()"
+                >
+                  Guardar y volver al carrito
+                </button>
+              </div>
+            } @else {
+              <p>
+                El control del inventario cambió. Revisa la ficha del producto antes de recibir.
+              </p>
+              <a [routerLink]="['/app/productos/edit', p.id]">Ver ficha del producto</a>
+            }
+          </fieldset>
+        } @else if (
+          p.metodo === null && ((p.maneja_stock && p.stock !== null) || opciones.length)
+        ) {
+          <fieldset class="purchase-next" [disabled]="guardando()">
+            <legend>¿Cómo controlas el stock de {{ p.nombre }}?</legend>
+            <p>Elige el método que quieres guardar para este producto.</p>
+            <div class="purchase-methods">
+              @if (p.maneja_stock && p.stock !== null) {
+                <button
+                  type="button"
+                  class="secondary"
+                  (click)="prepararProductoParaCompra('promedio')"
+                >
+                  Por producto
+                </button>
+              }
+              @if (opciones.length) {
+                <button
+                  type="button"
+                  class="secondary"
+                  (click)="prepararProductoParaCompra('opciones')"
+                >
+                  Por sabor o variante
+                </button>
+              }
+            </div>
+          </fieldset>
         } @else if (
           (p.metodo !== 'promedio' && p.metodo !== 'opciones') ||
-          (p.metodo === 'promedio' && (!p.maneja_stock || p.stock === null))
+          (p.metodo === 'promedio' && (!p.maneja_stock || p.stock === null)) ||
+          (p.metodo === 'opciones' && !opciones.length)
         ) {
           <p>
-            Configura el costo promedio del producto o de sus opciones para registrar una compra de
-            inventario.
+            {{
+              p.metodo === 'receta'
+                ? 'Este producto usa un costo por receta. Revisa su configuración antes de comprarlo para inventario.'
+                : 'Activa el stock del producto o de sus variantes para registrarlo en una compra.'
+            }}
           </p>
-          <a [routerLink]="['/app/productos/edit', p.id]">Abrir ficha del producto</a>
+          <a [routerLink]="['/app/productos/edit', p.id]">Ver ficha del producto</a>
         }
 
-        @if (!calculadoraAbierta() && metodo === 'opciones' && p.metodo === metodo) {
+        @if (
+          !lineaPorValorar && !calculadoraAbierta() && metodo === 'opciones' && p.metodo === metodo
+        ) {
           <fieldset [disabled]="guardando()">
             <legend>{{ esCompras ? 'Variante para el pedido' : 'Costo de cada opción' }}</legend>
-            <app-select
-              label="Opción o sabor"
-              placeholder="Selecciona una opción"
-              [options]="opciones"
-              [value]="opcionId"
-              [disabled]="guardando()"
-              (valueChange)="seleccionarOpcion($event)"
-            />
+            @if (esCompras) {
+              <app-select
+                label="Opción o sabor"
+                placeholder="Selecciona una opción"
+                [options]="opciones"
+                [value]="opcionId"
+                [disabled]="guardando()"
+                (valueChange)="seleccionarOpcion($event)"
+              />
+            } @else {
+              <div class="cost-variants" role="group" aria-label="Costos por sabor o variante">
+                @for (variante of p.opciones; track variante.id) {
+                  <button
+                    type="button"
+                    class="secondary"
+                    [attr.aria-pressed]="opcionId === variante.id"
+                    (click)="seleccionarOpcion(variante.id)"
+                  >
+                    <span
+                      >{{ variante.nombre }}<small>{{ variante.grupo }}</small></span
+                    >
+                    <strong>{{
+                      variante.costo_unitario === null
+                        ? 'Sin costo'
+                        : (variante.costo_unitario | appCurrency)
+                    }}</strong>
+                  </button>
+                }
+              </div>
+            }
             @if (opcion; as o) {
               <p>
                 Stock actual: <strong>{{ o.stock }}</strong
@@ -400,7 +538,7 @@
                 <div class="actions">
                   <button
                     type="button"
-                    [disabled]="costoInicial === null"
+                    [disabled]="!costoInicialValido()"
                     (click)="guardarCostoOpcion()"
                   >
                     Guardar costo de opción
@@ -492,19 +630,19 @@
                       min="0"
                       step="0.0001"
                       inputmode="decimal"
-                      placeholder="0,00"
+                      placeholder="Precio de 1 unidad"
                       [(ngModel)]="linea.costo"
                       [disabled]="guardando()"
                     />
                   </label>
                   <label
-                    >Subtotal (Bs)
+                    >Total de esta línea (Bs)
                     <input
                       type="number"
                       min="0"
                       step="0.01"
                       inputmode="decimal"
-                      placeholder="0,00"
+                      placeholder="Importe de la factura"
                       [(ngModel)]="linea.subtotal"
                       [disabled]="guardando()"
                     />
@@ -521,38 +659,52 @@
                   </button>
                 }
                 @if (linea.requiereCostoInicial) {
-                  <small class="purchase-stock-hint"
-                    ><a [routerLink]="['/app/productos/edit', linea.productoId]"
-                      >Registra el costo del stock actual</a
-                    >
-                    antes de recibir.</small
+                  <button
+                    type="button"
+                    class="secondary purchase-cost-action"
+                    [disabled]="guardando()"
+                    (click)="abrirCostoInicial(linea)"
                   >
+                    Registrar costo del stock actual
+                  </button>
                 }
               </li>
             }
           </ul>
-          <label
-            >Factura o referencia (opcional)
-            <input [(ngModel)]="referenciaPedido" maxlength="180" [disabled]="guardando()"
-          /></label>
+          <details class="purchase-reference" [open]="!!referenciaPedido">
+            <summary>Factura o referencia (opcional)</summary>
+            <label
+              >Número de factura o referencia
+              <input [(ngModel)]="referenciaPedido" maxlength="180" [disabled]="guardando()"
+            /></label>
+          </details>
           <div class="purchase-cart-footer">
             <div class="purchase-cart-total">
               <span>Total del pedido</span><strong>{{ totalPedido | appCurrency }}</strong>
             </div>
+            @if (bloquearRecepcion) {
+              <p class="cost-error" role="status">
+                Registra el costo del stock anterior en las líneas marcadas para poder recibir.
+              </p>
+            } @else if (!pedidoValido) {
+              <p>Ingresa el precio unitario o el total de cada línea para continuar.</p>
+            }
             <div class="actions">
               <label
-                >Recepción
+                >¿Ya llegó el pedido?
                 <select
                   [(ngModel)]="destino"
                   [disabled]="guardando() || editando?.estado === 'recibido'"
                 >
-                  <option value="pendiente">Pendiente</option>
-                  <option value="recibido">Recibido</option>
+                  <option value="pendiente">No, guardar como pendiente</option>
+                  <option value="recibido">Sí, recibir y actualizar stock</option>
                 </select>
               </label>
               <button
                 type="button"
-                [disabled]="guardando() || !pedidoValido || proveedorPorElegir()"
+                [disabled]="
+                  guardando() || !pedidoValido || proveedorPorElegir() || bloquearRecepcion
+                "
                 (click)="guardarPedido()"
               >
                 {{

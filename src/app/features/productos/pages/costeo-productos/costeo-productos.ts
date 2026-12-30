@@ -186,9 +186,18 @@ export class CosteoProductos implements OnInit, OnChanges {
   readonly productoFijo = input<number | null>(null);
   readonly esCompras = this.route.snapshot.data['seccionCosteo'] === 'compras';
   private readonly catalogo = signal<ProductoCatalogo[]>([]);
-  readonly productos = computed<SelectOption[]>(() =>
-    this.catalogo().map((p) => ({ value: p.id, label: p.nombre })),
-  );
+  readonly buscarCosto = signal('');
+  readonly productos = computed<SelectOption[]>(() => {
+    const texto = this.normalizarProveedor(this.buscarCosto().trim());
+    const elegido = this.seleccionado();
+    return this.catalogo()
+      .filter(
+        (p) =>
+          p.id === elegido ||
+          this.normalizarProveedor(`${p.sku ?? ''} ${p.nombre}`).includes(texto),
+      )
+      .map((p) => ({ value: p.id, label: p.nombre }));
+  });
   readonly buscando = signal(false);
   readonly busqueda = signal('');
   readonly estadosPedido: { id: EstadoPedido | 'todos'; nombre: string }[] = [
@@ -249,6 +258,24 @@ export class CosteoProductos implements OnInit, OnChanges {
   costoInicial: number | null = null;
   receta: ComponenteReceta[] = [];
   opcionId: number | null = null;
+  lineaPorValorar: LineaCompra | null = null;
+  readonly faltanCostosIniciales = computed(() =>
+    this.lineasPedido().filter((linea) => linea.requiereCostoInicial),
+  );
+  readonly costoInicialValido = () =>
+    this.costoInicial !== null &&
+    Number.isFinite(this.costoInicial) &&
+    this.costoInicial >= 0 &&
+    this.costoInicial <= 10_000_000 &&
+    Number(this.costoInicial.toFixed(4)) === this.costoInicial;
+
+  get bloquearRecepcion(): boolean {
+    return (
+      this.destino === 'recibido' &&
+      this.editando?.estado !== 'recibido' &&
+      this.faltanCostosIniciales().length > 0
+    );
+  }
   ngOnInit(): void {
     if (this.productoFijo() !== null) return;
     this.cargarCatalogo();
@@ -319,7 +346,8 @@ export class CosteoProductos implements OnInit, OnChanges {
     this.buscando.set(true);
   }
 
-  seleccionar(value: unknown, agregarSiEsUnidad = false): void {
+  seleccionar(value: unknown, agregarSiEsUnidad = false, linea?: LineaCompra): void {
+    this.lineaPorValorar = linea ?? null;
     this.consultaProducto?.unsubscribe();
     const id = typeof value === 'number' ? value : null;
     this.seleccionado.set(id);
@@ -334,6 +362,18 @@ export class CosteoProductos implements OnInit, OnChanges {
       next: (producto) => {
         if (this.seleccionado() !== id) return;
         this.aplicarProducto(producto);
+        if (linea) {
+          if (linea.opcionId !== null) this.seleccionarOpcion(linea.opcionId);
+          if (this.costoInicial !== null && this.puedeValorarLinea(producto, linea)) {
+            this.marcarCostoListo();
+          }
+        } else if (
+          this.esCompras &&
+          producto.metodo === 'opciones' &&
+          producto.opciones?.length === 1
+        ) {
+          this.seleccionarOpcion(producto.opciones[0].id);
+        }
         this.cargando.set(false);
         if (
           agregarSiEsUnidad &&
@@ -441,9 +481,77 @@ export class CosteoProductos implements OnInit, OnChanges {
     );
   }
 
+  prepararProductoParaCompra(metodo: 'promedio' | 'opciones'): void {
+    const producto = this.producto();
+    if (!producto || producto.metodo !== null || this.guardando()) return;
+    if (
+      metodo === 'opciones'
+        ? !this.opciones.length
+        : !producto.maneja_stock || producto.stock === null
+    )
+      return;
+    this.guardar(
+      this.http.put<ProductoCosto>(`${this.base}/${producto.id}`, {
+        metodo,
+        version: producto.version_costos,
+      }),
+      'Control de costo activado.',
+      false,
+      () => {
+        if (metodo === 'promedio') this.anadirLinea();
+        else if (this.opciones.length === 1) this.seleccionarOpcion(this.opciones[0].value);
+      },
+    );
+  }
+
+  irAlCarrito(): void {
+    document.getElementById('purchase-cart-title')?.scrollIntoView({ block: 'start' });
+  }
+
+  abrirCostoInicial(linea: LineaCompra): void {
+    this.seleccionar(linea.productoId, false, linea);
+    document.getElementById('editor-compra')?.scrollIntoView({ block: 'start' });
+  }
+
+  private marcarCostoListo(): void {
+    const linea = this.lineaPorValorar;
+    if (!linea) return;
+    linea.requiereCostoInicial = false;
+    this.lineasPedido.update((lineas) => [...lineas]);
+    this.lineaPorValorar = null;
+    this.seleccionar(null);
+    this.mensaje.set('Costo del stock guardado. Puedes continuar con tu compra.');
+    this.irAlCarrito();
+  }
+
+  puedeValorarLinea(producto: ProductoCosto, linea: LineaCompra): boolean {
+    return linea.opcionId === null
+      ? producto.metodo === 'promedio' && producto.maneja_stock && producto.stock !== null
+      : producto.metodo === 'opciones' && this.opcion?.id === linea.opcionId;
+  }
+
+  guardarCostoInicialCompra(): void {
+    const producto = this.producto();
+    const linea = this.lineaPorValorar;
+    if (!producto || !linea || !this.costoInicialValido() || this.guardando()) return;
+    if (!this.puedeValorarLinea(producto, linea)) return;
+    const url = `${this.base}/${producto.id}`;
+    const operacion =
+      linea.opcionId === null
+        ? this.http.put<ProductoCosto>(url, {
+            metodo: 'promedio',
+            costo_unitario: this.costoInicial,
+            version: producto.version_costos,
+          })
+        : this.http.put<ProductoCosto>(`${url}/opciones/${linea.opcionId}`, {
+            costo_unitario: this.costoInicial,
+          });
+    this.guardar(operacion, 'Costo guardado.', false, () => this.marcarCostoListo());
+  }
+
   guardarCostoOpcion(): void {
     const producto = this.producto();
-    if (!producto || !this.opcion || this.costoInicial === null || this.guardando()) return;
+    if (!producto || !this.opcion || !this.costoInicialValido() || this.guardando()) return;
     this.guardar(
       this.http.put<ProductoCosto>(`${this.base}/${producto.id}/opciones/${this.opcion.id}`, {
         costo_unitario: this.costoInicial,
@@ -706,6 +814,7 @@ export class CosteoProductos implements OnInit, OnChanges {
 
   limpiar(): void {
     this.formularioAbierto.set(false);
+    this.lineaPorValorar = null;
     this.buscando.set(false);
     this.cargando.set(false);
     this.opcionId = null;
@@ -731,7 +840,13 @@ export class CosteoProductos implements OnInit, OnChanges {
   }
 
   async guardarPedido(): Promise<void> {
-    if (this.guardando() || !this.pedidoValido || this.proveedorPorElegir()) return;
+    if (
+      this.guardando() ||
+      !this.pedidoValido ||
+      this.proveedorPorElegir() ||
+      this.bloquearRecepcion
+    )
+      return;
     if (this.editando) {
       this.abrir(this.editando, 'editar');
       return;
@@ -925,6 +1040,7 @@ export class CosteoProductos implements OnInit, OnChanges {
     operacion: Observable<ProductoCosto>,
     mensaje: string,
     conservarEdicion = false,
+    alGuardar?: () => void,
   ): void {
     this.guardando.set(true);
     this.error.set(null);
@@ -937,6 +1053,7 @@ export class CosteoProductos implements OnInit, OnChanges {
         if (conservarEdicion) this.producto.set(producto);
         else this.aplicarProducto(producto);
         this.mensaje.set(mensaje);
+        alGuardar?.();
       },
       error: (error) => {
         this.guardando.set(false);
