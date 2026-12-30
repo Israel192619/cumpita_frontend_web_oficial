@@ -1,7 +1,9 @@
 <section class="activity" aria-labelledby="activity-title">
   <header class="activity-heading">
     <h2 id="activity-title">Actividad del restaurante</h2>
-    <a routerLink="/app/reportes/ventas" [queryParams]="{ fecha: selected() }">Ver informe <span aria-hidden="true">→</span></a>
+    @if (showAmounts()) {
+      <a routerLink="/app/reportes/ventas" [queryParams]="{ fecha: selected() }">Ver informe <span aria-hidden="true">→</span></a>
+    }
   </header>
 
   <div class="activity-grid">
@@ -49,7 +51,7 @@
                 (click)="select(date)">
                 <span>{{ +date.slice(-2) }}</span>
                 @if (date <= today()) {
-                  <small>{{ day ? compactAmount(day.cobrado) : '–' }}</small>
+                  <small>{{ day ? (showAmounts() ? compactAmount(day.cobrado) : '****') : '–' }}</small>
                 }
               </button>
             }
@@ -61,7 +63,7 @@
             <li><i class="dot payment-only" aria-hidden="true"></i> Solo cobros o devoluciones</li>
             <li><i class="dot" aria-hidden="true"></i> Sin actividad</li>
           </ul>
-          <div class="month-total"><span>Total cobrado</span><strong>{{ monthSummary().paid | appCurrency }}</strong></div>
+          <div class="month-total"><span>Total cobrado</span><strong>{{ showAmounts() ? (monthSummary().paid | appCurrency) : 'Bs ****' }}</strong></div>
         </div>
       }
     </article>
@@ -69,24 +71,29 @@
     <article class="activity-panel week-panel" aria-labelledby="week-title">
       <header class="panel-heading">
         <div><h3 id="week-title">Cobros de la semana</h3><p>{{ weekLabel() }} · Bs</p></div>
+        @if (showAmounts()) {
         <label class="compare-toggle">
           <input type="checkbox" [checked]="compare()" (change)="compare.set($event.target.checked)" />
           Comparar
         </label>
+        }
       </header>
       @if (!loading() && !failed()) {
         <div class="week-total">
-          <strong>{{ weekSummary().paid | appCurrency }}</strong>
+          <strong>{{ showAmounts() ? (weekSummary().paid | appCurrency) : 'Bs ****' }}</strong>
           <span>{{ weekSummary().worked }} {{ weekSummary().worked === 1 ? 'día trabajado' : 'días trabajados' }}</span>
         </div>
         <div class="chart" aria-label="Cobros netos por día de la semana">
-          <div class="chart-grid" aria-hidden="true" [style.--zero]="chart().zero + '%'"></div>
+          @if (showAmounts()) {
+            <div class="chart-grid" aria-hidden="true" [style.--zero]="chart().zero + '%'"></div>
+          }
           @for (day of week(); track day.date) {
             @let amount = day.current?.cobrado ?? 0;
             @let previous = day.previous?.cobrado ?? 0;
             <button type="button" class="chart-day" [disabled]="day.date > today()"
-              [attr.aria-label]="calendarLabel(day.date, day.current) + (compare() ? ', semana anterior Bs ' + exactAmount(previous) : '')"
+              [attr.aria-label]="calendarLabel(day.date, day.current) + (showAmounts() && compare() ? ', semana anterior Bs ' + exactAmount(previous) : '')"
               [attr.aria-pressed]="day.date === selected()" (click)="select(day.date)">
+              @if (showAmounts()) {
               <span class="chart-plot" aria-hidden="true">
                 <span class="chart-bar" [class.negative]="amount < 0" [class.payment-only]="!day.current?.ordenes"
                   [style.bottom.%]="100 * (min(0, amount) - chart().min) / chart().range"
@@ -97,7 +104,8 @@
                     [style.height.%]="100 * abs(previous) / chart().range"></span>
                 }
               </span>
-              <span class="chart-amount">{{ day.date <= today() ? compactAmount(amount) : '–' }}</span>
+              }
+              <span class="chart-amount">{{ day.date <= today() ? (showAmounts() ? compactAmount(amount) : '****') : '–' }}</span>
               <span class="chart-label">
                 @if (day.current) {
                   <i class="dot" [class.worked]="day.current.ordenes" [class.payment-only]="!day.current.ordenes" aria-hidden="true"></i>
@@ -108,7 +116,7 @@
           }
         </div>
 
-        @if (compare()) {
+        @if (showAmounts() && compare()) {
           <div class="comparison">
             <ul class="legend">
               <li><i class="dot worked" aria-hidden="true"></i> Semana seleccionada</li>
@@ -127,10 +135,10 @@
             <span>{{ status(selectedActivity()) }}</span>
           </div>
           <dl>
-            <div><dt>Cobrado neto</dt><dd>{{ (selectedActivity()?.cobrado ?? 0) | appCurrency }}</dd></div>
-            <div><dt>Vendido</dt><dd>{{ (selectedActivity()?.vendido ?? 0) | appCurrency }}</dd></div>
+            <div><dt>Cobrado neto</dt><dd>{{ showAmounts() ? ((selectedActivity()?.cobrado ?? 0) | appCurrency) : 'Bs ****' }}</dd></div>
+            <div><dt>Vendido</dt><dd>{{ showAmounts() ? ((selectedActivity()?.vendido ?? 0) | appCurrency) : 'Bs ****' }}</dd></div>
             <div><dt>Pedidos</dt><dd>{{ selectedActivity()?.ordenes ?? 0 }}</dd></div>
-            <div><dt>Saldo actual</dt><dd>{{ (selectedActivity()?.saldo_actual ?? 0) | appCurrency }}</dd></div>
+            <div><dt>Saldo actual</dt><dd>{{ showAmounts() ? ((selectedActivity()?.saldo_actual ?? 0) | appCurrency) : 'Bs ****' }}</dd></div>
           </dl>
         </div>
       }

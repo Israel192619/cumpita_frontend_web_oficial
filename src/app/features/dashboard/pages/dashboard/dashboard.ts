@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
-import { Subject, Subscription, debounceTime } from 'rxjs';
+import { Subject, Subscription, auditTime, catchError, debounceTime, filter, fromEvent, map, merge, of, switchMap, timer } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { AppCurrencyPipe } from '@app/shared/pipes/app-currency.pipe';
 import { Icon } from '@app/shared/components/icon/icon';
 import { Button } from '@app/shared/components/button/button';
@@ -12,11 +13,15 @@ import { ReverbService } from '../../../../core/services/reverb-service';
 
 import { DashboardActivity } from '../../components/dashboard-activity/dashboard-activity';
 
+import { ReporteService, ResumenRentabilidad } from '../../../reportes/services/reporte-service';
+
+const FECHA_BOLIVIA = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz', dateStyle: 'short' });
+
 type Periodo = 'hoy' | 'ayer' | 'ultimos_7' | 'mes' | 'personalizado';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [AppCurrencyPipe, Icon, Button, InputForm, Select, DashboardActivity],
+  imports: [AppCurrencyPipe, Icon, Button, InputForm, Select, DashboardActivity, RouterLink],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
@@ -26,6 +31,11 @@ export class Dashboard implements OnInit, OnDestroy {
     { label: 'Últimos 7 días', value: 'ultimos_7' }, { label: 'Este mes', value: 'mes' },
     { label: 'Personalizado', value: 'personalizado' },
   ];
+  readonly mostrarMontos = signal(false);
+  readonly fechaRentabilidad = signal(FECHA_BOLIVIA.format(new Date()));
+  readonly rentabilidad = signal<ResumenRentabilidad | null>(null);
+  readonly errorRentabilidad = signal(false);
+  private readonly refrescarRentabilidad = new Subject<void>();
   readonly actividadVersion = signal(0);
   readonly periodo = signal<Periodo>('hoy');
   readonly desde = signal(this.formatearFecha(new Date()));
@@ -49,7 +59,8 @@ export class Dashboard implements OnInit, OnDestroy {
   constructor(
     private dashboardService: DashboardService,
     private categoriaService: CategoriaService,
-    private reverbService: ReverbService
+    private reverbService: ReverbService,
+    private reporteService: ReporteService
   ) {}
 
   private readonly reconnectDashboard = () => this.actualizar();
@@ -57,6 +68,7 @@ export class Dashboard implements OnInit, OnDestroy {
   ngOnInit(): void {
     window.addEventListener('tonito:reconnected', this.reconnectDashboard);
     this.activarActualizacionTiempoReal();
+    this.activarRentabilidad();
     this.categoriaService.listarCategorias().subscribe({ next: categorias => this.categorias.set(categorias) });
     this.cargar();
   }
@@ -65,6 +77,7 @@ export class Dashboard implements OnInit, OnDestroy {
     window.removeEventListener('tonito:reconnected', this.reconnectDashboard);
     this.subscriptions.forEach(subscription => subscription.unsubscribe());
     this.refrescarTiempoReal.complete();
+    this.refrescarRentabilidad.complete();
   }
 
   private activarActualizacionTiempoReal(): void {
@@ -78,6 +91,33 @@ export class Dashboard implements OnInit, OnDestroy {
       this.reverbService.escucharCanal('canal-ordenes', '.PreordenActualizada').subscribe(solicitarActualizacion),
       this.reverbService.escucharCanal('canal-inventario', '.StockActualizado').subscribe(solicitarActualizacion),
       this.reverbService.escucharCanal('canal-inventario', '.ProductoActualizado').subscribe(solicitarActualizacion)
+    );
+  }
+
+  private activarRentabilidad(): void {
+    const visible = () => document.visibilityState === 'visible';
+    this.subscriptions.push(
+      merge(timer(0, 60_000), this.refrescarRentabilidad, fromEvent(document, 'visibilitychange'))
+        .pipe(
+          filter(visible),
+          auditTime(500),
+          switchMap(() => {
+            const fecha = FECHA_BOLIVIA.format(new Date());
+            if (fecha !== this.fechaRentabilidad()) {
+              this.fechaRentabilidad.set(fecha);
+              this.rentabilidad.set(null);
+              this.errorRentabilidad.set(false);
+            }
+            return this.reporteService.obtener<{ resumen: ResumenRentabilidad }>('rentabilidad', { desde: fecha, hasta: fecha }).pipe(
+              map(({ resumen }) => resumen),
+              catchError(() => of(null)),
+            );
+          }),
+        )
+        .subscribe(resumen => {
+          if (resumen) this.rentabilidad.set(resumen);
+          this.errorRentabilidad.set(resumen === null);
+        }),
     );
   }
 
@@ -113,6 +153,7 @@ export class Dashboard implements OnInit, OnDestroy {
   actualizar(): void {
     this.cargar();
     this.actividadVersion.update(value => value + 1);
+    this.refrescarRentabilidad.next();
   }
 
   cargar(): void {

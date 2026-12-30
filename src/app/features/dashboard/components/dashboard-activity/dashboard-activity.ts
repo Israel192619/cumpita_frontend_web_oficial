@@ -43,6 +43,7 @@ export class DashboardActivity {
   private readonly retryCount = signal(0);
   private loadedMonth: string | null = null;
   readonly refresh = input(0);
+  readonly showAmounts = input.required<boolean>();
   readonly today = signal(BOLIVIA.format(new Date()));
   readonly selected = signal(this.today());
   readonly month = computed(() => this.selected().slice(0, 7));
@@ -140,7 +141,7 @@ export class DashboardActivity {
   }
 
   calendarLabel(date: string, day?: DashboardActivityDay): string {
-    return `${DATE.format(new Date(date))}, ${this.status(day)}${day ? `, Bs ${AMOUNT.format(day.cobrado)}` : ''}`;
+    return `${DATE.format(new Date(date))}, ${this.status(day)}${day && this.showAmounts() ? `, Bs ${AMOUNT.format(day.cobrado)}` : ''}`;
   }
 
   compactAmount(amount: number): string {
