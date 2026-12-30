@@ -211,6 +211,17 @@ describe('Insignias personales de Servicio',()=>{
    ['El endoesqueleto T-800', 'endoesqueleto-t800', 'destello'],
    ['El monolito de 2001', 'monolito-2001', 'tiempo'],
   ]],
+  ['2026-12-31', [
+   ['Teléfono satelital', 'telefono-espinosaurio', 'destello'],
+   ['Tótem de El origen', 'peonza-origen', 'tiempo'],
+   ['Jar Jar Binks', 'jar-jar-binks', 'vuelo'],
+   ['La máquina FLDSMDFR', 'fldsmdfr', 'energia'],
+   ['Isidorito Cañones', 'isidorito-canones', 'suave'],
+   ['Pistola trofeo', 'pistola-depredador', 'termica'],
+   ['El brazo de Cobra', 'brazo-cobra', 'energia'],
+   ['El disco de identidad de Tron', 'disco-tron', 'tiempo'],
+   ['La mano del Terminator', 'mano-terminator', 'humo'],
+  ]],
  ] as const)('usa los objetos y fondos del %s en la ficha y la celebración', (fecha, cinema) => {
   vi.setSystemTime(new Date(fecha + 'T16:00:00Z'));
   const metas = cinema.map(([nombre], index) => ({ nombre, cantidad: (index + 1) * 5 }));
@@ -238,6 +249,14 @@ describe('Insignias personales de Servicio',()=>{
    if (file === 'anillo-portales') {
     expect(panel.textContent).not.toContain(name);
     expect(fixture.componentInstance.current()?.cantidad).toBe(40);
+   }
+   if (file === 'telefono-espinosaurio') {
+    expect(panel.querySelector('.material-subtitle')?.textContent?.trim()).toBe('Jurassic Park III');
+    expect(panel.querySelector('.celebration-subtitle')?.textContent?.trim()).toBe('Jurassic Park III');
+   }
+   if (file === 'pistola-depredador') {
+    expect(panel.querySelector('.material-subtitle')?.textContent?.trim()).toBe('(Predator 1990)');
+    expect(panel.querySelector('.celebration-subtitle')?.textContent?.trim()).toBe('(Predator 1990)');
    }
    if (file === 'tars') expect(fixture.componentInstance.current()?.cantidad).toBe(30);
    if (file === 'estrella-muerte') {

@@ -111,6 +111,7 @@
       }
      </span>
      <span class="material-name">{{material()}}</span>
+     @if (cine()?.subtitulo; as subtitulo) { <small class="material-subtitle">{{subtitulo}}</small> }
     </div>
    }
   </div>
@@ -133,6 +134,7 @@
      </div>
      <span class="celebration-copy">
       <strong>{{award.name}}</strong>
+      @if (logro.subtitulo; as subtitulo) { <small class="celebration-subtitle">{{subtitulo}}</small> }
       <small>Meta de {{award.cantidad}} puntos alcanzada</small>
      </span>
     } @else if (award.compass || award.lightsaber || award.ring || award.delorean || award.stormbreaker || award.guantelete || award.tempad || award.yggdrasil || award.doom || award.matrix || award.edison || award.luna || award.iss || award.voyager) {

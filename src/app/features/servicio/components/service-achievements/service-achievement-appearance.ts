@@ -54,6 +54,15 @@ const LOGROS_CINE = [
  { nombre: 'El casco de Darth Vader', archivo: 'casco-darth-vader', efecto: 'velo', escalon: 7 },
  { nombre: 'El endoesqueleto T-800', archivo: 'endoesqueleto-t800', efecto: 'destello', escalon: 8 },
  { nombre: 'El monolito de 2001', archivo: 'monolito-2001', efecto: 'tiempo', escalon: 9 },
+ { nombre: 'Teléfono satelital', subtitulo: 'Jurassic Park III', archivo: 'telefono-espinosaurio', efecto: 'destello', escalon: 1 },
+ { nombre: 'Tótem de El origen', archivo: 'peonza-origen', efecto: 'tiempo', escalon: 2 },
+ { nombre: 'Jar Jar Binks', archivo: 'jar-jar-binks', efecto: 'vuelo', escalon: 3 },
+ { nombre: 'La máquina FLDSMDFR', archivo: 'fldsmdfr', efecto: 'energia', escalon: 4 },
+ { nombre: 'Isidorito Cañones', archivo: 'isidorito-canones', efecto: 'suave', escalon: 5 },
+ { nombre: 'Pistola trofeo', subtitulo: '(Predator 1990)', archivo: 'pistola-depredador', efecto: 'termica', escalon: 6 },
+ { nombre: 'El brazo de Cobra', archivo: 'brazo-cobra', efecto: 'energia', escalon: 7 },
+ { nombre: 'El disco de identidad de Tron', archivo: 'disco-tron', efecto: 'tiempo', escalon: 8 },
+ { nombre: 'La mano del Terminator', archivo: 'mano-terminator', efecto: 'humo', escalon: 9 },
 ].map((logro, index) => {
  const base = '/images/logros/cine/' + logro.archivo;
  return {
