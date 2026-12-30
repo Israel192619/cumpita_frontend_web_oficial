@@ -212,10 +212,10 @@ describe('Insignias personales de Servicio',()=>{
    ['El monolito de 2001', 'monolito-2001', 'tiempo'],
   ]],
   ['2026-12-31', [
-   ['El teléfono satelital del Espinosaurio', 'telefono-espinosaurio', 'destello'],
+   ['Teléfono satelital', 'telefono-espinosaurio', 'destello'],
    ['Tótem de El origen', 'peonza-origen', 'tiempo'],
-   ['Jar Jar Binks', 'arte-pendiente', 'vuelo'],
-   ['La máquina FLDSMDFR', 'arte-pendiente', 'energia'],
+   ['Jar Jar Binks', 'jar-jar-binks', 'vuelo'],
+   ['La máquina FLDSMDFR', 'fldsmdfr', 'energia'],
    ['Isidorito Cañones', 'isidorito-canones', 'suave'],
    ['Pistola trofeo', 'pistola-depredador', 'termica'],
    ['El brazo de Cobra', 'brazo-cobra', 'energia'],
@@ -249,6 +249,10 @@ describe('Insignias personales de Servicio',()=>{
    if (file === 'anillo-portales') {
     expect(panel.textContent).not.toContain(name);
     expect(fixture.componentInstance.current()?.cantidad).toBe(40);
+   }
+   if (file === 'telefono-espinosaurio') {
+    expect(panel.querySelector('.material-subtitle')?.textContent?.trim()).toBe('Jurassic Park III');
+    expect(panel.querySelector('.celebration-subtitle')?.textContent?.trim()).toBe('Jurassic Park III');
    }
    if (file === 'pistola-depredador') {
     expect(panel.querySelector('.material-subtitle')?.textContent?.trim()).toBe('(Predator 1990)');
