@@ -38,6 +38,8 @@ interface Opcion {
   grupo: string;
   stock: number;
   costo_unitario: string | null;
+  hereda_costo?: boolean;
+  costo_efectivo?: string | null;
 }
 interface ProductoCosto {
   precio: string;
@@ -256,6 +258,8 @@ export class CosteoProductos implements OnInit, OnChanges {
   readonly mensaje = signal<string | null>(null);
   metodo: Metodo = 'receta';
   costoInicial: number | null = null;
+  costoBase: number | null = null;
+  heredaCosto = true;
   receta: ComponenteReceta[] = [];
   opcionId: number | null = null;
   lineaPorValorar: LineaCompra | null = null;
@@ -364,7 +368,10 @@ export class CosteoProductos implements OnInit, OnChanges {
         this.aplicarProducto(producto);
         if (linea) {
           if (linea.opcionId !== null) this.seleccionarOpcion(linea.opcionId);
-          if (this.costoInicial !== null && this.puedeValorarLinea(producto, linea)) {
+          if (
+            this.costoParaInventario(producto, this.opcion) != null &&
+            this.puedeValorarLinea(producto, linea)
+          ) {
             this.marcarCostoListo();
           }
         } else if (
@@ -423,6 +430,7 @@ export class CosteoProductos implements OnInit, OnChanges {
 
   seleccionarOpcion(value: unknown): void {
     this.opcionId = typeof value === 'number' ? value : null;
+    this.heredaCosto = this.opcion?.hereda_costo ?? this.opcion?.costo_unitario == null;
     this.costoInicial =
       this.opcion?.costo_unitario != null ? Number(this.opcion.costo_unitario) : null;
   }
@@ -470,7 +478,7 @@ export class CosteoProductos implements OnInit, OnChanges {
         ? { metodo: this.metodo, receta: this.receta }
         : {
             metodo: this.metodo,
-            costo_unitario: this.metodo === 'promedio' ? this.costoInicial : null,
+            costo_unitario: this.metodo === 'promedio' ? this.costoInicial : this.costoBase,
           };
     this.guardar(
       this.http.put<ProductoCosto>(`${this.base}/${producto.id}`, {
@@ -524,6 +532,10 @@ export class CosteoProductos implements OnInit, OnChanges {
     this.irAlCarrito();
   }
 
+  costoVisibleOpcion(opcion: Opcion): string | null {
+    return opcion.costo_efectivo === undefined ? opcion.costo_unitario : opcion.costo_efectivo;
+  }
+
   puedeValorarLinea(producto: ProductoCosto, linea: LineaCompra): boolean {
     return linea.opcionId === null
       ? producto.metodo === 'promedio' && producto.maneja_stock && producto.stock !== null
@@ -551,10 +563,17 @@ export class CosteoProductos implements OnInit, OnChanges {
 
   guardarCostoOpcion(): void {
     const producto = this.producto();
-    if (!producto || !this.opcion || !this.costoInicialValido() || this.guardando()) return;
+    if (
+      !producto ||
+      !this.opcion ||
+      (!this.heredaCosto && !this.costoInicialValido()) ||
+      this.guardando()
+    )
+      return;
     this.guardar(
       this.http.put<ProductoCosto>(`${this.base}/${producto.id}/opciones/${this.opcion.id}`, {
-        costo_unitario: this.costoInicial,
+        hereda_costo: this.heredaCosto,
+        costo_unitario: this.heredaCosto ? null : this.costoInicial,
       }),
       'Costo de la opción guardado.',
     );
@@ -655,7 +674,7 @@ export class CosteoProductos implements OnInit, OnChanges {
       this.cambiarCantidad(existente, 1);
     } else if (this.lineasPedido().length < 50) {
       const stock = opcion ? opcion.stock : producto.stock;
-      const costo = opcion ? opcion.costo_unitario : producto.costo_unitario;
+      const costo = this.costoParaInventario(producto, opcion);
       const linea = new LineaCompra(
         producto.id,
         idOpcion,
@@ -663,7 +682,7 @@ export class CosteoProductos implements OnInit, OnChanges {
         this.imagenProducto(producto.imagen_url),
         stock,
         this.calculado(),
-        (stock ?? 0) > 0 && costo === null,
+        (stock ?? 0) > 0 && costo == null,
       );
       this.lineasPedido.update((filas) => [...filas, linea]);
     } else {
@@ -675,6 +694,12 @@ export class CosteoProductos implements OnInit, OnChanges {
     this.opcionId = null;
     this.error.set(null);
     this.busqueda.set('');
+  }
+
+  private costoParaInventario(producto: ProductoCosto, opcion?: Opcion): string | null | undefined {
+    return opcion
+      ? (opcion.costo_unitario ?? (opcion.hereda_costo ? opcion.costo_efectivo : null))
+      : producto.costo_unitario;
   }
 
   stockLinea(linea: LineaCompra): number | null {
@@ -1064,8 +1089,9 @@ export class CosteoProductos implements OnInit, OnChanges {
 
   private aplicarProducto(producto: ProductoCosto): void {
     this.producto.set(producto);
-    this.metodo = producto.metodo ?? (producto.maneja_stock ? 'promedio' : 'receta');
+    this.metodo = producto.metodo ?? (producto.maneja_stock ? 'promedio' : producto.opciones?.length ? 'opciones' : 'receta');
     this.costoInicial = producto.costo_unitario == null ? null : Number(producto.costo_unitario);
+    this.costoBase = producto.metodo === 'opciones' ? this.costoInicial : null;
     this.receta = producto.receta.map((parte) => ({
       nombre: parte.nombre,
       costo: Number(parte.costo),

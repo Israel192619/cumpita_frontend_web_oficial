@@ -35,6 +35,29 @@
             <label class="option-status"><input type="checkbox" [formControl]="getOpcionControl(i, 'maneja_stock')"><span>Controlar stock de esta opción</span></label>
             <app-input-form *ngIf="getOpcionControl(i, 'maneja_stock').value" label="Stock actual" type="number" [control]="getOpcionControl(i, 'stock')" placeholder="0"></app-input-form>
             <app-input-form *ngIf="getOpcionControl(i, 'maneja_stock').value" label="Stock mínimo" type="number" [control]="getOpcionControl(i, 'stock_minimo')" placeholder="0"></app-input-form>
+            @if (getOpcionControl(i, 'maneja_stock').value && getOpcionControl(i, 'id').value) {
+              <details class="option-cost">
+                <summary>Costo de la variante</summary>
+                <fieldset [disabled]="costoGuardando() !== null || loading()">
+                  <label>Origen del costo
+                    <select [formControl]="getOpcionControl(i, 'hereda_costo')">
+                      <option [ngValue]="true">Heredar del producto</option>
+                      <option [ngValue]="false">Costo propio</option>
+                    </select>
+                  </label>
+                  @if (getOpcionControl(i, 'hereda_costo').value) {
+                    <p>Al vender, usa el costo base del producto elegido.</p>
+                  } @else {
+                    <label>Costo propio por unidad (Bs)
+                      <input type="number" min="0" max="10000000" step="0.0001" inputmode="decimal"
+                        [formControl]="getOpcionControl(i, 'costo_unitario')" />
+                    </label>
+                    <p>El costo propio se aplica a todos los productos que usan esta opción.</p>
+                  }
+                  <button type="button" class="btn-add-option" [disabled]="!costoOpcionValido(i)" (click)="guardarCostoOpcion(i)">Guardar costo</button>
+                </fieldset>
+              </details>
+            }
             <label class="option-status"><input type="checkbox" [formControl]="getOpcionControl(i, 'activo')"><span>{{ getOpcionControl(i, 'activo').value ? 'Activa' : 'Inactiva' }}</span></label>
           </div>
         </div>
