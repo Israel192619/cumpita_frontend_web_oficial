@@ -112,7 +112,7 @@
 
 .profit-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   padding-block: 14px;
@@ -136,15 +136,54 @@
   margin-top: 4px;
   color: var(--color-text-secondary);
 }
-.profit-card > a {
+.profit-body a {
+  display: inline-block;
+  margin-top: 4px;
   color: var(--dashboard-accent);
   font-size: .875rem;
   font-weight: 650;
   text-underline-offset: 3px;
 }
-@media (max-width: 520px) {
-  .profit-card { grid-template-columns: auto minmax(0, 1fr); }
-  .profit-card > a { grid-column: 2; }
+
+.profit-dialog {
+  width: min(350px, calc(100% - 32px));
+  padding: 22px;
+  border: 1px solid var(--dashboard-card-border);
+  border-radius: 16px;
+  background: var(--dashboard-card-bg);
+  color: var(--color-text);
+}
+.profit-dialog::backdrop { background: rgb(0 0 0 / .55); }
+.profit-dialog form { display: grid; gap: 10px; }
+.profit-dialog h2 { margin: 0 0 6px; font-size: 1rem; }
+.profit-dialog label { font-size: .875rem; }
+.profit-dialog input {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--dashboard-card-border);
+  border-radius: 9px;
+  color: inherit;
+  background: var(--color-bg);
+  font: inherit;
+  letter-spacing: .35em;
+}
+.profit-dialog small { color: var(--color-danger); }
+.profit-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.profit-dialog-actions button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--dashboard-accent);
+  border-radius: 9px;
+  color: var(--dashboard-accent);
+  background: var(--dashboard-accent-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.profit-dialog-actions .profit-cancel {
+  border-color: var(--dashboard-card-border);
+  color: var(--color-text);
+  background: transparent;
 }
 
 .dashboard-title {

@@ -21,10 +21,15 @@
   </header>
 
   <article class="dashboard-panel profit-card" aria-labelledby="ganancia-hoy">
-    <span class="kpi-icon" aria-hidden="true"><app-icon name="coin" size="21" /></span>
+    <button type="button" class="money-visibility"
+      [attr.aria-label]="mostrarGanancia() ? 'Bloquear ganancia bruta' : 'Desbloquear ganancia bruta'"
+      [attr.aria-haspopup]="mostrarGanancia() ? null : 'dialog'"
+      (click)="alternarGanancia(dialogoGanancia)">
+      <app-icon [name]="mostrarGanancia() ? 'unlock' : 'lock'" size="21" aria-hidden="true" />
+    </button>
     <div class="profit-body">
       <h2 id="ganancia-hoy">Ganancia bruta de hoy</h2>
-      @if (!mostrarMontos()) {
+      @if (!mostrarGanancia()) {
         <strong class="profit-amount" aria-label="Monto oculto">Bs ****</strong>
       } @else if (rentabilidad(); as resumen) {
         @if (resumen.ganancia !== null) {
@@ -43,11 +48,30 @@
       } @else {
         <strong class="profit-status">{{ errorRentabilidad() ? 'No se pudo consultar' : 'Consultando…' }}</strong>
       }
+      @if (mostrarGanancia()) {
+        <a routerLink="/app/reportes/rentabilidad" [queryParams]="{ fecha: fechaRentabilidad() }">Ver rentabilidad</a>
+      }
     </div>
-    @if (mostrarMontos()) {
-      <a routerLink="/app/reportes/rentabilidad" [queryParams]="{ fecha: fechaRentabilidad() }">Ver rentabilidad</a>
-    }
   </article>
+
+  <dialog #dialogoGanancia class="profit-dialog" aria-labelledby="profit-dialog-title" (close)="pinGanancia.value = ''">
+    <form (submit)="verificarPin($event, pinGanancia, dialogoGanancia)">
+      <h2 id="profit-dialog-title">Desbloquear ganancia bruta</h2>
+      <label for="profit-pin">Código de 4 dígitos</label>
+      <input #pinGanancia id="profit-pin" type="password" inputmode="numeric" pattern="[0-9]{4}"
+        maxlength="4" required autocomplete="off" autofocus
+        [attr.aria-invalid]="errorPin() ? 'true' : null"
+        [attr.aria-describedby]="errorPin() ? 'profit-pin-error' : null"
+        (input)="errorPin.set(null)" />
+      @if (errorPin(); as mensaje) {
+        <small id="profit-pin-error" role="alert">{{ mensaje }}</small>
+      }
+      <div class="profit-dialog-actions">
+        <button type="button" class="profit-cancel" (click)="dialogoGanancia.close()">Cancelar</button>
+        <button type="submit" [disabled]="verificandoPin()">Desbloquear</button>
+      </div>
+    </form>
+  </dialog>
 
   @if (error()) {
     <div class="dashboard-alert" role="alert"><span>{{ error() }}</span><app-button text="Reintentar" color="secondary" size="small" (buttonClick)="cargar()" /></div>
