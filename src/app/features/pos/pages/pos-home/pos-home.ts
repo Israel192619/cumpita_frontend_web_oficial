@@ -105,6 +105,9 @@ export class PosHome implements OnInit, OnDestroy {
   private preorderUpdatesSubscription?: Subscription;
   private stockUpdatesSubscription?: Subscription;
   private reservationUpdatesSubscription?: Subscription;
+  private productRequest?: Subscription;
+  private globalProductRequest?: Subscription;
+  private stockRefreshTimer?: ReturnType<typeof setTimeout>;
   private cajaUpdatesSubscription?: Subscription;
   private offlineSalesSubscription?: Subscription;
   private reservationTimer?: ReturnType<typeof setTimeout>;
@@ -600,10 +603,22 @@ export class PosHome implements OnInit, OnDestroy {
     return undefined;
   };
 
-  private readonly reconnectBoard = () => { this.loadOrders(); };
+  private readonly reconnectBoard = () => {
+    this.loadOrders();
+    this.scheduleStockRefresh();
+  };
+
+  private readonly scheduleStockRefresh = () => {
+    if (this.stockRefreshTimer !== undefined) return;
+    this.stockRefreshTimer = setTimeout(() => {
+      this.stockRefreshTimer = undefined;
+      this.onStockAdjusted();
+    }, 100);
+  };
 
   ngOnInit(): void {
     window.addEventListener('tonito:reconnected', this.reconnectBoard);
+    window.addEventListener('tonito:websocket-connected', this.scheduleStockRefresh);
     this.themeService.initialize();
     window.addEventListener('beforeunload', this.beforeUnloadHandler);
     this.initializeReservationTabIdentity();
@@ -630,21 +645,11 @@ export class PosHome implements OnInit, OnDestroy {
       this.cargarProductos(categoryId, true);
       if (this.globalProductsLoaded && categoryId !== undefined) this.cargarCatalogoGlobal(true);
     });
-    this.stockUpdatesSubscription = this.reverb.escucharCanal('canal-inventario', '.StockActualizado').subscribe((event: { producto_id?: number | null; modificador_opcion_id?: number | null; stock?: number }) => {
-      if (event.stock == null) return;
-      if (event.producto_id != null) this.applyRemoteStock(event.producto_id, event.stock);
-      if (event.modificador_opcion_id != null) {
-        this.applyRemoteModifierStock(event.modificador_opcion_id, event.stock);
-        const categoryId = this.selectedSubcategoryId() ?? this.selectedCategoryId() ?? undefined;
-        this.cargarProductos(categoryId, true);
-        if (this.globalProductsLoaded && categoryId !== undefined) this.cargarCatalogoGlobal(true);
-      }
-    });
-    this.reservationUpdatesSubscription = this.reverb.escucharCanal('canal-inventario', '.ReservaStockActualizada').subscribe(() => {
-      const categoryId = this.selectedSubcategoryId() ?? this.selectedCategoryId() ?? undefined;
-      this.cargarProductos(categoryId, true);
-      if (this.globalProductsLoaded && categoryId !== undefined) this.cargarCatalogoGlobal(true);
-    });
+    // El stock emitido en bruto no considera las reservas de otras cajas.
+    this.stockUpdatesSubscription = this.reverb.escucharCanal('canal-inventario', '.StockActualizado')
+      .subscribe(this.scheduleStockRefresh);
+    this.reservationUpdatesSubscription = this.reverb.escucharCanal('canal-inventario', '.ReservaStockActualizada')
+      .subscribe(this.scheduleStockRefresh);
     this.cargarCategorias();
     this.auth.me().subscribe({
       next: user => this.isCajero.set(['cajero', 'caja'].includes(normalizeAccessName(user.role?.nombre))),
@@ -694,6 +699,10 @@ export class PosHome implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('tonito:reconnected', this.reconnectBoard);
+    window.removeEventListener('tonito:websocket-connected', this.scheduleStockRefresh);
+    clearTimeout(this.stockRefreshTimer);
+    this.productRequest?.unsubscribe();
+    this.globalProductRequest?.unsubscribe();
     if (this.esperaOrdenesTimer) clearInterval(this.esperaOrdenesTimer);
     window.removeEventListener('beforeunload', this.beforeUnloadHandler);
     this.routeSubscription?.unsubscribe();
@@ -1213,8 +1222,10 @@ export class PosHome implements OnInit, OnDestroy {
   }
   
   private cargarProductos(categoriaId?: number, silenciosa = false): void {
-    if (!silenciosa) this.isLoadingProductos.set(true);
-    this.productoService.listarProductos(categoriaId, this.reservationSessionId).subscribe({
+    const mostrarCarga = !silenciosa || this.isLoadingProductos();
+    if (mostrarCarga) this.isLoadingProductos.set(true);
+    this.productRequest?.unsubscribe();
+    this.productRequest = this.productoService.listarProductos(categoriaId, this.reservationSessionId).subscribe({
       next: (productos) => {
         this.refreshCartProductCatalog(productos);
         const baseStocks = productos.reduce<Record<number, number>>((acc, producto) => {
@@ -1232,11 +1243,11 @@ export class PosHome implements OnInit, OnDestroy {
           this.globalProductsLoaded = true;
           this.globalProductLoadCallbacks.splice(0).forEach(callback => callback());
         }
-        if (!silenciosa) this.isLoadingProductos.set(false);
+        this.isLoadingProductos.set(false);
         this.error.set(null);
       },
       error: (err) => {
-        if (!silenciosa) {
+        if (mostrarCarga) {
           this.error.set('Error al cargar productos');
           this.toastr.error('Error al cargar productos');
           this.isLoadingProductos.set(false);
@@ -2265,7 +2276,9 @@ export class PosHome implements OnInit, OnDestroy {
   onStockAdjusted(): void {
     const categoryId = this.selectedSubcategoryId() ?? this.selectedCategoryId() ?? undefined;
     this.cargarProductos(categoryId, true);
-    if (this.globalProductsLoaded && categoryId !== undefined) this.cargarCatalogoGlobal(true);
+    if (categoryId !== undefined && (this.globalProductsLoaded || this.isLoadingGlobalProducts())) {
+      this.cargarCatalogoGlobal(true);
+    }
   }
 
   onCancelTodayOrder(orderId: number): void {
@@ -2330,43 +2343,16 @@ export class PosHome implements OnInit, OnDestroy {
     });
   }
 
-  private applyRemoteStock(productId: number, stock: number): void {
-    const baseStocks = { ...this.baseStockByProductId(), [productId]: Math.max(0, stock) };
-    this.baseStockByProductId.set(baseStocks);
-    const actualizar = (productos: Producto[]) => productos.map(producto => producto.id === productId
-      ? { ...producto, stock: Math.max(0, stock) }
-      : producto);
-    this.productos.set(this.syncProductosConCarrito(actualizar(this.productos())));
-    this.allProductos.set(this.syncProductosConCarrito(actualizar(this.allProductos())));
-  }
-
-  private applyRemoteModifierStock(optionId: number, stock: number): void {
-    const nextStock = Math.max(0, stock);
-    const actualizarProducto = (producto: Producto): Producto => ({
-      ...producto,
-      modificadores: (producto.modificadores || []).map(group => ({
-        ...group,
-        opciones: (group.opciones || []).map(option => option.id === optionId
-          ? { ...option, stock: nextStock, stock_disponible: nextStock }
-          : option),
-      })),
-    });
-
-    this.productos.set(this.productos().map(actualizarProducto));
-    this.allProductos.set(this.allProductos().map(actualizarProducto));
-    this.carrito.set(this.carrito().map(item => ({ ...item, producto: actualizarProducto(item.producto) })));
-  }
-
   private expectedOrderVersion(): number {
     return this.editingOrder()?.version ?? 1;
   }
 
   private handleCatalogConflict(error: any): boolean {
     const mensaje = error?.error?.message ?? '';
-    if (error?.status !== 422 || !/desactivado|precio.*cambió/i.test(mensaje)) return false;
+    if (error?.status !== 422 || !/desactivado|precio.*cambió|suficiente stock|suficientes unidades/i.test(mensaje)) return false;
     this.isProcessingCheckout.set(false);
     this.toastr.warning(mensaje);
-    this.cargarProductos(undefined, true);
+    this.onStockAdjusted();
     return true;
   }
 
@@ -3531,9 +3517,10 @@ export class PosHome implements OnInit, OnDestroy {
   private cargarCatalogoGlobal(force = false, onLoaded?: () => void): void {
     if (this.globalProductsLoaded && !force) { onLoaded?.(); return; }
     if (onLoaded) this.globalProductLoadCallbacks.push(onLoaded);
-    if (this.isLoadingGlobalProducts()) return;
+    if (this.isLoadingGlobalProducts() && !force) return;
+    this.globalProductRequest?.unsubscribe();
     this.isLoadingGlobalProducts.set(true);
-    this.productoService.listarProductos(undefined, this.reservationSessionId).subscribe({
+    this.globalProductRequest = this.productoService.listarProductos(undefined, this.reservationSessionId).subscribe({
       next: productos => {
         this.refreshCartProductCatalog(productos);
         const stocks = productos.reduce<Record<number, number>>((acc, producto) => {
