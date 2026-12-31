@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
-import { Subject, Subscription, auditTime, catchError, debounceTime, filter, fromEvent, map, merge, of, switchMap, timer } from 'rxjs';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { EMPTY, Subject, Subscription, auditTime, catchError, debounceTime, filter, fromEvent, map, merge, of, switchMap, timer } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { AppCurrencyPipe } from '@app/shared/pipes/app-currency.pipe';
 import { Icon } from '@app/shared/components/icon/icon';
@@ -16,6 +17,8 @@ import { DashboardActivity } from '../../components/dashboard-activity/dashboard
 import { ReporteService, ResumenRentabilidad } from '../../../reportes/services/reporte-service';
 
 const FECHA_BOLIVIA = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz', dateStyle: 'short' });
+const SAL_PIN = new Uint8Array([52, 88, 65, 131, 245, 232, 123, 35, 195, 94, 30, 87, 58, 20, 159, 27]);
+const VERIFICADOR_PIN = '4b7d0afb1580ea063be1cdf62d37474bcd97634eaf0a1f995ec34d331071a85a';
 
 type Periodo = 'hoy' | 'ayer' | 'ultimos_7' | 'mes' | 'personalizado';
 
@@ -32,6 +35,10 @@ export class Dashboard implements OnInit, OnDestroy {
     { label: 'Personalizado', value: 'personalizado' },
   ];
   readonly mostrarMontos = signal(false);
+  readonly mostrarGanancia = signal(false);
+  readonly errorPin = signal<string | null>(null);
+  readonly verificandoPin = signal(false);
+  private readonly visibilidadGanancia = toObservable(this.mostrarGanancia);
   readonly fechaRentabilidad = signal(FECHA_BOLIVIA.format(new Date()));
   readonly rentabilidad = signal<ResumenRentabilidad | null>(null);
   readonly errorRentabilidad = signal(false);
@@ -97,8 +104,10 @@ export class Dashboard implements OnInit, OnDestroy {
   private activarRentabilidad(): void {
     const visible = () => document.visibilityState === 'visible';
     this.subscriptions.push(
-      merge(timer(0, 60_000), this.refrescarRentabilidad, fromEvent(document, 'visibilitychange'))
-        .pipe(
+      this.visibilidadGanancia.pipe(
+        switchMap(desbloqueada => desbloqueada ? merge(
+          timer(0, 60_000), this.refrescarRentabilidad, fromEvent(document, 'visibilitychange'),
+        ).pipe(
           filter(visible),
           auditTime(500),
           switchMap(() => {
@@ -113,12 +122,50 @@ export class Dashboard implements OnInit, OnDestroy {
               catchError(() => of(null)),
             );
           }),
-        )
-        .subscribe(resumen => {
-          if (resumen) this.rentabilidad.set(resumen);
-          this.errorRentabilidad.set(resumen === null);
-        }),
+        ) : EMPTY),
+      ).subscribe(resumen => {
+        if (!this.mostrarGanancia()) return;
+        if (resumen) this.rentabilidad.set(resumen);
+        this.errorRentabilidad.set(resumen === null);
+      }),
     );
+  }
+
+  alternarGanancia(dialogo: HTMLDialogElement): void {
+    if (!this.mostrarGanancia()) {
+      this.errorPin.set(null);
+      dialogo.showModal();
+      return;
+    }
+    this.mostrarGanancia.set(false);
+    this.rentabilidad.set(null);
+    this.errorRentabilidad.set(false);
+  }
+
+  async verificarPin(evento: Event, pin: HTMLInputElement, dialogo: HTMLDialogElement): Promise<void> {
+    evento.preventDefault();
+    const codigo = pin.value;
+    if (this.verificandoPin() || !/^\d{4}$/.test(codigo)) return;
+    this.verificandoPin.set(true);
+    try {
+      const clave = await crypto.subtle.importKey('raw', new TextEncoder().encode(codigo), 'PBKDF2', false, ['deriveBits']);
+      const bits = await crypto.subtle.deriveBits(
+        { name: 'PBKDF2', hash: 'SHA-256', salt: SAL_PIN, iterations: 600_000 }, clave, 256,
+      );
+      if (!dialogo.open || pin.value !== codigo) return;
+      const verificador = Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, '0')).join('');
+      if (verificador !== VERIFICADOR_PIN) {
+        this.errorPin.set('Código incorrecto.');
+        pin.select();
+        return;
+      }
+      this.mostrarGanancia.set(true);
+      dialogo.close();
+    } catch {
+      if (dialogo.open && pin.value === codigo) this.errorPin.set('No se pudo verificar el código.');
+    } finally {
+      this.verificandoPin.set(false);
+    }
   }
 
   cambiarCategoria(value: unknown): void {

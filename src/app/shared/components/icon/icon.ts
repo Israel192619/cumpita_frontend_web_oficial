@@ -18,6 +18,8 @@ export type IconName =
   | 'edit'
   | 'eye'
   | 'eye-off'
+  | 'lock'
+  | 'unlock'
   | 'menu'
   | 'map-pin'
   | 'maximize'
