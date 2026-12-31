@@ -46,6 +46,29 @@ describe('Mensajes al guardar una venta', () => {
   });
 });
 
+describe('Sincronización de inventario', () => {
+  it('ignora una lectura anterior y bloquea el producto que se agotó en otra caja', () => {
+    const component = crearComponente();
+    const producto: Producto = {
+      id: 5, categoria_id: 1, nombre: 'Pescado mediano', precio: 45,
+      activo: true, maneja_stock: true, stock: 1,
+    };
+    const lecturaAnterior = new Subject<Producto[]>();
+    TestBed.inject(ProductoService).listarProductos = vi.fn()
+      .mockReturnValueOnce(lecturaAnterior)
+      .mockReturnValueOnce(of([{ ...producto, stock: 0, stock_disponible: 0 }]));
+
+    component.onStockAdjusted();
+    component.onStockAdjusted();
+    lecturaAnterior.next([producto]);
+
+    expect(component.productos()[0].stock).toBe(0);
+    expect(component.allProductos()[0].stock).toBe(0);
+    component.onProductAdded(producto);
+    expect((component as any).pendingProductAdds.size).toBe(0);
+  });
+});
+
 describe('Navegación móvil de Caja', () => {
   it('actualiza el contador con las unidades reales del carrito', () => {
     const component = crearComponente();
